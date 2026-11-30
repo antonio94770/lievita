@@ -81,8 +81,9 @@ test(`le quantità da avere sono quelle della ricetta`, () => {
   // mix: due farine, 70 e 30
   const M = setup(a, `canotto`, `state.flour='mix'`);
   const f = a.run(`R.I.flour`);
-  assert.equal(M.buy.find(x => x.id === `farina`).qty, `${Math.round(f * .7)} g`);
-  assert.equal(M.buy.find(x => x.id === `manitoba`).qty, `${Math.round(f * .3)} g`);
+  const man = Math.round(f * .3 / 5) * 5;
+  assert.equal(M.buy.find(x => x.id === `farina-forte`).qty, `${man} g`);
+  assert.equal(M.buy.find(x => x.id === `farina`).qty, `${Math.round(f) - man} g`);
   // bun: latte, uova (impasto + spennellata), burro e sesamo; pennello e teglia
   const B = setup(a, `bun`, `state.n=8`);
   const eg = a.run(`R.I.egg`);
