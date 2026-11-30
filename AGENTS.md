@@ -73,7 +73,7 @@ L'app è `index.html`, funzionante e senza dipendenze: solo i font Google. Dal 2
 Tutti i percorsi sono relativi, perché Pages pubblica l'app in una sottocartella (`utente.github.io/lievita/`). `index.html` contiene due blocchi `<script>`:
 
 1. **`<script id="engine">`: il motore.** Dati (`STYLES`, `FLOURS`, `OVENS`, `PLANS`), funzioni di calcolo e `state`. Non tocca il DOM, quindi si può testare in Node estraendo il blocco.
-2. **Il secondo script: l'interfaccia.** Procedura a 6 pagine (cosa: pizza, pane o burger bun, quando, cucina, ingredienti, lievitazione, piano) con illustrazioni SVG disegnate nel file, pregi e difetti di stili, farine e lievitazioni (`INFO`), e una finestra che spiega e chiede conferma prima di applicare ogni modifica alla ricetta (sempre per le percentuali; per stile, farina, forno, lievito e lievitazione dopo aver visto il piano o con una ricetta salvata aperta). Poi risultati, note, salvataggio delle ricette con versioni e differenze, calendario, modalità cucina (schermo sempre acceso e timer con suono), voto finale, scheda "Le mie ricette", esportazione e importazione.
+2. **Il secondo script: l'interfaccia.** Procedura a 8 pagine (cosa: pizza, pane o burger bun, quando, casa con le temperature, forno, impasto a mano o con l'impastatrice, ingredienti, lievitazione, piano; gli indici sono in `PG`, da usare al posto dei numeri) con illustrazioni SVG disegnate nel file, pregi e difetti di stili, farine e lievitazioni (`INFO`), e una finestra che spiega e chiede conferma prima di applicare ogni modifica alla ricetta (sempre per le percentuali; per stile, farina, forno, lievito e lievitazione dopo aver visto il piano o con una ricetta salvata aperta). Poi risultati, note, salvataggio delle ricette con versioni e differenze, calendario, modalità cucina (schermo sempre acceso e timer con suono), voto finale, scheda "Le mie ricette", esportazione e importazione.
 
 Una copia è pubblicata anche come artifact privato su claude.ai, all'indirizzo https://claude.ai/artifact/1tvoFfkSwREv6pd9HrGEH2. Lì il download del file `.ics` non funziona, mentre su GitHub Pages sì.
 
@@ -175,6 +175,8 @@ La soluzione per il lievito difficile da pesare (`yeastSol`) ora sceglie la più
 - **Dosi:** ogni farina compare con i suoi grammi (`mixGrams`) nella tabella, nella pesata, nella biga e nella lista “Prima di partire”.
 
 Calcolato, da provare in cucina. Modello e limiti in `docs/farine.md`, test in `test/farine.test.js`.
+
+**Setup diviso in più pagine (30 novembre 2026).** La vecchia pagina “Cucina” metteva insieme temperature, forno e modo di impastare: ora sono tre pagine, “Casa” (`pgRoom`), “Forno” (`pgOven`) e “Impasto” (`pgMixer`). Gli indici delle pagine stanno in `PG` (`PG.casa`, `PG.forno`, `PG.lievit`…): nel codice e nei test non si scrivono più numeri. In “Le tue scelte” del piano c'è anche la riga Impasto. Con 8 passi la barra in alto mostra solo l'etichetta del passo corrente sotto i 980 px. Test in `test/pane.test.js`.
 
 **Tema.** Il pulsante rotondo nella testata apre un menu Automatico (segue il telefono), Chiaro, Scuro. La scelta si salva in localStorage (`lievita.theme`) e uno script nel `<head>` la applica prima del disegno, per evitare il lampo di colore. Colori solo come variabili su `:root`: la palette scura è ripetuta in `@media (prefers-color-scheme: dark)` e in `:root[data-theme="dark"]`, da tenere uguali.
 

@@ -107,7 +107,7 @@ button{cursor:pointer}
 .steps .ok .dot{border-color:var(--accent);color:var(--accent)}
 .steps .cur .dot{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .steps .cur{color:var(--ink)}
-@media (max-width:720px){.steps .lbl{display:none}.steps .cur .lbl{display:inline}.steps li.cur{flex:0 0 auto}.steps li.cur:not(:last-child)::after{flex:0 0 12px}}
+@media (max-width:980px){.steps .lbl{display:none}.steps .cur .lbl{display:inline}.steps li.cur{flex:0 0 auto}.steps li.cur:not(:last-child)::after{flex:0 0 12px}}
 /* pagine */
 .page{max-width:920px;margin:0 auto;animation:in .25s ease}
 .page.wide{max-width:none}
@@ -3137,20 +3137,24 @@ const ui={page:0,reached:0,reviewed:false};
 const PAGES=[
   [`Cosa`,`Cosa prepari?`,`Scegli pizza, pane o burger bun, poi lo stile. Per ognuno trovi i pregi e i punti a cui fare attenzione.`],
   [`Quando`,`Quante e per quando?`,`Dimmi quante pizze fai e come ti organizzi: dall'ora della cena calcolo quando iniziare, da quando puoi iniziare ti dico quando sono pronte.`],
-  [`Cucina`,`La tua cucina`,`La temperatura di casa e il forno cambiano lievito, tempi e cottura.`],
+  [`Casa`,`Che temperature hai?`,`La temperatura di casa e del frigo decide quanto lievito serve e quanto durano le attese.`],
+  [`Forno`,`Con che forno cuoci?`,`Il forno cambia temperatura, tempi di cottura e come stendi la pizza.`],
+  [`Impasto`,`Come impasti?`,`A mano o con l'impastatrice: cambiano la temperatura dell'acqua e i gesti da fare.`],
   [`Ingredienti`,`Che ingredienti hai?`,`Non serve conoscere la “W”: basta scegliere la categoria più vicina a quello che hai in dispensa.`],
   [`Lievitazione`,`Quanta lievitazione?`,`Più tempo vuol dire più sapore, ma serve una farina che regga.`],
   [`Piano`,`Il tuo piano`,``]
 ];
 const LAST=PAGES.length-1;
+/* indici delle pagine: usare questi, non i numeri */
+const PG={cosa:0,quando:1,casa:2,forno:3,impasto:4,ingr:5,lievit:6};
 const PAGES_PANE={
   1:[`Quando`,`Quanto pane e per quando?`,`Dimmi quanto pane fai e come ti organizzi: dall'ora in cui ti serve calcolo quando iniziare, raffreddamento compreso.`],
-  2:[`Cucina`,`La tua cucina`,`La temperatura di casa e il forno cambiano lievito, tempi e cottura. Per il pane conta anche il vapore.`],
-  4:[`Lievitazione`,`Quanta lievitazione?`,`In giornata è più semplice. Con una notte in frigo il pane ha più profumo e si conserva meglio.`]};
+  3:[`Forno`,`Con che forno cuoci?`,`Il forno cambia temperatura e tempi di cottura. Per il pane conta anche il vapore.`],
+  6:[`Lievitazione`,`Quanta lievitazione?`,`In giornata è più semplice. Con una notte in frigo il pane ha più profumo e si conserva meglio.`]};
 const PAGES_BUN={
   1:[`Quando`,`Quanti panini e per quando?`,`Dimmi quanti panini fai e come ti organizzi: dall'ora in cui ti servono calcolo quando iniziare, cottura compresa.`],
-  2:[`Cucina`,`La tua cucina`,`La temperatura di casa cambia lievito e tempi. I bun si cuociono in teglia nel forno di casa.`],
-  4:[`Lievitazione`,`Quanta lievitazione?`,`In giornata sono pronti in 3–4 ore. Con una notte in frigo serve meno lievito. Qui scegli anche il tangzhong.`]};
+  3:[`Forno`,`Con che forno cuoci?`,`I bun si cuociono in teglia nel forno di casa.`],
+  6:[`Lievitazione`,`Quanta lievitazione?`,`In giornata sono pronti in 3–4 ore. Con una notte in frigo serve meno lievito. Qui scegli anche il tangzhong.`]};
 function pageInfo(i){ return isBun()&&PAGES_BUN[i]||isBread()&&PAGES_PANE[i]||PAGES[i]; }
 
 function opt(set,val,on,art,body,dis){ return `<button type="button" class="opt ${on?`on`:``}${art?``:` noart`}" data-set="${set}" data-val="${val}" aria-pressed="${on}" ${dis?`disabled`:``}>${art?`<span class="art">${art}</span>`:``}<span class="ob">${body}</span></button>`; }
@@ -3316,20 +3320,22 @@ function applyReady(ds){
   if(ds.pk!==`prefermento`) requestChange({k:`plan`,v:ds.pk});
 }
 function tempSay(t){ return t<=17?`Fresco: i tempi si allungano, l'impasto lievita piano.`:t<=23?`Temperatura ideale per la maggior parte degli impasti.`:t<=27?`Caldo: l'impasto corre, userò meno lievito e acqua più fredda.`:`Molto caldo: controlla spesso l'impasto, può lievitare prima del previsto.`; }
-function pgKitchen(){
+function pgRoom(){
   return `<div class="card">
     <label class="fld" for="room">Temperatura in casa: <output id="room-out">${state.room} °C</output><input id="room" type="range" min="14" max="32" step="1" value="${state.room}"></label>
     <div class="thermo" aria-hidden="true"><span>14 °C</span><span>20 °C</span><span>26 °C</span><span>32 °C</span></div>
     <p class="temp-say" id="room-say">${tempSay(state.room)}</p>
     <div class="row"><label class="fld" for="fridge">Temperatura del frigo<input id="fridge" type="number" inputmode="numeric" min="1" max="10" value="${state.fridge}"><i>°C</i></label></div>
     <p class="hint">Non lo sai? La maggior parte dei frigoriferi sta tra 4 e 6 °C nel ripiano centrale.</p>
-  </div>
-  <h3 class="sect">Con che forno cuoci?</h3>
-  ${isBun()?`<p class="hint">I bun si cuociono su una teglia nel forno di casa, senza vapore: pietra e acciaio non servono.</p>`:isBread()?`<p class="hint">Per il pane serve vapore nei primi minuti di cottura: ti spiego come farlo con una teglia d'acqua sul fondo. Con la pentola di ghisa il vapore lo fa il pane da solo.</p>`:``}
+  </div>`;
+}
+function pgOven(){
+  return `  ${isBun()?`<p class="hint">I bun si cuociono su una teglia nel forno di casa, senza vapore: pietra e acciaio non servono.</p>`:isBread()?`<p class="hint">Per il pane serve vapore nei primi minuti di cottura: ti spiego come farlo con una teglia d'acqua sul fondo. Con la pentola di ghisa il vapore lo fa il pane da solo.</p>`:``}
   ${STYLES[state.style].ovens?`<p class="hint">Per ${STYLES[state.style].name.toLowerCase()} mostro solo i forni adatti: la forma non entra nella pentola di ghisa${state.style===`pugliese`?`, e il forno a legna è quello tradizionale`:``}.</p>`:``}
-  <div class="opts small">${Object.entries(OVENS).filter(([k,o])=>o.cats.includes(catOf(state.style))&&(!STYLES[state.style].ovens||STYLES[state.style].ovens.includes(k))).map(([k,o])=>opt(`oven`,k,k===state.oven,ART.oven(k),`<b>${o.name}</b>${o.sub?`<span class="ox">${o.sub}</span>`:``}<span class="ox">fino a ${o.maxT} °C</span>`)).join(``)}</div>
-  <h3 class="sect">Come impasti?</h3>
-  <div class="opts two">${opt(`mixer`,`false`,!state.mixer,ART.mixer(false),`<b>A mano</b><span class="od">Bastano una ciotola e 10 minuti di pazienza.</span>`)}${opt(`mixer`,`true`,state.mixer,ART.mixer(true),`<b>Con l'impastatrice</b><span class="od">Più comodo con gli impasti molto idratati.</span>`)}</div>`;
+  <div class="opts small">${Object.entries(OVENS).filter(([k,o])=>o.cats.includes(catOf(state.style))&&(!STYLES[state.style].ovens||STYLES[state.style].ovens.includes(k))).map(([k,o])=>opt(`oven`,k,k===state.oven,ART.oven(k),`<b>${o.name}</b>${o.sub?`<span class="ox">${o.sub}</span>`:``}<span class="ox">fino a ${o.maxT} °C</span>`)).join(``)}</div>`;
+}
+function pgMixer(){
+  return `<div class="opts two">${opt(`mixer`,`false`,!state.mixer,ART.mixer(false),`<b>A mano</b><span class="od">Bastano una ciotola e 10 minuti di pazienza.</span>`)}${opt(`mixer`,`true`,state.mixer,ART.mixer(true),`<b>Con l'impastatrice</b><span class="od">Più comodo con gli impasti molto idratati.</span>`)}</div>`;
 }
 /* ---------- mix di farine (pagina Ingredienti) ----------
    Scegliendo “Mix di farine” compare l'editor: 2 farine per la pizza, fino a 3 per pane e bun, a passi del 5%.
@@ -3550,7 +3556,7 @@ function pgPlan(){
     ${Object.keys(state.over).length?`<div style="margin-top:12px"><button type="button" class="linkbtn" id="c-reset">Torna ai valori dello stile</button></div>`:``}
   </details>`;
 }
-const PAGE_FN=[pgStyle,pgWhen,pgKitchen,pgIngr,pgPlan];
+const PAGE_FN=[pgStyle,pgWhen,pgRoom,pgOven,pgMixer,pgIngr,pgPlan];
 
 function renderSteps(){
   $(`#steps`).innerHTML=PAGES.map((x,i)=>{
@@ -3562,7 +3568,7 @@ function renderNav(){
   const p=ui.page;
   const back=p>0?`<button type="button" class="btn" id="pg-back">Indietro</button>`:`<span></span>`;
   let next=``;
-  if(p===1&&timeBlock()) next=`<button type="button" class="btn primary" id="pg-next" disabled title="Sposta la cena più avanti">Avanti</button>`;
+  if(p===PG.quando&&timeBlock()) next=`<button type="button" class="btn primary" id="pg-next" disabled title="Sposta la cena più avanti">Avanti</button>`;
   else if(p<LAST-1) next=`<button type="button" class="btn primary" id="pg-next">Avanti</button>`;
   else if(p===LAST-1) next=`<button type="button" class="btn primary" id="pg-next">Vedi il mio piano</button>`;
   else next=`<button type="button" class="btn primary" ${R.none?`disabled`:``} id="go-cook">${cookBtnLabel()}</button>`;
@@ -3578,7 +3584,7 @@ function runBanner(){
 }
 function renderLive(){
   const el=$(`#live`);
-  if(ui.page===LAST||ui.page===0||(ui.page===1&&timeBlock())){ el.innerHTML=``; return; }
+  if(ui.page===LAST||ui.page===PG.cosa||(ui.page===PG.quando&&timeBlock())){ el.innerHTML=``; return; }
   if(R.none&&R.reason){ el.innerHTML=esc(R.reason); return; }
   if(R.none){ el.innerHTML=`Con l'orario scelto <b>non c'è tempo</b> per nessuna lievitazione: sposta la cena più avanti.`; return; }
   el.innerHTML=`Con le scelte di ora: <b>${PLANS[R.pk].name}</b>, inizi <b>${when(R.pl.begin??R.pl.mixStart)}</b>, ${R.pl.bun?`panini pronti`:R.pl.bread?`pane pronto`:`prima pizza`} <b>${when(R.pl.tFirst)}</b>.`;
@@ -3610,7 +3616,7 @@ function renderResults(){
 function go(i){
   i=clamp(i,0,LAST);
   // Senza tempo per nessun percorso non si va avanti: l'avviso resta nella pagina Quando.
-  if(i>1&&timeBlock()){ ui.page=1; renderAll(); const w=$(`.warn-time`); if(w) w.scrollIntoView({block:`center`,behavior:`smooth`}); return; }
+  if(i>PG.quando&&timeBlock()){ ui.page=PG.quando; renderAll(); const w=$(`.warn-time`); if(w) w.scrollIntoView({block:`center`,behavior:`smooth`}); return; }
   ui.page=i; ui.reached=Math.max(ui.reached,ui.page);
   if(ui.page===LAST) ui.reviewed=true;
   renderAll();
@@ -3627,8 +3633,8 @@ function isDirty(){
 function renderOut(){
   const out=$(`#out`); if(!out) return;
   const now=Date.now();
-  if(R.none&&R.reason){ out.innerHTML=`<div class="panel empty"><h3>Percorso non disponibile</h3><p>${esc(R.reason)}</p><button type="button" class="btn" data-page="4">Cambia metodo o impostazioni</button><button type="button" class="btn" data-page="1">Cambia l’orario</button></div>`; return; }
-  if(R.none){ out.innerHTML=`<div class="panel empty"><h3 style="justify-content:center">Così non ci stai dentro</h3><p>Con l'orario scelto non c'è abbastanza tempo per nessuna lievitazione. Scegli un orario di cena almeno 4 ore più avanti.</p><button type="button" class="btn primary" data-page="1">Cambia l'orario</button></div>`; return; }
+  if(R.none&&R.reason){ out.innerHTML=`<div class="panel empty"><h3>Percorso non disponibile</h3><p>${esc(R.reason)}</p><button type="button" class="btn" data-page="${PG.lievit}">Cambia metodo o impostazioni</button><button type="button" class="btn" data-page="${PG.quando}">Cambia l’orario</button></div>`; return; }
+  if(R.none){ out.innerHTML=`<div class="panel empty"><h3 style="justify-content:center">Così non ci stai dentro</h3><p>Con l'orario scelto non c'è abbastanza tempo per nessuna lievitazione. Scegli un orario di cena almeno 4 ore più avanti.</p><button type="button" class="btn primary" data-page="${PG.quando}">Cambia l'orario</button></div>`; return; }
   const {P,pl,I,steps,W}=R, S=P.S, teglia=!!S.teglia, bread=!!S.bread;
   let linked=``;
   if(state.link){ const r=mem.recipes.find(x=>x.id===state.link.id); if(r){ linked=`<div class="linked"><span>Stai usando <b>${esc(r.name)}</b> · versione ${state.link.v+1}</span>${isDirty()?`<span class="dirty">modifiche non salvate</span>`:``}<button type="button" class="linkbtn" id="unlink">Scollega</button></div>`; } else state.link=null; }
@@ -3681,7 +3687,7 @@ function renderOut(){
       <div class="panel"><h3>Cosa aspettarti</h3><p class="why" style="margin-top:0">${outlook()}</p>${pc(exp)}</div>
       ${W.length?`<ul class="alerts">${W.map(w=>`<li class="${w.w?`warn`:``}">${w.t}</li>`).join(``)}</ul>`:``}
       <div class="panel"><h3>Le tue scelte</h3><ul class="choices">
-        ${choice(bun?`Bun`:bread?`Pane`:`Pizza`,S.name,0)}${choice(`Quantità`,qty,1)}${choice(`In casa`,state.room+` °C`,2)}${choice(`Forno`,OVENS[state.oven].name,2)}${choice(`Farina`,flourInfo(state.flour,catOf(state.style)).name,3)}${choice(`Lievitazione`,PLANS[R.pk].name,4)}${bread?``:choice(`Metodo`,METHODS[state.method]+(pl.pref?` · ${num(pl.pref.pct)}% della farina`:``),4)}
+        ${choice(bun?`Bun`:bread?`Pane`:`Pizza`,S.name,PG.cosa)}${choice(`Quantità`,qty,PG.quando)}${choice(`In casa`,state.room+` °C`,PG.casa)}${choice(`Forno`,OVENS[state.oven].name,PG.forno)}${choice(`Impasto`,state.mixer?`con l'impastatrice`:`a mano`,PG.impasto)}${choice(`Farina`,flourInfo(state.flour,catOf(state.style)).name,PG.ingr)}${choice(`Lievitazione`,PLANS[R.pk].name,PG.lievit)}${bread?``:choice(`Metodo`,METHODS[state.method]+(pl.pref?` · ${num(pl.pref.pct)}% della farina`:``),PG.lievit)}
       </ul></div>
     </div>
     <div class="col"><div class="panel"><h3>Passaggi</h3><ol class="timeline">${tl}</ol></div>${bun?bunSecretsHtml(S,P):bread?breadSecretsHtml(S):``}</div>

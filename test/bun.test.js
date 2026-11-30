@@ -253,7 +253,7 @@ test(`bun: pagine, piano, calendario e cucina si disegnano senza errori`, () => 
   const a = app();
   for (const style of BUNS) {
     bun(a, style, `state.room=20;`);
-    for (let p = 0; p <= 5; p++) a.run(`ui.page=${p}; renderAll();`);
+    for (let p = 0; p <= a.run(`LAST`); p++) a.run(`ui.page=${p}; renderAll();`);
     const out = a.element(`#out`).innerHTML;
     assert.match(out, /Panini pronti/);
     assert.match(out, /Segreti e accorgimenti/);
@@ -268,23 +268,23 @@ test(`bun: pagine, piano, calendario e cucina si disegnano senza errori`, () => 
     a.run(`closeCook();`);
   }
   // pagina 0: tre categorie, solo i bun e la tabella delle differenze
-  a.run(`ui.page=0; renderAll();`);
+  a.run(`ui.page=PG.cosa; renderAll();`);
   const p0 = a.element(`#page`).innerHTML;
   assert.match(p0, /data-val="bun"/);
   assert.match(p0, /Le differenze tra i bun/);
   assert.doesNotMatch(p0, /data-val="pagnotta"/);
   // pagina Lievitazione: scelta del tangzhong con la spiegazione dei vantaggi
-  a.run(`ui.page=4; renderAll();`);
+  a.run(`ui.page=PG.lievit; renderAll();`);
   const p4 = a.element(`#page`).innerHTML;
   assert.match(p4, /data-set="tz"/);
   assert.match(p4, /gelatin|amido/);
   assert.match(p4, /Resta morbido per qualche giorno in più/);
-  // pagina Cucina: niente pentola né fornetti
-  a.run(`ui.page=2; renderAll();`);
+  // pagina Forno: niente pentola né fornetti
+  a.run(`ui.page=PG.forno; renderAll();`);
   const p2 = a.element(`#page`).innerHTML;
   assert.doesNotMatch(p2, /data-val="pentola"|data-val="fornetto"/);
   // pagina Ingredienti: niente semola, la Manitoba è consigliata
-  a.run(`ui.page=3; renderAll();`);
+  a.run(`ui.page=PG.ingr; renderAll();`);
   const p3 = a.element(`#page`).innerHTML;
   assert.doesNotMatch(p3, /data-val="semola"/);
   assert.match(p3, /consigliata/);
@@ -304,7 +304,7 @@ test(`bun: con il tangzhong resta sempre del latte per sciogliere il lievito, an
   assert.ok(I.tz.flour <= I.flour * .0675 && I.tz.flour > I.flour * .0675 - 1);
   // la tabella degli ingredienti dice la percentuale vera
   bun(a, `brioche`, `state.room=20; state.plan='giornata'; state.over.tz=true;`);
-  a.run(`ui.page=5; renderAll();`);
+  a.run(`ui.page=LAST; renderAll();`);
   assert.match(a.element(`#out`).innerHTML, /6% \+ 30%/);
 });
 

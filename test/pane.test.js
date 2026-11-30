@@ -181,7 +181,7 @@ test(`pane: le pagine, il piano, il calendario e la cucina si disegnano senza er
   const a = app();
   for (const style of BREADS) {
     bread(a, style, `state.room=20;`);
-    for (let p = 0; p <= 5; p++) a.run(`ui.page=${p}; renderAll();`);
+    for (let p = 0; p <= a.run(`LAST`); p++) a.run(`ui.page=${p}; renderAll();`);
     const out = a.element(`#out`).innerHTML;
     assert.match(out, /Pane pronto/);
     assert.match(out, /Segreti e accorgimenti/);
@@ -194,17 +194,17 @@ test(`pane: le pagine, il piano, il calendario e la cucina si disegnano senza er
     a.run(`closeCook();`);
   }
   // pagina 0: categoria pane con solo i pani e la tabella delle differenze
-  a.run(`ui.page=0; renderAll();`);
+  a.run(`ui.page=PG.cosa; renderAll();`);
   const p0 = a.element(`#page`).innerHTML;
   assert.match(p0, /Le differenze tra i pani/);
   assert.doesNotMatch(p0, /data-val="canotto"/);
   // pagina Ingredienti: niente "farina per pizza", c'è la semola
-  a.run(`ui.page=3; renderAll();`);
+  a.run(`ui.page=PG.ingr; renderAll();`);
   const p3 = a.element(`#page`).innerHTML;
   assert.match(p3, /Semola rimacinata/);
   assert.match(p3, /Farina 0 per pane/);
-  // pagina Cucina: niente forni solo per pizza, c'è la pentola
-  a.run(`ui.page=2; renderAll();`);
+  // pagina Forno: niente forni solo per pizza, c'è la pentola
+  a.run(`ui.page=PG.forno; renderAll();`);
   const p2 = a.element(`#page`).innerHTML;
   assert.match(p2, /pentola di ghisa/);
   assert.doesNotMatch(p2, /data-val="fornetto"/);
@@ -232,8 +232,8 @@ test(`pane siciliano e pugliese: forme, niente pentola, crosta asciugata a fine 
   a.run(`state.style='pagnotta'; state.oven='pentola'; requestChange({k:'style',v:'pugliese'});`);
   assert.equal(a.run(`state.flour`), `semola`);
   assert.equal(a.run(`state.oven`), `casa_pietra`);
-  // la pagina Cucina non propone la pentola
-  a.run(`ui.page=2; renderAll();`);
+  // la pagina Forno non propone la pentola
+  a.run(`ui.page=PG.forno; renderAll();`);
   assert.doesNotMatch(a.element(`#page`).innerHTML, /data-val="pentola"/);
   // se la pentola arriva da una ricetta salvata, si cuoce sulla teglia con un avviso
   const pot = bread(a, `siciliano`, `state.oven='pentola'; state.room=20;`);
@@ -429,4 +429,29 @@ test(`pane molto bagnato: impasto in ciotola e laminazione come prima serie di p
     assert.doesNotMatch(a.run(`R.steps.find(s=>s.key==='impasto').body`), /nella ciotola<\/b>/, `${tag}: con l'impastatrice si usa il gancio`);
     a.run(`state.mixer=false;`);
   }
+});
+
+test(`setup: temperature, forno e impasto stanno in tre pagine separate`, () => {
+  const a = app();
+  for (const style of [`contemporanea`, `pagnotta`, `smash`]) {
+    bread(a, style, `state.room=20;`);
+    a.run(`ui.page=PG.casa; renderAll();`);
+    let p = a.element(`#page`).innerHTML;
+    assert.match(p, /id="room"/); assert.match(p, /id="fridge"/);
+    assert.doesNotMatch(p, /data-set="oven"|data-set="mixer"/);
+    a.run(`ui.page=PG.forno; renderAll();`);
+    p = a.element(`#page`).innerHTML;
+    assert.match(p, /data-set="oven"/);
+    assert.doesNotMatch(p, /id="room"|data-set="mixer"/);
+    a.run(`ui.page=PG.impasto; renderAll();`);
+    p = a.element(`#page`).innerHTML;
+    assert.match(p, /data-set="mixer"/);
+    assert.doesNotMatch(p, /id="room"|data-set="oven"/);
+  }
+  // nel piano ogni scelta rimanda alla sua pagina
+  bread(a, `pagnotta`, `state.room=20;`);
+  a.run(`ui.page=LAST; ui.reached=LAST; renderAll();`);
+  const out = a.element(`#out`).innerHTML;
+  assert.match(out, new RegExp(`Forno</span><b>[^<]*<button type="button" class="linkbtn" data-page="${a.run(`PG.forno`)}"`));
+  assert.match(out, new RegExp(`Impasto</span><b>a mano <button type="button" class="linkbtn" data-page="${a.run(`PG.impasto`)}"`));
 });

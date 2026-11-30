@@ -79,7 +79,7 @@ test(`biga e poolish: prefermento, maturazione e frigo hanno l'animazione`, () =
 test(`cucina e piano mostrano i gesti e come deve venire il prodotto`, () => {
   const a = app();
   plan(a, `contemporanea`, `state.oven='portatile';`);
-  a.run(`ui.page=5; renderAll();`);
+  a.run(`ui.page=LAST; renderAll();`);
   const out = a.element(`#out`).innerHTML;
   assert.match(out, /Guarda come si fa/);
   assert.match(out, /macchie scure “leopardate”/);
@@ -169,7 +169,7 @@ test(`video adattati a strumento, stile, forma, forno e metodo con player intern
   assert.match(a.run(`howHtml('formatura')`), /class="hw-lang"/);
   // piano (aperto) e modalità cucina mostrano il pulsante inline con intervallo inizio-fine
   plan(a, `contemporanea`, `state.oven='portatile';`);
-  a.run(`howOpen.add('stesura'); ui.page=5; renderAll();`);
+  a.run(`howOpen.add('stesura'); ui.page=LAST; renderAll();`);
   const out = a.element(`#out`).innerHTML;
   assert.match(out, /class="how-v" data-vid="stesura_tonda"/);
   assert.match(out, /8:38–10:40/);
