@@ -97,11 +97,11 @@ test(`cucina e piano mostrano i gesti e come deve venire il prodotto`, () => {
   assert.ok(spots(`casa_pietra`) > spots(`casa_teglia`));
 });
 
-test(`ogni passaggio di ogni stile, forno e metodo ha il video YouTube con minutaggio`, () => {
+test(`ogni passaggio di ogni stile, forno e metodo ha il video YouTube con inizio e fine`, () => {
   const a = app();
   const styles = a.run(`Object.keys(STYLES)`);
   const ovens = a.run(`Object.keys(OVENS)`);
-  const vidOk = v => v && /^[A-Za-z0-9_-]{11}$/.test(v.id) && Number.isInteger(v.t) && v.t >= 0 && v.lbl.length > 10 && v.who.length > 1;
+  const vidOk = v => v && /^[A-Za-z0-9_-]{11}$/.test(v.id) && Number.isInteger(v.t) && v.t >= 0 && Number.isInteger(v.e) && v.e - v.t >= 20 && v.lbl.length > 10 && v.who.length > 1;
   const used = new Set();
   const checkSteps = (label) => {
     for (const s of a.run(`R.steps.map(s=>s.key)`)) {
@@ -109,8 +109,9 @@ test(`ogni passaggio di ogni stile, forno e metodo ha il video YouTube con minut
       assert.ok(vidOk(v), `${label}: video mancante o non valido per ${s}`);
       const url = a.run(`ytUrl(howVideo('${s}',howCtx()))`);
       assert.match(url, /^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}(&t=\d+s)?$/);
-      if (v.t > 0) assert.match(url, /&t=\d+s$/);
-      used.add(`${v.id}@${v.t}`);
+      const emb = a.run(`ytEmbedUrl(howVideo('${s}',howCtx()))`);
+      assert.match(emb, /^https:\/\/www\.youtube-nocookie\.com\/embed\/[A-Za-z0-9_-]{11}\?start=\d+&end=\d+&autoplay=1&rel=0&modestbranding=1&playsinline=1$/);
+      used.add(`${v.id}@${v.t}-${v.e}`);
     }
   };
   for (const style of styles) for (const oven of ovens) for (const mixer of [false, true]) for (const plan24 of [`giornata`, `h24`]) {
@@ -122,21 +123,36 @@ test(`ogni passaggio di ogni stile, forno e metodo ha il video YouTube con minut
       if (!Rt.none) checkSteps(`${style} ${oven} tz`);
     }
   }
-  for (const m of [`biga`, `poolish`]) {
-    const R = plan(a, `contemporanea`, `state.flour='forte'; state.oven='portatile'; state.method='${m}'; state.prefPct=${m === `biga` ? 100 : 30}; state.prefTemp=${m === `biga` ? 18 : 20}; state.prefHours=${m === `biga` ? 16 : 12};`);
-    assert.ok(!R.none, `prefermento ${m} deve generare un piano`);
-    checkSteps(`prefermento ${m}`);
+  // giornata molto stretta con impastatrice (senza autolisi) -> impasto_mixer
+  {
+    const R = plan(a, `classica`, `state.oven='casa_acciaio'; state.mixer=true; state.plan='giornata'; state.prepMode='now'; state.dinner=new Date(Date.now()+4*H);`);
+    if (!R.none) checkSteps(`giornata stretta mixer senza autolisi`);
+  }
+  for (const m of [`biga`, `poolish`]) for (const mixer of [false, true]) {
+    const R = plan(a, `contemporanea`, `state.flour='forte'; state.oven='portatile'; state.mixer=${mixer}; state.method='${m}'; state.prefPct=${m === `biga` ? 100 : 30}; state.prefTemp=${m === `biga` ? 18 : 20}; state.prefHours=${m === `biga` ? 16 : 12};`);
+    assert.ok(!R.none, `prefermento ${m} mixer=${mixer} deve generare un piano`);
+    checkSteps(`prefermento ${m} mixer=${mixer}`);
   }
   // tutti gli slot definiti in HOW_VID devono essere effettivamente usati
   for (const [k, v] of Object.entries(a.run(`HOW_VID`))) {
     assert.ok(vidOk(v), `HOW_VID.${k} non valido`);
-    assert.ok(used.has(`${v.id}@${v.t}`), `HOW_VID.${k} non raggiunto da nessun piano`);
+    assert.ok(used.has(`${v.id}@${v.t}-${v.e}`), `HOW_VID.${k} non raggiunto da nessun piano`);
   }
 });
 
-test(`video adattati a stile, forma, forno e metodo e mostrati nel piano e in cucina`, () => {
+test(`video adattati a strumento, stile, forma, forno e metodo con player interno`, () => {
   const a = app();
   const vidFor = (style, extra, key) => { plan(a, style, extra); return a.run(`howVideo('${key}',howCtx())`); };
+  // autolisi e impasto cambiano tra a mano e impastatrice
+  const autMano = vidFor(`contemporanea`, `state.mixer=false;`, `autolisi`);
+  const autMix = vidFor(`contemporanea`, `state.mixer=true;`, `autolisi`);
+  assert.notEqual(autMano.id, autMix.id);
+  const bunMano = vidFor(`bun`, `state.mixer=false;`, `impasto`);
+  const bunMix = vidFor(`bun`, `state.mixer=true;`, `impasto`);
+  assert.notEqual(bunMano.id, bunMix.id);
+  const bigaMano = vidFor(`contemporanea`, `state.flour='forte'; state.mixer=false; state.method='biga'; state.prefPct=100; state.prefTemp=18; state.prefHours=16;`, `impasto`);
+  const bigaMix = vidFor(`contemporanea`, `state.flour='forte'; state.mixer=true; state.method='biga'; state.prefPct=100; state.prefTemp=18; state.prefHours=16;`, `impasto`);
+  assert.notEqual(bigaMano.id, bigaMix.id);
   // stesura diversa tra napoletana, romana e teglia
   const vNap = vidFor(`contemporanea`, `state.oven='portatile';`, `stesura`);
   const vRom = vidFor(`romana`, `state.oven='portatile';`, `stesura`);
@@ -151,15 +167,22 @@ test(`video adattati a stile, forma, forno e metodo e mostrati nel piano e in cu
   assert.notEqual(vCia.id, vMaf.id);
   assert.equal(vPug.en, true);
   assert.match(a.run(`howHtml('formatura')`), /class="hw-lang"/);
-  // piano (aperto) e modalità cucina mostrano il link YouTube con target="_blank" e minutaggio
+  // piano (aperto) e modalità cucina mostrano il pulsante inline con intervallo inizio-fine
   plan(a, `contemporanea`, `state.oven='portatile';`);
   a.run(`howOpen.add('stesura'); ui.page=5; renderAll();`);
   const out = a.element(`#out`).innerHTML;
-  assert.match(out, /class="how-v" href="https:\/\/www\.youtube\.com\/watch\?v=A4Qy6YWGNuc&t=518s" target="_blank" rel="noopener"/);
-  assert.match(out, /da 8:38/);
+  assert.match(out, /class="how-v" data-vid="stesura_tonda"/);
+  assert.match(out, /8:38–10:40/);
   a.run(`openCook(); cook.i=R.steps.findIndex(s=>s.key==='stesura'); Object.assign(ckRec(cook.i,'before',true),{st:'ok',res:{skip:true}}); renderCook();`);
   const ck = a.element(`#cook`).innerHTML;
-  assert.match(ck, /class="how-v" href="https:\/\/www\.youtube\.com\/watch\?v=A4Qy6YWGNuc&t=518s"/);
+  assert.match(ck, /class="how-v" data-vid="stesura_tonda"/);
+  // il player inline usa youtube-nocookie con start, end, playsinline e pulsante Chiudi/Riguarda
+  const pl = a.run(`howVidPlayerHtml(HOW_VID.stesura_tonda,'stesura_tonda')`);
+  assert.match(pl, /https:\/\/www\.youtube-nocookie\.com\/embed\/A4Qy6YWGNuc\?start=518&end=640&autoplay=1&rel=0&modestbranding=1&playsinline=1/);
+  assert.match(pl, /referrerpolicy="strict-origin-when-cross-origin"/);
+  assert.match(pl, /si ferma da solo/);
+  assert.match(pl, /data-vid-replay="stesura_tonda"/);
+  assert.match(pl, /data-vid-close="stesura_tonda"/);
   a.run(`closeCook(); howOpen.clear();`);
 });
 
