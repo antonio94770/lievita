@@ -458,7 +458,7 @@ table.chg{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numer
 }
 /* come si fa: animazioni dei gesti nei passaggi */
 .how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:10px}
-@media (max-width:420px){.how figcaption{font-size:.85rem}.how figure{padding:6px 8px 8px}}
+@media (max-width:420px){.how figcaption{font-size:.85rem}.how figure{padding:6px 8px 8px}.how-v{padding:8px 10px;gap:8px}.how-v .hw-vt b{font-size:.85rem}.how-v .hw-vt small{font-size:.78rem}}
 .how figure{margin:0;background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:8px 10px 10px;display:flex;flex-direction:column;gap:6px;animation:in .35s ease both}
 .how figure:nth-child(2){animation-delay:.08s}
 .how svg.hw{display:block;width:100%;height:auto;max-height:200px}
@@ -473,6 +473,14 @@ table.chg{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numer
 .how-d summary::before{content:"▶";font-size:.7rem;transition:transform .2s}
 .how-d[open] summary::before{transform:rotate(90deg)}
 .how-d .how{margin-top:8px}
+.how-v{display:flex;align-items:center;gap:10px;margin-top:8px;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);text-decoration:none;transition:border-color .15s,background .15s;animation:in .35s ease both}
+.how-v:hover,.how-v:focus-visible{border-color:var(--accent);background:var(--surface);outline:none}
+.how-v .hw-play{flex:none;display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--ember-soft);color:var(--ember)}
+.how-v .hw-vt{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px}
+.how-v .hw-vt b{font-size:.9rem;line-height:1.3;font-weight:700}
+.how-v .hw-vt small{font-size:.8rem;color:var(--muted);line-height:1.3}
+.how-v .hw-lang{display:inline-block;margin-left:4px;padding:0 5px;border-radius:6px;background:var(--accent-soft);color:var(--accent);font-size:.7rem;font-weight:700;vertical-align:1px}
+.how-v .hw-ext{flex:none;color:var(--muted);font-size:.95rem;font-weight:700}
 .hw-hand{fill:var(--a-hand);stroke:var(--a-hand-line);stroke-width:1.8;stroke-linejoin:round}
 .hw-cuff{fill:var(--accent);stroke:var(--a-hand-line);stroke-width:1.8}
 .hw-line{fill:none;stroke:var(--a-ink);stroke-width:1.8;stroke-linecap:round}
@@ -1654,15 +1662,16 @@ function persist(){ try{ localStorage.setItem(STORE,JSON.stringify(mem)); }catch
 const uid=()=>`r`+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const clone=o=>JSON.parse(JSON.stringify(o));
 
-function prefConfig(c){ const p=prefermentSettings(c); return {method:p.method,prefPct:p.pct,prefTemp:p.temp,prefHours:p.setHours,prefFridge:p.fridge,prefOut:p.out,prefAdd:p.add,prefKind:p.kind,prepMode:c.prepMode||`plan`,prepClock:c.prepClock||`08:00`,batch:clone(c.batch||{flour:0,water:0,yeast:0,started:0,cold:0})}; }
+function prefConfig(c){ const p=prefermentSettings(c); return {method:p.method,prefPct:p.pct,prefTemp:p.temp,prefHours:p.setHours,prefFridge:p.fridge,prefOut:p.out,prefAdd:p.add,prefKind:p.kind,prepMode:c.prepMode||`plan`,prepClock:c.prepClock||`08:00`,prepFrom:Number(c.prepFrom)||0,batch:clone(c.batch||{flour:0,water:0,yeast:0,started:0,cold:0})}; }
 function rememberForm(){
   mem.last={...prefConfig(state),style:state.style,flour:state.flour,oven:state.oven,yeast:state.yeast,mixer:state.mixer,n:state.n,tw:state.tw,th:state.th,tn:state.tn,room:state.room,fridge:state.fridge,plan:state.plan,nightOk:!!state.nightOk,warm:!!state.warm,dinner:+state.dinner};
   persist();
 }
 /* le ultime scelte all'avvio: l'ora della cena solo se è ancora nel futuro */
 function restoreForm(last){
-  const {dinner,...rest}=last||{}; Object.assign(state,rest);
+  const {dinner,prepFrom,...rest}=last||{}; Object.assign(state,rest);
   if(Number.isFinite(dinner)&&dinner>Date.now()) state.dinner=new Date(dinner);
+  state.prepFrom=Number.isFinite(prepFrom)&&prepFrom>Date.now()?prepFrom:0;
 }
 
 /* Preparazione in corso (lievita.cook): finché la modalità cucina non è finita il piano si ricalcola
@@ -1678,8 +1687,8 @@ function savedCook(){
 /* iniziata: un passaggio fatto, oppure "Iniziamo", un timer, una risposta o la modalità cucina aperta
    quando il primo passaggio era già da fare. Aprirla prima solo per guardare non blocca il piano. */
 function cookBusy(s){ return !!s&&(Array.isArray(s.done)&&s.done.some(Boolean)||Number.isFinite(s.started)); }
-// le preparazioni salvate prima della spunta "anche di notte" non la contengono
-function sameCookCfg(s){ const c=cookCfg(); if(!(`nightOk` in s.cfg)) delete c.nightOk; if(!(`warm` in s.cfg)) delete c.warm; return JSON.stringify(s.cfg)===JSON.stringify(c); }
+// le preparazioni salvate prima di nuove opzioni non le contengono
+function sameCookCfg(s){ const c=cookCfg(); for(const k of [`nightOk`,`warm`,`prepFrom`]) if(!(k in s.cfg)) delete c[k]; return JSON.stringify(s.cfg)===JSON.stringify(c); }
 function activeCook(){ const s=savedCook(); return cookBusy(s)&&sameCookCfg(s)?s:null; }
 function planNow(){ const s=activeCook(); return s?s.t0:Date.now(); }
 function resumeCook(){
@@ -2762,14 +2771,121 @@ function howScenes(key,c){
   }
   return [];
 }
+/* video YouTube con minutaggio esatto per ogni gesto (verificati dalle trascrizioni e dai capitoli; in italiano, inglese solo se manca un buon video italiano) */
+const HOW_VID={
+  impasto_mano:{id:`_6zL2pOJJBI`,t:280,lbl:`Impastare a mano sul piano`,who:`Malati di Pizza`},
+  impasto_mixer:{id:`5DRTXd1hVoc`,t:142,lbl:`Impastare in planetaria fino all'incordatura`,who:`Malati di Pizza`},
+  impasto_ciotola:{id:`CaxfymejP64`,t:358,lbl:`Impasto del pane ad alta idratazione in ciotola`,who:`Davide Zambelli`},
+  impasto_bun:{id:`C2q4j7qp6vk`,t:220,lbl:`Impastare i burger bun con latte, uova e burro`,who:`Malati di Pizza`},
+  pref_biga:{id:`ZVU9D4OkviM`,t:128,lbl:`Preparare la biga a grumi asciutti`,who:`Malati di Pizza`},
+  pref_poolish:{id:`3eZL8_QUovA`,t:38,lbl:`Preparare il poolish senza grumi`,who:`Pizza Pane e fantasia`},
+  autolisi:{id:`jg5yB-qCbnA`,t:98,lbl:`Fare l'autolisi di farina e acqua`,who:`Forno e Pietra`},
+  pesata:{id:`s-_d4XTFSq4`,t:108,lbl:`Pesare piccole dosi di lievito senza bilancia di precisione`,who:`Gigio Attanasio`},
+  patate:{id:`tCJqL5vNzRQ`,t:92,lbl:`Preparare le patate per i burger bun`,who:`Forno e Pietra`},
+  condimento:{id:`A4Qy6YWGNuc`,t:155,lbl:`Tagliare la mozzarella e preparare il pomodoro`,who:`Malati di Pizza`},
+  tangzhong:{id:`C2q4j7qp6vk`,t:95,lbl:`Preparare il tangzhong con latte e farina`,who:`Malati di Pizza`},
+  puntata:{id:`jg5yB-qCbnA`,t:332,lbl:`Controllare il raddoppio nella prima lievitazione`,who:`Forno e Pietra`},
+  mat_biga:{id:`ZVU9D4OkviM`,t:425,lbl:`Come riconoscere la biga matura`,who:`Malati di Pizza`},
+  mat_poolish:{id:`3eZL8_QUovA`,t:385,lbl:`Come riconoscere il poolish maturo`,who:`Pizza Pane e fantasia`},
+  laminazione:{id:`CaxfymejP64`,t:445,lbl:`Laminazione dell'impasto del pane`,who:`Davide Zambelli`},
+  pieghe:{id:`zSfYQcGLFTY`,t:500,lbl:`Pieghe di rinforzo in ciotola e sul piano`,who:`Malati di Pizza`},
+  frigo:{id:`zSfYQcGLFTY`,t:685,lbl:`Mettere l'impasto in frigo e riconoscerlo al mattino`,who:`Malati di Pizza`},
+  frigobreve:{id:`CaxfymejP64`,t:690,lbl:`Riposo breve in frigo del pane nel cestino`,who:`Davide Zambelli`},
+  staglio_pizza:{id:`_6zL2pOJJBI`,t:667,lbl:`Staglio e pirlatura dei panetti di pizza`,who:`Malati di Pizza`},
+  staglio_teglia:{id:`4jD5XVaJyUg`,t:428,lbl:`Taglio e chiusura del panetto per pizza in teglia`,who:`Piatto`},
+  staglio_bun:{id:`sEYwI9DHfqI`,t:460,lbl:`Pezzatura e pirlatura dei burger bun`,who:`smashgiulio`},
+  form_boule:{id:`CaxfymejP64`,t:645,lbl:`Formatura della pagnotta rotonda nel cestino`,who:`Davide Zambelli`},
+  form_filone:{id:`g3nZnhJrcfM`,t:27,lbl:`Formatura del filone con tensione superficiale`,who:`Giovapizza`},
+  form_stampo:{id:`VDuEqPYLpD8`,t:328,lbl:`Arrotolare e mettere l'impasto nello stampo`,who:`Cucina Geek`},
+  form_ciabatta:{id:`ugVbRsma2WQ`,t:82,lbl:`Taglio e formatura della ciabatta senza sgonfiarla`,who:`Fulvio Marino`},
+  form_mafalda:{id:`qBFv81KBRhs`,t:255,lbl:`Formatura della mafalda siciliana a serpentina`,who:`Tuorlo Rosso`},
+  form_cavallo:{id:`phRWWndQW8s`,t:0,lbl:`Formatura del pane pugliese con piega a cavallo`,who:`Breadtopia`,en:true},
+  appretto_pizza:{id:`zSfYQcGLFTY`,t:898,lbl:`Gestire l'appretto dei panetti e vederli pronti`,who:`Malati di Pizza`},
+  appretto_pane:{id:`duroXM_CqcU`,t:15,lbl:`La prova del dito per capire se il pane è pronto`,who:`Le ricette semplici di Mena`},
+  appretto_bun:{id:`C2q4j7qp6vk`,t:538,lbl:`Seconda lievitazione dei burger bun sulla teglia`,who:`Malati di Pizza`},
+  pre_casa_pizza:{id:`wEHy6kJ3XOY`,t:155,lbl:`Preriscaldare pietra refrattaria o piastra nel forno di casa`,who:`Forno e Pietra`},
+  pre_portatile:{id:`YZ6fH8lutQ4`,t:258,lbl:`Preriscaldo e controllo temperatura della pietra`,who:`Malati di Pizza`},
+  pre_legna:{id:`q7LmONymPXo`,t:35,lbl:`Accendere il forno a legna e portarlo in temperatura`,who:`Pizzaitalianacademy`},
+  pre_fornetto:{id:`glcf6e1oJqo`,t:67,lbl:`Preriscaldo e temperatura del fornetto G3 Ferrari`,who:`Le Recensioni del Barba`},
+  pre_pentola:{id:`CaxfymejP64`,t:740,lbl:`Preriscaldare forno e pentola di ghisa`,who:`Davide Zambelli`},
+  pre_pane:{id:`ZGKN03Cw290`,t:236,lbl:`Preriscaldare il forno di casa con pentolino per il vapore`,who:`Gigio Attanasio`},
+  pre_bun:{id:`tCJqL5vNzRQ`,t:285,lbl:`Preriscaldare il forno statico per i burger bun`,who:`Forno e Pietra`},
+  stesura_tonda:{id:`A4Qy6YWGNuc`,t:518,lbl:`Stesura a mano senza schiacciare il cornicione`,who:`Malati di Pizza`},
+  stesura_romana:{id:`2Sq5olgGb-s`,t:752,lbl:`Stesura della pizza tonda romana con il mattarello`,who:`Mirko Savoia Pizza Chef`},
+  stesura_teglia:{id:`4jD5XVaJyUg`,t:514,lbl:`Stesura della pizza in teglia con i polpastrelli`,who:`Piatto`},
+  cottura_tonda_casa:{id:`wEHy6kJ3XOY`,t:245,lbl:`Cottura della pizza tonda nel forno di casa con grill`,who:`Forno e Pietra`},
+  cottura_teglia:{id:`4jD5XVaJyUg`,t:704,lbl:`Cottura della pizza in teglia (prima pomodoro, poi mozzarella)`,who:`Piatto`},
+  cottura_fornetto:{id:`glcf6e1oJqo`,t:110,lbl:`Infornata e cottura nel fornetto G3 Ferrari`,who:`Le Recensioni del Barba`},
+  cottura_portatile:{id:`YZ6fH8lutQ4`,t:425,lbl:`Infornare e girare la pizza nel forno a gas`,who:`Malati di Pizza`},
+  cottura_alta_temp:{id:`A4Qy6YWGNuc`,t:295,lbl:`Tecnica di infornata con la pala senza bucare la pizza`,who:`Malati di Pizza`},
+  cottura_pentola:{id:`CaxfymejP64`,t:775,lbl:`Cottura del pane in pentola (chiusa poi scoperta)`,who:`Davide Zambelli`},
+  cottura_vapore:{id:`u1hgYBZ7N3A`,t:472,lbl:`Cottura del pane nel forno di casa con teglia d'acqua`,who:`Cucina Geek`},
+  cottura_bun:{id:`C2q4j7qp6vk`,t:608,lbl:`Cottura dei burger bun in forno statico`,who:`Malati di Pizza`},
+  incisione_pane:{id:`jg5yB-qCbnA`,t:542,lbl:`Incidere il pane con la lametta prima di infornare`,who:`Forno e Pietra`},
+  spennella_bun:{id:`Z2Sopox-U5Q`,t:240,lbl:`Spennellare i burger bun senza colature e mettere il sesamo`,who:`Ti racconto la mia cucina`},
+  inforna_pane:{id:`Uxe0BSWSZeU`,t:242,lbl:`Infornare il pane e creare subito il vapore`,who:`Le ricette semplici di Mena`},
+  raff_pane:{id:`CaxfymejP64`,t:822,lbl:`Raffreddamento del pane prima del taglio`,who:`Davide Zambelli`},
+  raff_bun:{id:`Z2Sopox-U5Q`,t:265,lbl:`Raffreddamento dei burger bun sulla griglia`,who:`Ti racconto la mia cucina`}
+};
+function howVideo(key,c){
+  const k=key.replace(/\d+$/,``), pz=c.cat===`pizza`;
+  switch(k){
+    case `impasto`: return c.bun?HOW_VID.impasto_bun:c.mixer?HOW_VID.impasto_mixer:c.bread&&c.hyd>=72&&c.shape!==`ciabatta`?HOW_VID.impasto_ciotola:HOW_VID.impasto_mano;
+    case `prefermento`: return c.method===`poolish`?HOW_VID.pref_poolish:HOW_VID.pref_biga;
+    case `autolisi`: return HOW_VID.autolisi;
+    case `pesata`: return HOW_VID.pesata;
+    case `patate`: return HOW_VID.patate;
+    case `condimento`: return HOW_VID.condimento;
+    case `tangzhong`: return HOW_VID.tangzhong;
+    case `puntata`: return HOW_VID.puntata;
+    case `maturazione`: case `avvio`: case `acclimata`: return c.method===`poolish`?HOW_VID.mat_poolish:HOW_VID.mat_biga;
+    case `pieghe`: return key===`pieghe1`&&c.bread&&!c.bun&&c.hyd>=72&&c.shape!==`ciabatta`?HOW_VID.laminazione:HOW_VID.pieghe;
+    case `frigobreve`: return HOW_VID.frigobreve;
+    case `bigainfrigo`: case `frigo`: case `bigafrigo`: case `bigafuori`: return HOW_VID.frigo;
+    case `staglio`: case `formatura`:
+      if(c.bun) return HOW_VID.staglio_bun;
+      if(pz&&!c.teglia) return HOW_VID.staglio_pizza;
+      if(c.teglia) return HOW_VID.staglio_teglia;
+      if(c.shape===`filone`) return HOW_VID.form_filone;
+      if(c.shape===`stampo`) return HOW_VID.form_stampo;
+      if(c.shape===`ciabatta`) return HOW_VID.form_ciabatta;
+      if(c.shape===`mafalda`) return HOW_VID.form_mafalda;
+      if(c.shape===`accavallato`) return HOW_VID.form_cavallo;
+      return HOW_VID.form_boule;
+    case `appretto`: return c.bun?HOW_VID.appretto_bun:c.bread?HOW_VID.appretto_pane:HOW_VID.appretto_pizza;
+    case `preriscaldo`:
+      if(c.oven===`pentola`) return HOW_VID.pre_pentola;
+      if(c.oven===`legna`) return HOW_VID.pre_legna;
+      if(c.oven===`portatile`) return HOW_VID.pre_portatile;
+      if(c.oven===`fornetto`) return HOW_VID.pre_fornetto;
+      return c.bun?HOW_VID.pre_bun:c.bread?HOW_VID.pre_pane:HOW_VID.pre_casa_pizza;
+    case `stesura`: return c.teglia?HOW_VID.stesura_teglia:c.style===`romana`?HOW_VID.stesura_romana:HOW_VID.stesura_tonda;
+    case `cottura`:
+      if(pz) return c.teglia?HOW_VID.cottura_teglia:c.oven===`fornetto`?HOW_VID.cottura_fornetto:c.oven===`portatile`?HOW_VID.cottura_portatile:c.oven===`legna`?HOW_VID.cottura_alta_temp:HOW_VID.cottura_tonda_casa;
+      if(c.bun) return HOW_VID.cottura_bun;
+      return c.oven===`pentola`?HOW_VID.cottura_pentola:HOW_VID.cottura_vapore;
+    case `incisione`: return c.bun?HOW_VID.spennella_bun:(c.shape===`boule`||c.shape===`filone`)?HOW_VID.incisione_pane:HOW_VID.inforna_pane;
+    case `raffreddamento`: return c.bun?HOW_VID.raff_bun:HOW_VID.raff_pane;
+  }
+  return null;
+}
+function ytUrl(v){ return `https://www.youtube.com/watch?v=${v.id}${v.t?`&t=${v.t}s`:``}`; }
+function fmtTs(t){ return `${Math.floor(t/60)}:${pad(t%60)}`; }
+function howVidHtml(v){
+  if(!v) return ``;
+  const ts=v.t?` · da ${fmtTs(v.t)}`:``;
+  const lang=v.en?` <span class="hw-lang" title="Video in inglese">EN</span>`:``;
+  return `<a class="how-v" href="${ytUrl(v)}" target="_blank" rel="noopener"><span class="hw-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M8 5.5v13l11-6.5z"/></svg></span><span class="hw-vt"><b>Guarda il video: ${v.lbl}</b><small>${v.who}${ts}${lang}</small></span><span class="hw-ext" aria-hidden="true">↗</span></a>`;
+}
 function howCtx(){
   const S=STYLES[state.style]||{};
   return {style:state.style,cat:catOf(state.style),teglia:!!S.teglia,bread:!!S.bread,bun:!!S.bun,shape:S.shape,mixer:!!state.mixer,method:state.method,pref:state.method&&state.method!==`diretto`,oven:state.oven,fridge:state.fridge,piece:R&&R.I&&R.I.piece?g(R.I.piece):``,hyd:R&&R.P?R.P.hyd:0,flour:R&&R.I&&R.I.flour?g(R.I.final?R.I.final.flour:R.I.flour-(R.I.tz?R.I.tz.flour:0)):``};
 }
 function howHtml(key){
-  const sc=howScenes(key,howCtx());
-  if(!sc.length) return ``;
-  return `<div class="how">${sc.map(([s,cap],i)=>`<figure>${s}<figcaption>${sc.length>1?`<i>${i+1}</i>`:``}<span>${cap}</span></figcaption></figure>`).join(``)}</div>`;
+  const c=howCtx(), sc=howScenes(key,c), v=howVideo(key,c);
+  if(!sc.length&&!v) return ``;
+  const figs=sc.length?`<div class="how">${sc.map(([s,cap],i)=>`<figure>${s}<figcaption>${sc.length>1?`<i>${i+1}</i>`:``}<span>${cap}</span></figcaption></figure>`).join(``)}</div>`:``;
+  return figs+howVidHtml(v);
 }
 /* come deve venire il prodotto finito, in base a stile e forno */
 function outlook(){
@@ -3555,7 +3671,38 @@ function download(name,text,type){ try{ const b=new Blob([text],{type}); const a
 /* ---------- modalità cucina ---------- */
 const cook={i:0,steps:[],timer:null,started:null,timerId:null,wake:null,rating:0,os:[],oe:[],arr:[],done:[],sig:``,gates:{},ck:{},adj:{},view:``};
 async function requestWake(){ try{ if(`wakeLock` in navigator) cook.wake=await navigator.wakeLock.request(`screen`); }catch(e){} }
-document.addEventListener(`visibilitychange`,()=>{ if(!$(`#cook`).hidden&&document.visibilityState===`visible`){ requestWake(); renderCookLive(); } });
+/* Stato della schermata nella sessione (sessionStorage): se su smartphone il browser ricarica la scheda
+   mentre si guarda un video su YouTube, al ritorno si ritrovano pagina, modifiche, note e passaggio di cucina. */
+const VIEW_KEY=`lievita.view`;
+function saveView(){
+  try{
+    if(typeof sessionStorage===`undefined`) return;
+    sessionStorage.setItem(VIEW_KEY,JSON.stringify({
+      cfg:cookCfg(),notes:state.notes,link:state.link,
+      page:ui.page,reached:ui.reached,reviewed:ui.reviewed,
+      how:[...howOpen],cook:!$(`#cook`).hidden,cookI:cook.i
+    }));
+  }catch(e){}
+}
+function restoreView(){
+  let v=null; try{ if(typeof sessionStorage!==`undefined`) v=JSON.parse(sessionStorage.getItem(VIEW_KEY)||`null`); }catch(e){}
+  if(!v||!v.cfg) return null;
+  const {dinner,prepFrom,...rest}=v.cfg;
+  Object.assign(state,clone(rest));
+  if(Number.isFinite(dinner)&&dinner>Date.now()) state.dinner=new Date(dinner);
+  if(Number.isFinite(prepFrom)&&prepFrom>Date.now()) state.prepFrom=prepFrom;
+  if(v.notes&&typeof v.notes===`object`) state.notes=clone(v.notes);
+  if(v.link) state.link=clone(v.link);
+  if(Number.isInteger(v.page)){ ui.page=Math.max(0,Math.min(LAST,v.page)); ui.reached=Math.max(ui.page,v.reached||0); ui.reviewed=!!v.reviewed; }
+  if(Array.isArray(v.how)) v.how.forEach(k=>howOpen.add(k));
+  return v;
+}
+document.addEventListener(`click`,e=>{ if(e.target&&e.target.closest&&e.target.closest(`.how-v`)) saveView(); });
+window.addEventListener(`pagehide`,saveView);
+document.addEventListener(`visibilitychange`,()=>{
+  if(document.visibilityState===`hidden`){ saveView(); return; }
+  if(!$(`#cook`).hidden&&document.visibilityState===`visible`){ requestWake(); renderCookLive(); if(cook.timer&&cook.timer.i===cook.i) runStepTimer(); }
+});
 /* Ritardi: ogni passaggio ha uno spostamento di inizio (os) e di fine (oe) in ms rispetto al piano.
    Un ritardo si propaga ai passaggi successivi; il frigo lungo ne assorbe una parte (fino al 25%,
    restando almeno 8 ore), così l'ora di cena non cambia. I ritardi non anticipano mai il piano;
@@ -4254,8 +4401,10 @@ if(!canStore) $(`#storage-note`).hidden=false;
 if(mem.last) restoreForm(mem.last);
 // preparazione in corso: si riparte dalle stesse impostazioni e si riapre la modalità cucina dov'era
 const resumed=resumeCook();
+const view=!resumed?restoreView():null;
 renderAll(); renderRecCount();
 if(resumed){ const r=cookRun(); if(r&&r.here) openCook(); }
+else if(view&&view.cook&&R&&!R.none){ openCook(); if(Number.isInteger(view.cookI)&&view.cookI>=0&&view.cookI<cook.steps.length){ cook.i=view.cookI; renderCook(); } }
 if(location.hash===`#ricette`) showTab(`rec`);
 setInterval(()=>{ if(!$(`#view-new`).hidden&&$(`#cook`).hidden&&$(`#modal`).hidden&&!state.editing&&!document.activeElement.matches(`input,textarea`)) renderResults(); },60000);
 // Uso offline (sw.js). Solo su http(s): aperta come file locale o dentro un'anteprima isolata la registrazione non riesce e l'app funziona lo stesso.

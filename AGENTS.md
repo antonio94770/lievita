@@ -157,6 +157,8 @@ Nello stesso giorno tutti i testi dei passaggi (pizza, pane, bun, biga e poolish
 
 La soluzione per il lievito difficile da pesare (`yeastSol`) ora sceglie la più piccola che resta precisa (almeno 17 g, pesata al grammo) e scioglie 2 g quando la dose supera 1 g: prima poteva chiedere 165 g da una soluzione di 100 g, e con l'autolisi portava via troppa acqua.
 
+**Video YouTube in “Come si fa” (30 novembre 2026).** Sotto le animazioni SVG di ogni passaggio (sia in “Guarda come si fa” nel piano sia in modalità cucina), `howHtml()` mostra un link YouTube con il minutaggio esatto del gesto (`HOW_VID`, `howVideo(key, c)`, `howVidHtml`), aperto in una nuova scheda. La scelta si adatta a stile, forma del pane, forno, impastatrice e metodo, con 53 varianti verificate dalle trascrizioni e dai capitoli: 52 in italiano e una sola in inglese (la piega “a cavallo” del pane tipo Altamura, segnalata con il badge `EN`). Per evitare di perdere ricetta, personalizzazioni, note o passaggio tornando da YouTube su smartphone se il browser ricarica la scheda, `saveView()` / `restoreView()` salvano lo stato della schermata in `sessionStorage` (`lievita.view`), mentre una preparazione avviata continua a ripartire da `lievita.cook` con orari e timer intatti. Coperto da `test/come-si-fa.test.js`.
+
 **Tema.** Il pulsante rotondo nella testata apre un menu Automatico (segue il telefono), Chiaro, Scuro. La scelta si salva in localStorage (`lievita.theme`) e uno script nel `<head>` la applica prima del disegno, per evitare il lampo di colore. Colori solo come variabili su `:root`: la palette scura è ripetuta in `@media (prefers-color-scheme: dark)` e in `:root[data-theme="dark"]`, da tenere uguali.
 
 ### Il modello di calcolo

@@ -12,7 +12,7 @@ const ei = all.findIndex(m => /id="engine"/.test(m[1]));
 const scripts = all.slice(ei).map(m => m[2]);
 const H = 36e5, MIN = 6e4;
 
-function app() {
+function app(data = new Map(), sess = new Map()) {
   const elements = new Map();
   const element = key => {
     if (!elements.has(key)) elements.set(key, {
@@ -22,18 +22,18 @@ function app() {
     });
     return elements.get(key);
   };
-  const data = new Map();
   const ctx = vm.createContext({
     document: { querySelector: element, addEventListener() {}, body: element(`body`), activeElement: { matches: () => false },
       createElement: () => ({ textContent: ``, set innerHTML(h) { this.textContent = h.replace(/<[^>]+>/g, ``); } }) },
     window: { addEventListener() {}, scrollTo() {} },
     navigator: {}, location: { pathname: `/`, search: ``, hash: `` }, history: { replaceState() {} },
     localStorage: { setItem: (k, v) => data.set(k, v), getItem: k => data.get(k), removeItem: k => data.delete(k) },
+    sessionStorage: { setItem: (k, v) => sess.set(k, v), getItem: k => sess.get(k), removeItem: k => sess.delete(k) },
     setInterval() {}, clearInterval() {}, setTimeout() {}, console
   });
   vm.runInContext(scripts[0] + scripts[1].split(`/* ---------- avvio ---------- */`)[0], ctx);
   const run = code => vm.runInContext(code, ctx);
-  return { run, element };
+  return { run, element, data, sess };
 }
 const BUNS = [`bun`, `smash`, `brioche`, `bun_olio`];
 // panini pronti a 5 giorni da adesso alle 13: lontano dalla notte e sempre raggiungibile
@@ -95,4 +95,91 @@ test(`cucina e piano mostrano i gesti e come deve venire il prodotto`, () => {
   const spots = o => (a.run(`ART.style('classica','${o}')`).match(/var\(--a-char\)/g) || []).length;
   assert.ok(spots(`legna`) > spots(`casa_pietra`));
   assert.ok(spots(`casa_pietra`) > spots(`casa_teglia`));
+});
+
+test(`ogni passaggio di ogni stile, forno e metodo ha il video YouTube con minutaggio`, () => {
+  const a = app();
+  const styles = a.run(`Object.keys(STYLES)`);
+  const ovens = a.run(`Object.keys(OVENS)`);
+  const vidOk = v => v && /^[A-Za-z0-9_-]{11}$/.test(v.id) && Number.isInteger(v.t) && v.t >= 0 && v.lbl.length > 10 && v.who.length > 1;
+  const used = new Set();
+  const checkSteps = (label) => {
+    for (const s of a.run(`R.steps.map(s=>s.key)`)) {
+      const v = a.run(`howVideo('${s}',howCtx())`);
+      assert.ok(vidOk(v), `${label}: video mancante o non valido per ${s}`);
+      const url = a.run(`ytUrl(howVideo('${s}',howCtx()))`);
+      assert.match(url, /^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}(&t=\d+s)?$/);
+      if (v.t > 0) assert.match(url, /&t=\d+s$/);
+      used.add(`${v.id}@${v.t}`);
+    }
+  };
+  for (const style of styles) for (const oven of ovens) for (const mixer of [false, true]) for (const plan24 of [`giornata`, `h24`]) {
+    if (!a.run(`OVENS['${oven}'].cats.includes(catOf('${style}'))&&(!STYLES['${style}'].ovens||STYLES['${style}'].ovens.includes('${oven}'))`)) continue;
+    const R = plan(a, style, `state.oven='${oven}'; state.mixer=${mixer}; state.plan='${plan24}';`);
+    if (!R.none) checkSteps(`${style} ${oven} ${mixer} ${plan24}`);
+    if (a.run(`catOf('${style}')==='bun'||'${style}'==='cassetta'`)) {
+      const Rt = plan(a, style, `state.oven='${oven}'; state.mixer=${mixer}; state.plan='${plan24}'; state.over={tz:true};`);
+      if (!Rt.none) checkSteps(`${style} ${oven} tz`);
+    }
+  }
+  for (const m of [`biga`, `poolish`]) {
+    const R = plan(a, `contemporanea`, `state.flour='forte'; state.oven='portatile'; state.method='${m}'; state.prefPct=${m === `biga` ? 100 : 30}; state.prefTemp=${m === `biga` ? 18 : 20}; state.prefHours=${m === `biga` ? 16 : 12};`);
+    assert.ok(!R.none, `prefermento ${m} deve generare un piano`);
+    checkSteps(`prefermento ${m}`);
+  }
+  // tutti gli slot definiti in HOW_VID devono essere effettivamente usati
+  for (const [k, v] of Object.entries(a.run(`HOW_VID`))) {
+    assert.ok(vidOk(v), `HOW_VID.${k} non valido`);
+    assert.ok(used.has(`${v.id}@${v.t}`), `HOW_VID.${k} non raggiunto da nessun piano`);
+  }
+});
+
+test(`video adattati a stile, forma, forno e metodo e mostrati nel piano e in cucina`, () => {
+  const a = app();
+  const vidFor = (style, extra, key) => { plan(a, style, extra); return a.run(`howVideo('${key}',howCtx())`); };
+  // stesura diversa tra napoletana, romana e teglia
+  const vNap = vidFor(`contemporanea`, `state.oven='portatile';`, `stesura`);
+  const vRom = vidFor(`romana`, `state.oven='portatile';`, `stesura`);
+  const vTeg = vidFor(`teglia`, `state.oven='casa_acciaio';`, `stesura`);
+  assert.notEqual(vNap.id, vRom.id);
+  assert.notEqual(vNap.id, vTeg.id);
+  assert.notEqual(vRom.id, vTeg.id);
+  // formatura diversa per i pani; il pugliese a cavallo segnala il video in inglese
+  const vCia = vidFor(`ciabatta`, `state.oven='casa_pietra';`, `formatura`);
+  const vMaf = vidFor(`siciliano`, `state.oven='casa_pietra';`, `formatura`);
+  const vPug = vidFor(`pugliese`, `state.oven='casa_pietra';`, `formatura`);
+  assert.notEqual(vCia.id, vMaf.id);
+  assert.equal(vPug.en, true);
+  assert.match(a.run(`howHtml('formatura')`), /class="hw-lang"/);
+  // piano (aperto) e modalità cucina mostrano il link YouTube con target="_blank" e minutaggio
+  plan(a, `contemporanea`, `state.oven='portatile';`);
+  a.run(`howOpen.add('stesura'); ui.page=5; renderAll();`);
+  const out = a.element(`#out`).innerHTML;
+  assert.match(out, /class="how-v" href="https:\/\/www\.youtube\.com\/watch\?v=A4Qy6YWGNuc&t=518s" target="_blank" rel="noopener"/);
+  assert.match(out, /da 8:38/);
+  a.run(`openCook(); cook.i=R.steps.findIndex(s=>s.key==='stesura'); Object.assign(ckRec(cook.i,'before',true),{st:'ok',res:{skip:true}}); renderCook();`);
+  const ck = a.element(`#cook`).innerHTML;
+  assert.match(ck, /class="how-v" href="https:\/\/www\.youtube\.com\/watch\?v=A4Qy6YWGNuc&t=518s"/);
+  a.run(`closeCook(); howOpen.clear();`);
+});
+
+test(`aprire un video su smartphone e ricaricare la scheda non perde ricetta, note, pagina né passaggio`, () => {
+  // 1) sul Piano (prima di avviare la modalità cucina), con idratazione personalizzata, nota e "Guarda come si fa" aperto
+  const a = app();
+  plan(a, `contemporanea`, `state.oven='portatile'; state.over={hyd:72}; state.notes={stesura:'poca semola'}; ui.page=LAST; ui.reached=LAST; ui.reviewed=true; howOpen.add('stesura'); document.querySelector('#cook').hidden=true;`);
+  const dinner = a.run(`+state.dinner`);
+  a.run(`saveView();`);
+  const b = app(a.data, a.sess);
+  b.run(`restoreView(); R=compute();`);
+  assert.equal(b.run(`ui.page`), b.run(`LAST`));
+  assert.equal(b.run(`state.over.hyd`), 72);
+  assert.equal(b.run(`state.notes.stesura`), `poca semola`);
+  assert.equal(b.run(`+state.dinner`), dinner);
+  assert.equal(b.run(`howOpen.has('stesura')`), true);
+  // 2) in modalità cucina (anteprima non ancora avviata): il ricaricamento riapre sullo stesso passaggio
+  a.run(`openCook(); cook.i=2; saveView();`);
+  const c = app(a.data, a.sess);
+  c.run(`const v=restoreView(); R=compute(); if(v&&v.cook){ openCook(); cook.i=v.cookI; renderCook(); }`);
+  assert.equal(c.run(`document.querySelector('#cook').hidden`), false);
+  assert.equal(c.run(`cook.i`), 2);
 });
