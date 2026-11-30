@@ -140,7 +140,7 @@ test(`pagina Quando: ora d'inizio, scelte da toccare e scorciatoie`, () => {
   a.run(`state.prepMode='day'; state.prepClock='16:00'; state.dinner=new Date(${NOW}+3*H);`);
   const d = a.run(`whenAvail()`);
   assert.doesNotMatch(d, /data-ready-at/);
-  assert.match(d, /Posso iniziare da un’ora precisa/);
+  assert.match(d, /data-org="start"/);
   // scorciatoie: il pane a pranzo e a cena, la pizza alle 20
   a.run(`__t=null;`);
   const chips = a.run(`dinnerChips()`), times = [...chips.matchAll(/data-dinner-at="(\d+)"/g)].map(m => new Date(+m[1]));

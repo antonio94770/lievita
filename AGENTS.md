@@ -130,6 +130,14 @@ In modalità cucina, con il frigo breve la prova del dito si fa prima del frigo 
 
 Un tocco imposta ora, lievitazione e, se serve, numero e peso dei pani (`applyReady`). L'avviso “non c'è abbastanza tempo” rimanda a queste scelte. Le scorciatoie dell'ora sono alle 20 per la pizza, e alle 12:30 e alle 19 per pane e bun. Test in `test/quando.test.js`.
 
+**Pagina Quando riorganizzata (30 novembre 2026).** Prima c'erano quattro blocchi separati (ora della cena con scorciatoie, cinque schede “Da quando puoi preparare?”, spunte, “Quando può essere pronto?” con altre scorciatoie) che facevano cose simili in punti diversi. Ora, sotto la quantità, c'è una sola domanda, “Come ti organizzi?” (`orgOf(prepMode)`):
+
+- **So a che ora si mangia** (pane e bun: “So per quando mi serve”), cioè `plan` o `day`: giorno e ora con le scorciatoie, poi “Quando puoi iniziare a preparare?” con due pulsanti (anche nei giorni prima, o “Da adesso” se è per oggi / solo il giorno stesso dalle…);
+- **So da quando posso iniziare**, cioè `now` o `from`: da adesso o da un'ora precisa, poi le ore possibili da toccare (`soonHtml`);
+- **Ho già biga o poolish** (`existing`, solo pizza).
+
+Tutto il resto sta in un'unica scheda, spunte comprese. Se non c'è tempo, l'avviso mostra già le ore possibili partendo da adesso (con “solo il giorno stesso” rimanda alla seconda scelta). Cambiare disponibilità non apre più la finestra di conferma, salvo dopo aver visto il piano o con una ricetta salvata aperta. `renderResults` ridisegna solo le parti calcolate (`when-warn`, `dinner-chips`, `when-sub`, `ready-opts`, `when-checks`), non i campi in cui si scrive. Le schede `opt` senza disegno non hanno più la fascia vuota in alto.
+
 Nella stessa pagina la spunta “Posso fare passaggi anche di notte” (`state.nightOk`, ricordata in `mem.last`) toglie in generale il limite tra le 23 e le 7: `nightAt` restituisce sempre falso, quindi niente partenza spostata alle 7:30, niente spostamento del frigo (`avoidNight`), niente avvisi sui passaggi notturni, e le ore proposte possono cadere di notte.
 
 **Pane con poco tempo (27 novembre 2026).** Nella pagina Quando, solo per il pane e solo quando la giornata non ci sta, compare la spunta “Se il tempo è poco, posso far lievitare al caldo” (`state.warm`). La prima lievitazione va nel forno spento con la luce accesa (27 °C, `WARM_T`), almeno un'ora, e l'appretto a temperatura di casa copre il preriscaldo. Il minimo di 3 ore lascia il posto al tempo più corto con il lievito entro il 3% (`warmSplit`, `warmMin`). Con 3 ore o più il piano non cambia. “Quando può essere pronto?” propone anche questa scelta e, per ogni ora, quando il pane esce dal forno. Calcolato, da provare in cucina; dettagli in `docs/pane.md`, test in `test/caldo.test.js`.

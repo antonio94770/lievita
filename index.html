@@ -183,6 +183,35 @@ table.cmp-t{width:100%;border-collapse:collapse;font-size:.88rem;min-width:620px
 .dchip:hover{border-color:var(--accent)}
 .dchip.on{border-color:var(--accent);background:var(--accent-soft)}
 .dchip.on b{color:var(--accent)}
+/* pagina Quando: una scelta in alto, una scheda sotto */
+.seg{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.seg.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:640px){.seg,.seg.three{grid-template-columns:1fr}}
+.seg-b{display:flex;gap:12px;align-items:center;text-align:left;border:1.5px solid var(--line);background:var(--surface);border-radius:var(--r);padding:12px 14px;color:var(--ink);box-shadow:var(--shadow);transition:border-color .15s,box-shadow .15s}
+.seg-b b{display:block;font-size:.98rem;line-height:1.25}
+.seg-b small{display:block;color:var(--muted);font-size:.82rem;margin-top:2px}
+.seg-ico{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--surface-2);color:var(--muted)}
+.seg-ico svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.seg-b:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.seg-b.on{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft),var(--shadow)}
+.seg-b.on .seg-ico{background:var(--accent);color:var(--accent-ink)}
+.seg-b.on b{color:var(--accent)}
+#when-warn:empty{display:none}
+#when-warn .card{margin-top:14px}
+.when-card{margin-top:14px}
+.card-t{margin:0;font-family:var(--font-d);font-size:1.08rem}
+.wsub{border-top:1px solid var(--line);padding-top:16px;display:flex;flex-direction:column;gap:12px}
+.wsub:empty{display:none}
+.wsub .hint,.wsub .dchips{margin:0}
+.when-card .dchips{margin-top:0}
+.when-card .hint{margin:0}
+.when-card .check{margin:0;border:0;padding:0;background:transparent}
+.choice{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--surface-2);border:1px solid var(--line);border-radius:14px;align-self:flex-start;max-width:100%}
+.choice-b{border:0;background:transparent;border-radius:10px;padding:9px 14px;font-weight:700;font-size:.92rem;color:var(--muted)}
+.choice-b:hover{color:var(--ink)}
+.choice-b.on{background:var(--accent);color:var(--accent-ink)}
+.fld-inline{max-width:320px}
+.opt.noart .ob{padding-right:48px}
 .count-big{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .count-big .lbl{font-weight:700;font-size:1.05rem}
 .stepper{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:999px;overflow:hidden;background:var(--surface-2)}
@@ -2693,7 +2722,7 @@ function outlookHtml(){ return `<div class="how-out"><div class="art-o">${ART.st
 const ui={page:0,reached:0,reviewed:false};
 const PAGES=[
   [`Cosa`,`Cosa prepari?`,`Scegli pizza, pane o burger bun, poi lo stile. Per ognuno trovi i pregi e i punti a cui fare attenzione.`],
-  [`Quando`,`Quante e per quando?`,`Dimmi a che ora vuoi la prima pizza in tavola: gli orari li calcolo all'indietro da lì.`],
+  [`Quando`,`Quante e per quando?`,`Dimmi quante pizze fai e come ti organizzi: dall'ora della cena calcolo quando iniziare, da quando puoi iniziare ti dico quando sono pronte.`],
   [`Cucina`,`La tua cucina`,`La temperatura di casa e il forno cambiano lievito, tempi e cottura.`],
   [`Ingredienti`,`Che ingredienti hai?`,`Non serve conoscere la “W”: basta scegliere la categoria più vicina a quello che hai in dispensa.`],
   [`Lievitazione`,`Quanta lievitazione?`,`Più tempo vuol dire più sapore, ma serve una farina che regga.`],
@@ -2701,16 +2730,16 @@ const PAGES=[
 ];
 const LAST=PAGES.length-1;
 const PAGES_PANE={
-  1:[`Quando`,`Quanto pane e per quando?`,`Dimmi a che ora vuoi il pane pronto da tagliare: gli orari li calcolo all'indietro da lì, raffreddamento compreso.`],
+  1:[`Quando`,`Quanto pane e per quando?`,`Dimmi quanto pane fai e come ti organizzi: dall'ora in cui ti serve calcolo quando iniziare, raffreddamento compreso.`],
   2:[`Cucina`,`La tua cucina`,`La temperatura di casa e il forno cambiano lievito, tempi e cottura. Per il pane conta anche il vapore.`],
   4:[`Lievitazione`,`Quanta lievitazione?`,`In giornata è più semplice. Con una notte in frigo il pane ha più profumo e si conserva meglio.`]};
 const PAGES_BUN={
-  1:[`Quando`,`Quanti panini e per quando?`,`Dimmi a che ora vuoi i panini pronti: gli orari li calcolo all'indietro da lì, cottura compresa.`],
+  1:[`Quando`,`Quanti panini e per quando?`,`Dimmi quanti panini fai e come ti organizzi: dall'ora in cui ti servono calcolo quando iniziare, cottura compresa.`],
   2:[`Cucina`,`La tua cucina`,`La temperatura di casa cambia lievito e tempi. I bun si cuociono in teglia nel forno di casa.`],
   4:[`Lievitazione`,`Quanta lievitazione?`,`In giornata sono pronti in 3–4 ore. Con una notte in frigo serve meno lievito. Qui scegli anche il tangzhong.`]};
 function pageInfo(i){ return isBun()&&PAGES_BUN[i]||isBread()&&PAGES_PANE[i]||PAGES[i]; }
 
-function opt(set,val,on,art,body,dis){ return `<button type="button" class="opt ${on?`on`:``}" data-set="${set}" data-val="${val}" aria-pressed="${on}" ${dis?`disabled`:``}><span class="art">${art}</span><span class="ob">${body}</span></button>`; }
+function opt(set,val,on,art,body,dis){ return `<button type="button" class="opt ${on?`on`:``}${art?``:` noart`}" data-set="${set}" data-val="${val}" aria-pressed="${on}" ${dis?`disabled`:``}>${art?`<span class="art">${art}</span>`:``}<span class="ob">${body}</span></button>`; }
 
 function pgStyle(){
   const cat=catOf(state.style);
@@ -2761,84 +2790,108 @@ function timeBlock(mode){
 }
 function dinnerToday(){ return new Date(state.dinner).toDateString()===new Date().toDateString(); }
 function pgWhen(){
+  return `${qtyHtml()}<div id="when-avail">${whenAvail()}</div>`;
+}
+/* Quante pizze, pani o panini: la prima scheda della pagina Quando. */
+function qtyHtml(){
   const S=STYLES[state.style];
   if(S.bun){
     const P=params(state), fl=P.ball/(1+(P.hyd+P.salt+P.oil+P.sugar+P.egg+P.potato)/100);
     return `<div class="card"><div class="count-big"><span class="lbl">Quanti panini?</span><div class="stepper"><button type="button" data-step="-1" aria-label="Un panino in meno">−</button><output id="n-out">${state.n}</output><button type="button" data-step="1" aria-label="Un panino in più">+</button></div></div><div class="pizzas" id="pizzas">${ART.miniBun().repeat(Math.min(state.n,16))}</div>
       <div class="row"><label class="fld" for="bw">Peso di ogni panino, da crudo<input id="bw" type="number" inputmode="numeric" min="50" max="200" step="5" value="${P.ball}"><i>g</i></label></div>
-      <p class="hint">Ogni panino da ${g(P.ball)} richiede circa ${g(fl)} di farina e in forno diventa di circa ${S.diam}. ${S.flat?`Per lo smash burger bastano 70–90 g.`:`Per un burger da 150–180 g vanno bene 100–120 g; per lo smash 70–90 g.`}</p></div>
-    <h3 class="sect">Panini pronti</h3>
-    <div class="card"><label class="fld" for="dinner">Giorno e ora<input id="dinner" type="datetime-local" value="${toLocalInput(state.dinner)}"></label>
-    <div id="dinner-chips">${dinnerChips()}</div>
-    <p class="hint">Questa è l’ora in cui vuoi i panini cotti e intiepiditi, pronti da tagliare e tostare. Calcola un'ora prima della cena.</p></div>
-    <div id="when-avail">${whenAvail()}</div>`;
+      <p class="hint">Ogni panino da ${g(P.ball)} richiede circa ${g(fl)} di farina e in forno diventa di circa ${S.diam}. ${S.flat?`Per lo smash burger bastano 70–90 g.`:`Per un burger da 150–180 g vanno bene 100–120 g; per lo smash 70–90 g.`}</p></div>`;
   }
   if(S.bread){
     const P=params(state), fl=P.ball/(1+(P.hyd+P.salt+P.oil+P.sugar)/100);
-    const qb=`<div class="card"><div class="count-big"><span class="lbl">Quanti pani?</span><div class="stepper"><button type="button" data-step="-1" aria-label="Un pane in meno">−</button><output id="n-out">${state.n}</output><button type="button" data-step="1" aria-label="Un pane in più">+</button></div></div><div class="pizzas" id="pizzas">${ART.miniBread().repeat(Math.min(state.n,16))}</div>
+    return `<div class="card"><div class="count-big"><span class="lbl">Quanti pani?</span><div class="stepper"><button type="button" data-step="-1" aria-label="Un pane in meno">−</button><output id="n-out">${state.n}</output><button type="button" data-step="1" aria-label="Un pane in più">+</button></div></div><div class="pizzas" id="pizzas">${ART.miniBread().repeat(Math.min(state.n,16))}</div>
       <div class="row"><label class="fld" for="bw">Peso di ogni pane, da crudo<input id="bw" type="number" inputmode="numeric" min="150" max="1500" step="50" value="${P.ball}"><i>g</i></label></div>
       <p class="hint">Ogni ${breadUnit(S,1)} da ${g(P.ball)} richiede circa ${g(fl)} di farina. In cottura perde circa il 10–15% del peso.${S.shape===`stampo`?` Uno stampo da plumcake di 25–30 cm contiene 700–800 g di impasto.`:S.shape===`boule`?` In una pentola di ghisa da 24–26 cm sta bene un pane fino a circa 1 kg.`:``}</p></div>`;
-    return `${qb}
-    <h3 class="sect">Pane pronto</h3>
-    <div class="card"><label class="fld" for="dinner">Giorno e ora<input id="dinner" type="datetime-local" value="${toLocalInput(state.dinner)}"></label>
-    <div id="dinner-chips">${dinnerChips()}</div>
-    <p class="hint">Questa è l’ora in cui vuoi il pane già cotto e raffreddato, pronto da tagliare.</p></div>
-    <div id="when-avail">${whenAvail()}</div>`;
   }
-  const qty=S.teglia
+  return S.teglia
     ?`<div class="card"><div class="row"><label class="fld" for="tw">Larghezza teglia<input id="tw" type="number" inputmode="numeric" min="15" max="60" value="${state.tw}"><i>cm</i></label><label class="fld" for="th">Lunghezza teglia<input id="th" type="number" inputmode="numeric" min="15" max="80" value="${state.th}"><i>cm</i></label><label class="fld" for="tn">Quante teglie<input id="tn" type="number" inputmode="numeric" min="1" max="6" value="${state.tn}"></label></div><p class="hint">Misura il fondo della teglia, non il bordo esterno. Una teglia da forno di casa è di solito circa 30×40 cm.</p></div>`
     :`<div class="card"><div class="count-big"><span class="lbl">Quante pizze?</span><div class="stepper"><button type="button" data-step="-1" aria-label="Una pizza in meno">−</button><output id="n-out">${state.n}</output><button type="button" data-step="1" aria-label="Una pizza in più">+</button></div></div><div class="pizzas" id="pizzas">${ART.mini().repeat(Math.min(state.n,16))}</div><p class="hint">Calcola una pizza a persona: i panetti sono da circa ${S.ball} g.</p></div>`;
-  return `${qty}
-  <h3 class="sect">Prima pizza in tavola</h3>
-  <div class="card"><label class="fld" for="dinner">Giorno e ora<input id="dinner" type="datetime-local" value="${toLocalInput(state.dinner)}"></label>
-    <div id="dinner-chips">${dinnerChips()}</div>
-    <p class="hint">Questa è l’ora in cui vuoi mangiare la prima pizza.</p></div>
-  <div id="when-avail">${whenAvail()}</div>`;
 }
-/* Parte della pagina Quando che dipende dall'orario: si ridisegna a ogni cambio della cena. */
-function whenAvail(){
-  const block=timeBlock(), today=dinnerToday(), mode=state.prepMode||`plan`;
-  const bread=isBread(), bun=isBun();
-  const ready=[`plan`,`now`,`from`].includes(mode);
-  // il posto caldo serve solo al pane quando il tempo è poco: la spunta compare solo allora (o se è già attiva)
-  const warmShow=bread&&!bun&&state.room<WARM_T-1&&(state.warm||!!block);
-  const warn=block?`<div class="card warn-time" role="alert"><p><b>${esc(block)}</b></p><p class="hint">Più lievito non basta a recuperare il tempo: sotto le 3 ore a temperatura di casa l’impasto non matura, sa di lievito e ${bun?`i panini restano pesanti.`:bread?`il pane resta pesante.`:`si stende male.`} ${warmShow&&!state.warm?`Se hai un posto caldo per la prima lievitazione, spunta qui sotto “Se il tempo è poco, posso far lievitare al caldo”. `:``}${ready?`Scegli uno degli orari possibili qui sotto, in “Quando può essere pronto?”.`:mode===`day`?`Scegli “Posso iniziare da un’ora precisa” per vedere quando può essere pronto.`:bun?`Sposta più avanti l'ora dei panini.`:bread?`Sposta più avanti l'ora del pane.`:`Sposta la cena più avanti.`}</p></div>`:``;
-  const desc={
-    plan: today?`${bun?`I panini sono per oggi`:bread?`Il pane è per oggi`:`La pizza è oggi`}: non ci sono giorni prima.`:`Il piano può partire anche uno o più giorni prima${bread?``:` della cena`}.`,
-    now: `Si parte al più presto da adesso.`,
-    from: `Dimmi da quando: ti dico quando ${bun?`i panini possono essere pronti`:bread?`il pane può essere pronto`:`può essere pronta la pizza`}.`,
-    day: `Inizio dopo una certa ora, il giorno stesso ${bun?`dei panini`:bread?`del pane`:`della pizza`}.`,
-    existing: `Biga o poolish già pronti: si riparte dal rimpasto.`
+/* Come si organizza l'utente: dall'ora in cui è pronto (plan, day), da quando può iniziare (now, from)
+   o da un prefermento già fatto (existing). Una sola scelta in alto, poi una sola scheda con i dettagli. */
+function orgOf(mode){ mode=mode||`plan`; return mode===`now`||mode===`from`?`start`:mode===`existing`?`existing`:`dinner`; }
+function whenWords(){
+  const bun=isBun(), bread=isBread();
+  return {
+    ready: bun?`Panini pronti`:bread?`Pane pronto`:`Prima pizza in tavola`,
+    readyHint: bun?`L’ora in cui vuoi i panini cotti e intiepiditi, pronti da tagliare e tostare. Calcola un’ora prima della cena.`:bread?`L’ora in cui vuoi il pane già cotto e raffreddato, pronto da tagliare.`:`L’ora in cui vuoi mangiare la prima pizza.`,
+    can: bun?`i panini possono essere pronti`:bread?`il pane può essere pronto`:`può essere pronta la prima pizza`,
+    canShort: bun?`possono essere pronti`:bread?`può essere pronto`:`può essere pronta`,
+    of: bun?`dei panini`:bread?`del pane`:`della pizza`,
+    hour: bun?`l’ora dei panini`:bread?`l’ora del pane`:`la cena`
   };
-  // Se manca il tempo anche partendo subito, solo un prefermento già pronto può aiutare.
-  const noTime=!!timeBlock(`now`), shown=today&&mode===`plan`?`now`:mode;
-  const dis=k=>(k===`plan`&&today)||(noTime&&![`existing`,`day`,`from`].includes(k))||(noTime&&k===`day`&&shown!==`day`);
-  return `${warn}<h3 class="sect">Da quando puoi preparare?</h3>
-  <div class="opts">${Object.entries(PREP_MODES).filter(([k])=>!bread||k!==`existing`).map(([k,label])=>opt(`prepMode`,k,shown===k,``, `<b>${bread&&k===`day`?`Preparo tutto nel giorno stesso`:label}</b><span class="od">${desc[k]}</span>`,dis(k))).join(``)}</div>
-  ${mode===`day`?`<div class="card"><label class="fld" for="prep-clock">Il giorno ${bread?`stesso`:`della pizza`} posso iniziare dalle<input id="prep-clock" type="time" value="${esc(state.prepClock)}"></label><p class="hint">Nessun passaggio di preparazione verrà collocato nei giorni precedenti. Se biga o poolish non entrano nelle ore disponibili, ti spiego il motivo.</p></div>`:``}
-  ${mode===`from`?`<div class="card"><label class="fld" for="prep-from">Posso iniziare<input id="prep-from" type="datetime-local" value="${toLocalInput(new Date(readyStart()))}"></label><p class="hint">Anche oggi per domani: nessun passaggio verrà prima di quest’ora.</p></div>`:``}
-  ${warmShow?`<label class="check" for="warm-ok"><input type="checkbox" id="warm-ok"${state.warm?` checked`:``}><span><b>Se il tempo è poco, posso far lievitare al caldo</b><small>La prima lievitazione nel forno spento con la luce accesa (26–28 °C), con più lievito del solito. La uso solo quando le 3 ore a temperatura di casa non ci stanno: il pane viene, ma sa un po’ di lievito e ha meno profumo. Calcolato, da provare in cucina.</small></span></label>`:``}
-  <label class="check" for="night-ok"><input type="checkbox" id="night-ok"${state.nightOk?` checked`:``}><span><b>Posso fare passaggi anche di notte</b><small>Tra le 23 e le 7. Di solito l’app li evita${bread?``:` e sposta il frigo`}; con questa spunta li accetta e propone anche ore notturne.</small></span></label>
-  ${ready?soonHtml():``}
-  <p class="hint">${mode===`existing`?`Nella pagina Lievitazione scegli biga o poolish e registra le quantità che hai già mescolato. Non le ridimensioniamo.`:`L’inizio viene calcolato a ritroso dalla cena, da ora in poi. L’app non avvia automaticamente la preparazione.`}</p>`;
+}
+const ORG_ICO={
+  dinner:`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>`,
+  start:`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z"/></svg>`,
+  existing:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16l-1.5 7.5a2 2 0 0 1-2 1.5h-9a2 2 0 0 1-2-1.5z"/><path d="M8 11c0-3 2-5 4-5s4 2 4 5"/></svg>`};
+function choiceBtn(set,val,on,label){ return `<button type="button" class="choice-b${on?` on`:``}" data-set="${set}" data-val="${val}" aria-pressed="${on}">${label}</button>`; }
+function whenAvail(){
+  const mode=state.prepMode||`plan`, org=orgOf(mode), bread=isBread(), w=whenWords();
+  const tabs=[[`dinner`,bread?`So per quando mi serve`:`So a che ora si mangia`,`Ti dico io quando iniziare.`],
+    [`start`,`So da quando posso iniziare`,`Ti dico quando ${w.canShort}.`]];
+  if(!bread) tabs.push([`existing`,`Ho già biga o poolish`,`Riparto dal rimpasto.`]);
+  const seg=`<h3 class="sect">Come ti organizzi?</h3><div class="seg${tabs.length>2?` three`:``}">${tabs.map(([k,b,sub])=>`<button type="button" class="seg-b${org===k?` on`:``}" data-org="${k}" aria-pressed="${org===k}"><span class="seg-ico">${ORG_ICO[k]}</span><span><b>${b}</b><small>${sub}</small></span></button>`).join(``)}</div>`;
+  const dinnerFld=`<h4 class="card-t">${w.ready}</h4><label class="fld" for="dinner">Giorno e ora<input id="dinner" type="datetime-local" value="${toLocalInput(state.dinner)}"></label>
+    <div id="dinner-chips">${dinnerChips()}</div><p class="hint">${w.readyHint}</p>`;
+  let body;
+  if(org===`start`) body=`<h4 class="card-t">Da quando puoi iniziare?</h4>
+    <div class="choice">${choiceBtn(`prepMode`,`now`,mode===`now`,`Da adesso`)}${choiceBtn(`prepMode`,`from`,mode===`from`,`Da un’ora precisa`)}</div>
+    ${mode===`from`?`<label class="fld fld-inline" for="prep-from">Posso iniziare<input id="prep-from" type="datetime-local" value="${toLocalInput(new Date(readyStart()))}"></label><p class="hint">Anche oggi per domani: nessun passaggio verrà prima di quest’ora.</p>`:``}
+    <div class="wsub" id="ready-opts">${soonHtml()}</div>`;
+  else if(org===`existing`) body=`${dinnerFld}<div class="wsub"><p class="hint">Nella pagina Lievitazione scegli biga o poolish e registra le quantità che hai già mescolato. Non le ridimensioniamo.</p></div>`;
+  else body=`${dinnerFld}<div class="wsub" id="when-sub">${whenSubHtml()}</div>`;
+  return `${seg}<div id="when-warn">${warnHtml()}</div><div class="card when-card">${body}<div class="wsub" id="when-checks">${checksHtml()}</div></div>`;
+}
+/* "Quando puoi iniziare a preparare?" se si parte dall'ora della cena */
+function whenSubHtml(){
+  const mode=state.prepMode||`plan`, w=whenWords(), today=dinnerToday();
+  if(orgOf(mode)!==`dinner`) return ``;
+  return `<h4 class="card-t">Quando puoi iniziare a preparare?</h4>
+    <div class="choice">${choiceBtn(`prepMode`,`plan`,mode===`plan`,today?`Da adesso`:`Anche nei giorni prima`)}${choiceBtn(`prepMode`,`day`,mode===`day`,`Solo il giorno stesso`)}</div>
+    ${mode===`day`?`<label class="fld fld-inline" for="prep-clock">Il giorno stesso posso iniziare dalle<input id="prep-clock" type="time" value="${esc(state.prepClock)}"></label>`:``}
+    <p class="hint">${mode===`day`?`Nessun passaggio prima di quest’ora, e nessuno nei giorni prima ${w.of}. Se biga o poolish non ci stanno, ti spiego il motivo.`:today?`È per oggi: si parte al più presto da adesso, contando all’indietro dall’ora scelta.`:`Il piano può partire anche uno o più giorni prima: conto all’indietro dall’ora scelta.`}</p>`;
+}
+function warnHtml(){
+  const block=timeBlock(); if(!block) return ``;
+  const org=orgOf(state.prepMode), bread=isBread(), bun=isBun(), w=whenWords();
+  // partendo da adesso le ore possibili si mostrano subito, nell'avviso; con "solo il giorno stesso" si rimanda all'altra scelta
+  const soon=org===`dinner`&&(state.prepMode||`plan`)===`plan`;
+  const fix=org===`start`?`Scegli uno degli orari possibili qui sotto, in “Quando può essere pronto?”.`
+    :soon?`Sposta più avanti ${w.hour}, oppure tocca una delle ore possibili qui sotto.`
+    :`Sposta più avanti ${w.hour} oppure <button type="button" class="linkbtn" data-org="start">guarda quando ${w.can}</button>.`;
+  return `<div class="card warn-time" role="alert"><p><b>${esc(block)}</b></p><p class="hint">Più lievito non basta a recuperare il tempo: sotto le 3 ore a temperatura di casa l’impasto non matura, sa di lievito e ${bun?`i panini restano pesanti.`:bread?`il pane resta pesante.`:`si stende male.`} ${warmShown(block)&&!state.warm?`Se hai un posto caldo per la prima lievitazione, spunta qui sotto “Se il tempo è poco, posso far lievitare al caldo”. `:``}${fix}</p>${soon?`<div class="wsub">${soonHtml()}</div>`:``}</div>`;
+}
+/* il posto caldo serve solo al pane quando il tempo è poco: la spunta compare solo allora (o se è già attiva) */
+function warmShown(block){ return isBread()&&!isBun()&&state.room<WARM_T-1&&(state.warm||!!block); }
+function checksHtml(){
+  const bread=isBread();
+  return `${warmShown(timeBlock())?`<label class="check" for="warm-ok"><input type="checkbox" id="warm-ok"${state.warm?` checked`:``}><span><b>Se il tempo è poco, posso far lievitare al caldo</b><small>La prima lievitazione nel forno spento con la luce accesa (26–28 °C), con più lievito del solito. La uso solo quando le 3 ore a temperatura di casa non ci stanno: il pane viene, ma sa un po’ di lievito e ha meno profumo. Calcolato, da provare in cucina.</small></span></label>`:``}
+  <label class="check" for="night-ok"><input type="checkbox" id="night-ok"${state.nightOk?` checked`:``}><span><b>Posso fare passaggi anche di notte</b><small>Tra le 23 e le 7. Di solito l’app li evita${bread?``:` e sposta il frigo`}; con questa spunta li accetta e propone anche ore notturne.</small></span></label>`;
 }
 function nextQuarter(t){ return Math.ceil(t/(15*MIN))*15*MIN; }
 function readyStart(){ const now=Date.now(); return state.prepMode===`from`?Math.max(now,Number(state.prepFrom)||now):now; }
 /* le ore più vicine in cui può essere pronto, partendo da adesso o dall'ora scelta: si sceglie con un tocco */
 function soonHtml(){
-  const now=Date.now(), start=readyStart(), S=STYLES[state.style], bread=!!S.bread, bun=!!S.bun;
+  const now=Date.now(), start=readyStart(), S=STYLES[state.style], bread=!!S.bread, bun=!!S.bun, w=whenWords();
   const opts=readyOptions(state,start,now), sel=new Date(state.dinner).getTime(), cur=params(state);
   const Cap=x=>x[0].toUpperCase()+x.slice(1);
+  let any=false;
   const items=opts.map(o=>{
     const on=o.t===sel&&(o.n?o.n===state.n&&o.ball===cur.ball:true)&&(!R||R.none||R.pk===o.pk)&&!!o.warm===!!(R&&R.pl&&R.pl.warm);
+    if(on) any=true;
     const sub=o.warm?`In giornata, prima lievitazione al caldo (forno spento con la luce)`:o.n?`In giornata, ${o.n} pani da ${g(o.ball)} invece di ${state.n>1?`${state.n} da`:`1 da`} ${g(cur.ball)}: si raffreddano prima`
       :o.pk===`giornata`?`In giornata, senza frigo`:o.pk===`prefermento`?`Con ${(METHODS[state.method]||``).toLowerCase()}`:`${PLANS[o.pk].name}: ${PLANS[o.pk].short.toLowerCase()}`;
     return `<button type="button" class="dchip${on?` on`:``}" data-ready-at="${o.t}" data-pk="${o.pk}"${o.n?` data-n="${o.n}" data-ball="${o.ball}"`:``} aria-pressed="${on}"${o.warm?` data-warm="1"`:``}><b>${Cap(when(o.t))}</b>${o.out?`<span>${bun?`Esce dal forno`:`Sforni`} alle ${hm(o.out)}, ${bun?`intiepidito`:`raffreddato`} alle ${hm(o.t)}</span>`:``}<span>${sub}</span></button>`;
   });
-  const what=bun?`i panini possono essere pronti`:bread?`il pane può essere pronto`:`può essere pronta la prima pizza`;
-  return `<h3 class="sect">Quando può essere pronto?</h3><div class="card" id="ready-opts"><p>Partendo ${start>now+MIN?when(start):`adesso`}, ${what} al più presto:</p>
+  const night=state.nightOk?``:`, tra le 7 e le 23`;
+  return `<h4 class="card-t">Quando può essere pronto?</h4><p class="hint">Partendo ${start>now+MIN?when(start):`adesso`}, ${w.can} al più presto:</p>
     ${items.length?`<div class="dchips">${items.join(``)}</div>`:`<p class="hint">Nessun percorso possibile nei prossimi giorni con queste scelte.</p>`}
-    <p class="hint">Tocca un orario per sceglierlo: lo uso come ${bun?`ora dei panini`:bread?`ora del pane pronto`:`ora della cena`} e calcolo il piano. ${bun?`È l’ora dei panini cotti e intiepiditi.`:bread?`È l’ora del pane già raffreddato, pronto da tagliare${state.nightOk?``:`: tra le 7 e le 23`}.`:`È l’ora della prima pizza in tavola${state.nightOk?``:`, tra le 7 e le 23`}.`}</p></div>`;
+    ${items.length?`<p class="hint">${any?`Calcolo il piano su quest’ora.`:`Tocca un orario per sceglierlo${R&&!R.none?`: per ora è impostato ${when(sel)}`:``}.`} ${bun?`È l’ora dei panini cotti e intiepiditi${night}.`:bread?`È l’ora del pane già raffreddato, pronto da tagliare${night}.`:`È l’ora della prima pizza in tavola${night}.`}</p>`:``}`;
 }
 function applyReady(ds){
   state.dinner=new Date(Number(ds.readyAt));
@@ -3072,8 +3125,8 @@ function renderResults(){
   if($(`#view-new`).hidden) return;
   if(ui.page===LAST){ renderOut(); return; }
   const pl=$(`#plans`); if(pl) pl.innerHTML=plansHtml();
-  const wa=$(`#when-avail`); if(wa) wa.innerHTML=whenAvail();
-  const dc=$(`#dinner-chips`); if(dc) dc.innerHTML=dinnerChips();
+  // pagina Quando: si ridisegnano solo le parti calcolate, non i campi in cui si sta scrivendo
+  for(const [id,fn] of [[`when-warn`,warnHtml],[`dinner-chips`,dinnerChips],[`when-sub`,whenSubHtml],[`ready-opts`,soonHtml],[`when-checks`,checksHtml]]){ const el=$(`#`+id); if(el) el.innerHTML=fn(); }
   renderLive(); renderNav();
 }
 function go(i){
@@ -3242,7 +3295,7 @@ function requestChange(c){
   const same=c.k===`batch`?state.batch[c.o]===c.v:c.k===`over`?(c.v==null?state.over[c.o]==null:state.over[c.o]===c.v):c.k===`reset`?!Object.keys(state.over).length:state[c.k]===c.v;
   if(same) return;
   if(c.k===`plan`&&R&&!R.none&&R.pk===c.v){ state.plan=c.v; renderAll(); return; }
-  const ask=[`batch`,`prepMode`,`prepClock`,`prefPct`,`prefTemp`,`prefHours`,`prefFridge`,`prefOut`,`prefAdd`,`prefKind`].includes(c.k)||c.k===`over`||c.k===`reset`||ui.reviewed||!!state.link;
+  const ask=[`batch`,`prefPct`,`prefTemp`,`prefHours`,`prefFridge`,`prefOut`,`prefAdd`,`prefKind`].includes(c.k)||c.k===`over`||c.k===`reset`||ui.reviewed||!!state.link;
   if(!ask){ applyChange(c); renderAll(); return; }
   const keep=cfgNow(), before=compute(), P0=params(state);
   applyChange(c); const after=compute(), P1=params(state);
@@ -3297,6 +3350,8 @@ document.addEventListener(`click`,e=>{
   if(prefChoice){ openPrefermentSuggestion(Number(prefChoice.dataset.prefChoice)); return; }
   const pgb=e.target.closest(`[data-page]`);
   if(pgb&&!pgb.disabled&&pgb.closest(`#view-new`)){ go(Number(pgb.dataset.page)); return; }
+  const og=e.target.closest(`[data-org]`);
+  if(og&&og.closest(`#page`)){ const o=og.dataset.org; if(orgOf(state.prepMode)!==o) requestChange({k:`prepMode`,v:o===`start`?`now`:o===`existing`?`existing`:`plan`}); return; }
   const b=e.target.closest(`[data-set]`);
   if(b&&!b.disabled&&b.closest(`#page`)){
     const k=b.dataset.set; let v=b.dataset.val;
