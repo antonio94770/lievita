@@ -463,3 +463,31 @@ test(`pagnotta con il frigo breve: la prova del dito si fa prima del frigo`, () 
     assert.ok(clean(screen(a, fb)));
   }
 });
+
+test(`pane formato che passa la notte in frigo: controllo a fine puntata e frigo come cuscinetto`, () => {
+  const a = app();
+  plan(a, `pagnotta`, `state.n=1; state.oven='pentola'; state.plan='h24'; state.dinner.setHours(12,30,0,0);`);
+  assert.equal(a.run(`R.pk`), `h24`);
+  assert.deepEqual(Array.from(a.run(`R.pl.phases.map(p=>p[0])`)), [`impasto`, `puntata`, `formatura`, `frigobreve`]);
+  open(a);
+  const f = idx(a, `formatura`), fb = idx(a, `frigobreve`), G = gates(a);
+  assert.equal(G[f].before.id, `rise`);
+  assert.equal(G[f].before.shaped, true);
+  // niente prova del dito sul pane freddo: al mattino solo forno
+  assert.ok(!Object.values(G).some(g => g.before && g.before.id === `proof`));
+  const d0 = dinner(a), puntata = idx(a, `puntata`);
+  // a fine puntata: cresciuto di metà va bene, un quarto si aspetta, quasi raddoppiato si va avanti subito
+  at(a, endOf(a, puntata));
+  assert.match(screen(a, f), /cresciuto di circa metà/);
+  assert.equal(answer(a, f, `before`, `meta`).st, `ok`);
+  assert.equal(dinner(a), d0);
+  const slow = answer(a, f, `before`, `quarto`);
+  assert.equal(slow.st, `wait`);
+  // l'attesa la assorbe la notte in frigo: il pane resta pronto alla stessa ora
+  assert.ok(startOf(a, fb) > a.run(`cook.steps[${fb}].start`));
+  assert.equal(dinner(a), d0);
+  assert.ok(clean(screen(a, f)));
+  assert.equal(answer(a, f, `before`, `quasi`).st, `ok`);
+  assert.equal(dinner(a), d0);
+  assert.ok(clean(screen(a, f)));
+});

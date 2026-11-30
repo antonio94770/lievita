@@ -877,8 +877,8 @@ function fT(T){ T=clamp(T,2,35); return T>=12 ? Math.pow(1.145,T-20) : Math.pow(
    4 per la massa unica della teglia) contano alla temperatura media tra casa e frigo. */
 function heqOf(phases,room,teglia){
   return phases.reduce((s,[k,d,T])=>{
-    // il pane formato resta in frigo poco: si raffredda appena, conta tutto alla media tra casa e frigo
-    if(k===`frigobreve`) return s+d*fT((room+T)/2);
+    // il pane formato si raffredda prima della massa: le prime 2 ore (il frigo breve tutto) alla media tra casa e frigo
+    if(k===`frigobreve`){ const L=Math.min(d,2); return s+L*fT((room+T)/2)+(d-L)*fT(T); }
     if(k!==`frigo`) return s+d*fT(T);
     const L=Math.min(d,teglia?4:2);
     return s+L*fT((room+T)/2)+(d-L)*fT(T);
@@ -988,7 +988,7 @@ function earliestReady(pk,cfg,start,realNow,opt={}){
     if(opt.size){ state.n=opt.size.n; state.over={...state.over,ball:opt.size.ball}; }
     if(opt.warm!=null) state.warm=opt.warm;
     const P=params(state), c={...cfg,n:state.n,over:state.over,prepMode:`from`,prepFrom:start}, step=15*MIN;
-    const minH=pk===`giornata`?(state.warm?1.75:3):pk===`prefermento`?3:PLANS[pk].h-1;
+    const minH=pk===`giornata`?(state.warm?1.75:3):pk===`prefermento`?3:PLANS[pk].h*.4; // il frigo si accorcia fino al 65% (lateStart), il pane formato in frigo è più corto
     const lo=Math.ceil((start+minH*H)/step)*step, hi=lo+(pk===`prefermento`?60:36)*H;
     for(let t=lo;t<=hi;t+=step){
       const d=new Date(t), h=d.getHours()+d.getMinutes()/60;
@@ -1038,6 +1038,15 @@ function avoidNight(mix,pre,Fh,now,lead=0){
   if(!opts.length) return {mix,Fh,shiftNote:null};
   const d=opts.sort((a,b)=>Math.abs(a)-Math.abs(b))[0];
   return {mix:mix+d,Fh:Fh-d/H,shiftNote:`Ho spostato l'inizio a ${when(start+d)} per non farti impastare di notte: il frigo dura ${fmtDur(Fh-d/H)} invece di ${fmtDur(Fh)}.`};
+}
+/* Se l'inizio previsto è già passato, si parte appena possibile (al quarto d'ora) e il frigo si accorcia:
+   stessi limiti di avoidNight (almeno 8 ore e il 65% di quello previsto). Il lievito segue dalle ore equivalenti.
+   Restituisce null se non ci sta o se i passaggi prima del frigo cadrebbero di notte. */
+function lateStart(mix,pre,Fh,Fh0,now,lead=0){
+  if(mix-lead*H>=now) return {mix,Fh,shiftNote:null};
+  const start=Math.ceil(now/(15*MIN))*15*MIN, d=start+lead*H-mix, F=Fh-d/H;
+  if(F<Math.max(8,Fh0*0.65)-1e-9||firstNight(start,start+(lead+pre)*H)!==null) return null;
+  return {mix:mix+d,Fh:F,shiftNote:`Inizi ${when(start)}, più tardi del previsto: il frigo dura ${fmtDur(F)} invece di ${fmtDur(Fh0)} e il lievito è un po' di più.`};
 }
 /* ---------- pane: cottura e percorso (vedi docs/pane.md) ---------- */
 /* Bun: teglia sulla griglia centrale, forno statico 180–200 °C, niente vapore. Tempo dal peso: 9 + 0,09 × g
@@ -1124,6 +1133,25 @@ function warmMin(room,bk,S,P){
   for(let G=1.75;G<3;G+=.25) if(warmSplit(G,room,bk,S,P)) return G;
   return null;
 }
+/* Notte in frigo con il pane già formato (pagnotta e pane di semola nel cestino), quando la formatura dopo il frigo
+   lungo cadrebbe di notte, come per il pane a pranzo. Puntata più lunga a temperatura di casa (3 ore a 20 °C, al posto
+   di puntata breve + appretto), formatura la sera, frigo SHAPED_H ore (65–135%, almeno 8), poi in forno freddo.
+   Il lievito segue dalle ore equivalenti. Calcolato, da provare in cucina (docs/pane.md). */
+const SHAPED_H=14;
+function shapedNight(stesStart,room,fr,M,pieghe,now,lead){
+  const B=clamp(q(3/fT(room)),2,4.5), pre=M+B+.25, mix0=stesStart-(pre+SHAPED_H)*H;
+  let {mix,Fh,shiftNote}=avoidNight(mix0,pre,SHAPED_H,now,lead);
+  if(mix-lead*H<now){
+    const ls=lateStart(mix0,pre,SHAPED_H,SHAPED_H,now,lead);
+    if(!ls){
+      const t=Math.ceil(now/(15*MIN))*15*MIN, f=t+(lead+pre)*H;
+      return {ok:false,reason:(nightAt(f)||nightAt(t))&&(stesStart-f)/H>=Math.max(8,SHAPED_H*.65)?`Partendo adesso formeresti il pane di notte, ${when(f)}: per la notte in frigo va formato entro le 23. Scegli un orario più tardi, oppure spunta “Posso fare passaggi anche di notte” nella pagina Quando.`:null};
+    }
+    ({mix,Fh,shiftNote}=ls);
+  } else if(firstNight(mix-lead*H,mix+pre*H)!==null) return {ok:false};
+  const note=`Formi il pane la sera e lo lasci in frigo nel cestino per la notte: al mattino va in forno freddo, senza altri passaggi.`;
+  return {ok:true,phases:[[`impasto`,M,room],[`puntata`,B,room],[`formatura`,.25,room],[`frigobreve`,Fh,fr]],shiftNote:shiftNote?note+` `+shiftNote:note};
+}
 function buildBreadPlan(pk,P,cfg,now,realNow){
   if(!BREAD_PLANS.includes(pk)) return {ok:false,pk,reason:`Per il pane sono disponibili la lievitazione in giornata e quella con una notte in frigo.`};
   const S=P.S, room=state.room, fr=state.fridge, bun=!!S.bun;
@@ -1139,7 +1167,7 @@ function buildBreadPlan(pk,P,cfg,now,realNow){
   // pagnotte: dopo l'appretto un po' di frigo nel cestino. Freddo l'impasto è più sodo: si capovolge senza
   // allargarsi e si incide con un taglio netto (Zambelli, video del 2023: 2 ore). Da provare in cucina, vedi docs/pane.md
   const chill=!bun&&S.shape===`boule`?CHILL_H:0;
-  let phases, shiftNote=null, A;
+  let phases=null, shiftNote=null, A;
   if(pk===`giornata`){
     const avail=(stesStart-now)/H-lead;
     // con poco tempo, se l'utente ha un posto caldo, la prima lievitazione si fa lì (vedi warmSplit)
@@ -1195,11 +1223,26 @@ function buildBreadPlan(pk,P,cfg,now,realNow){
     const B=bun?1:pieghe?2:1.5, pre=M+B;
     // il pane formato con l'impasto freddo ci mette di più; i panini piccoli si scaldano prima
     A=bun?clamp(q(2.5/fT(room)),1.5,3.5):clamp(q(3.5/fT(room)),2.5,5);
-    let mix, Fh=24-pre-.25-A-chill;
+    let mix, Fh=24-pre-.25-A-chill; const Fh0=Fh, bulkStart=mix=>mix-lead*H;
     ({mix,Fh,shiftNote}=avoidNight(stesStart-24*H,pre,Fh,now,lead));
-    if(mix-lead*H<now) return {ok:false,pk,reason:`Dovresti iniziare ${when(mix-lead*H)}, che è già passato.`};
-    phases=[[`impasto`,M,room],[`puntata`,B,room],[`frigo`,Fh,fr],[`formatura`,.25,room],[`appretto`,A,room]];
-    if(chill) phases.push([`frigobreve`,chill,fr]);
+    let fail=null;
+    if(bulkStart(mix)<now){
+      const ls=lateStart(stesStart-24*H,pre,Fh0,Fh0,now,lead);
+      if(ls) ({mix,Fh,shiftNote}=ls);
+      else fail=`Dovresti iniziare ${when(bulkStart(mix))}, che è già passato, e partendo adesso il frigo sarebbe troppo corto. Scegli un orario più tardi.`;
+    }
+    // pane tondo nel cestino: se la formatura dopo il frigo cadrebbe di notte (il pane per pranzo) o non c'è tempo,
+    // si forma la sera e passa la notte in frigo già formato, poi va in forno freddo (vedi shapedNight)
+    const shapeAt=stesStart-(chill+A+.25)*H;
+    if(chill&&(fail||nightAt(shapeAt))){
+      const sh=shapedNight(stesStart,room,fr,M,pieghe,now,lead);
+      if(sh.ok){ ({phases,shiftNote}=sh); A=0; }
+      else if(fail) return {ok:false,pk,reason:sh.reason||fail};
+    } else if(fail) return {ok:false,pk,reason:fail};
+    if(!phases){
+      phases=[[`impasto`,M,room],[`puntata`,B,room],[`frigo`,Fh,fr],[`formatura`,.25,room],[`appretto`,A,room]];
+      if(chill) phases.push([`frigobreve`,chill,fr]);
+    }
   }
   const total=phases.reduce((s,p)=>s+p[1],0);
   const mixStart=stesStart-total*H;
@@ -1258,10 +1301,14 @@ function buildPlan(pk,P,cfg,now){
     const tot=PLANS[pk].h;
     const B=pieghe?2:1.5;
     const pre=teglia?M+B:M+B+.25;
-    let Fh=tot-pre-A-(teglia?.25:0);
+    let Fh=tot-pre-A-(teglia?.25:0); const Fh0=Fh;
     let mix;
     ({mix,Fh,shiftNote}=avoidNight(stesStart-tot*H,pre,Fh,now,W));
-    if(mix-W*H<now) return {ok:false,pk,reason:`Dovresti iniziare ${when(mix-W*H)}, che è già passato.`};
+    if(mix-W*H<now){
+      const ls=lateStart(stesStart-tot*H,pre,Fh0,Fh0,now,W);
+      if(!ls) return {ok:false,pk,reason:`Dovresti iniziare ${when(mix-W*H)}, che è già passato, e partendo adesso il frigo sarebbe troppo corto. Scegli un orario più tardi o una lievitazione più corta.`};
+      ({mix,Fh,shiftNote}=ls);
+    }
     phases = teglia
       ? [[`impasto`,M,room],[`puntata`,B,room],[`frigo`,Fh,fr],[`staglio`,.25,room],[`appretto`,A,room]]
       : [[`impasto`,M,room],[`puntata`,B,room],[`staglio`,.25,room],[`frigo`,Fh,fr],[`appretto`,A,room]];
@@ -1540,7 +1587,8 @@ function buildPrefermentPlan(pk,P,cfg,now){
 const TL={absorb:[`frigo`,`bigafrigo`],cut:.25,minFridge:8*H,ext:.3};
 function tlS(T,m){ return T.steps[m].start+T.os[m]; }
 function tlE(T,m){ return T.steps[m].end+T.oe[m]; }
-function tlFridge(s){ return TL.absorb.includes(s.key); }
+// anche la notte del pane formato nel cestino (frigobreve lungo) fa da cuscinetto
+function tlFridge(s){ return TL.absorb.includes(s.key)||(s.key===`frigobreve`&&s.end-s.start>TL.minFridge); }
 /* margine del frigo m: quanto si può ancora accorciare (dir<0) o allungare (dir>0) */
 function tlRoom(T,m,dir){
   const s=T.steps[m]; if(!tlFridge(s)) return 0;
@@ -1619,8 +1667,10 @@ function timeToTarget(elapsedH,p){ return elapsedH*(Math.pow(Math.max(p,.05),-1/
 /* fine della prima lievitazione. target: crescita prevista dal piano; fridgeAfter: segue un frigo lungo,
    che corregge da solo un impasto un po' lento; elapsedH: ore di puntata reali.
    kf è la velocità stimata rispetto al piano (1 = come previsto), usata per i riposi successivi. */
-function riseVerdict(g,target,fridgeAfter,elapsedH){
+function riseVerdict(g,target,fridgeAfter,elapsedH,shaped){
   const f=g/target;
+  // pane formato e poi in frigo per la notte: deve essere cresciuto almeno di un terzo prima di formarlo
+  if(shaped&&g<.35) return {v:`slow`,f,wait:clamp(q(timeToTarget(elapsedH,Math.max(g/.5,.3))),.25,1),kf:1};
   if(fridgeAfter) return g>=.8?{v:`fast`,f,kf:g>=1.2?1.5:1.25}:{v:`ok`,f,kf:1};
   if(f<.6) return {v:`slow`,f,wait:clamp(q(timeToTarget(elapsedH,Math.max(f,.3))),.25,1),kf:1};
   if(f>1.35) return {v:`fast`,f,kf:clamp(Math.pow(f,.4),1.1,1.6)};
@@ -2253,7 +2303,7 @@ function makeBreadSteps(pl,P,I){
       steps.push({key:k,title:`Seconda lievitazione (appretto)`,start:s,end:e,hands:false,body:`<p>Copri ${where} con un sacchetto o un canovaccio appena umido e lascia a ${state.room} °C per circa ${fmtDur(d)}${hasFridge?` (esce freddo dal frigo, ci mette di più)`:``}. ${S.shape===`stampo`?`È pronto quando la cupola supera di 1–2 cm il bordo dello stampo.`:`Deve diventare gonfio e leggero, quasi raddoppiato.`} Se fa più caldo del previsto, controlla già dalle ${tAt(Math.max(s,e-45*MIN))}.${ot?` Con l'aria secca puoi metterlo ${ot.where}, con una tazza d'acqua bollente accanto: è anche più tiepido, controllalo prima.${ot.rem}`:``}</p><p><b>È pronto</b> quando, premendo piano con un dito infarinato, l'impronta risale lentamente. Se risale di scatto aspetta; se il buco resta, ${chill?`mettilo subito in frigo`:`inforna appena puoi`}.</p>${chill?`<p>Poi ${many?`i cestini passano`:`il cestino passa`} ${fmtDur(CHILL_H)} in frigo prima di cuocere.</p>`:``}`});
     }
     if(k===`frigobreve`){
-      steps.push({key:k,title:`Metti ${many?`i cestini`:`il cestino`} in frigo`,start:s,end:e,hands:true,body:`<p>Chiudi ${many?`i cestini`:`il cestino`} in un sacchetto e ${many?`mettili`:`mettilo`} in frigo, su un ripiano centrale, per <b>${fmtDur(d)}</b>, con la chiusura in alto. Al freddo il pane si rassoda: si capovolge senza allargarsi e si incide netto.</p><p>Togli${many?` un cestino alla volta`:`lo`} dal frigo <b>solo al momento di infornare</b>, alle ${tAt(e)}: va in forno freddo.</p>`});
+      steps.push({key:k,title:`Metti ${many?`i cestini`:`il cestino`} in frigo`,start:s,end:e,hands:true,body:`<p>Chiudi ${many?`i cestini`:`il cestino`} in un sacchetto e ${many?`mettili`:`mettilo`} in frigo, su un ripiano centrale, per <b>${fmtDur(d)}</b>, con la chiusura in alto. ${d>3?`Lì fa la sua seconda lievitazione, piano, per tutta la notte. `:``}Al freddo il pane si rassoda: si capovolge senza allargarsi e si incide netto.</p><p>Togli${many?` un cestino alla volta`:`lo`} dal frigo <b>solo al momento di infornare</b>, alle ${tAt(e)}: va in forno freddo.</p>`});
     }
     t=e;
   }
@@ -3765,7 +3815,7 @@ document.addEventListener(`visibilitychange`,()=>{
    restando almeno 8 ore), così l'ora di cena non cambia. I ritardi non anticipano mai il piano;
    solo le risposte ai controlli sull'impasto (più sotto) possono farlo, e sempre chiedendo. */
 const COOK_KEY=`lievita.cook`, LATE_GRACE=5*MIN, ABSORB=TL.absorb, START_ACT=[`frigo`,`frigobreve`,`appretto`,`preriscaldo`];
-function absorbCap(s){ const d=s.end-s.start; return ABSORB.includes(s.key)&&d>8*H?Math.max(0,Math.min(.25*d,d-8*H,d-(s.fmin||0))):0; }
+function absorbCap(s){ const d=s.end-s.start; return tlFridge(s)&&d>8*H?Math.max(0,Math.min(.25*d,d-8*H,d-(s.fmin||0))):0; }
 function pushDelay(os,oe,j,r){ tlPush({steps:cook.steps,os,oe},j,r); }
 /* ritardo che si accumula restando sul passaggio i adesso */
 function delayAt(i,os,oe,now){
@@ -3925,7 +3975,11 @@ function planGates(steps,pl){
   let rise=-1;
   if(pun>=0){
     rise=pun+1; while(rise<steps.length&&(/^pieghe/.test(steps[rise].key)||steps[rise].start<steps[pun].end-MIN)) rise++;
-    if(rise<steps.length) add(rise,`before`,`rise`,{p:pun,a:app>rise?app:-1,fridgeAfter:fr>=rise}); else rise=-1;
+    if(rise<steps.length){
+      // pane formato che passa la notte in frigo: il frigo lungo viene dopo la formatura
+      const nx=steps[rise+1], shaped=steps[rise].key===`formatura`&&!!nx&&nx.key===`frigobreve`&&nx.end-nx.start>TL.minFridge;
+      add(rise,`before`,`rise`,{p:pun,a:app>rise?app:-1,fridgeAfter:fr>=rise||shaped,shaped});
+    } else rise=-1;
   }
   if(fr>=0&&fr+1<steps.length&&fr+1!==rise&&app>fr) add(fr+1,`before`,`frigo`,{f:fr,a:app});
   // appretto: prima di accendere il forno; con il forno a legna, che si scalda per due ore, anche prima di stendere.
@@ -4068,7 +4122,7 @@ const CHECKS={
     title:()=>`Quanto è cresciuto l'impasto?`,
     lead:c=>{
       const k=cook.steps[c.i].key, next=k===`frigo`?`metterlo in frigo`:k===`formatura`?(c.W.cat===`bun`?`formare i panini`:`formare il pane`):c.teglia?`formare la palla`:`fare i panetti`;
-      return `<p>Prima di ${next}, confronta il volume con quello di partenza.${c.target>.5?` Alla fine della prima lievitazione deve essere <b>quasi raddoppiato</b>, gonfio e con qualche bolla in superficie.`:c.def.fridgeAfter?` Qui deve solo <b>iniziare a gonfiarsi</b>: il grosso della lievitazione lo farà in frigo.`:` Qui deve essere <b>appena gonfio</b>, con qualche bollicina: la crescita vera la fanno ${c.W.them}.`}</p><p>Con un contenitore trasparente e il livello segnato è facile; se no, confronta con il ricordo dell'impasto appena fatto.</p>`;
+      return `<p>Prima di ${next}, confronta il volume con quello di partenza.${c.target>.5?` Alla fine della prima lievitazione deve essere <b>quasi raddoppiato</b>, gonfio e con qualche bolla in superficie.`:c.def.shaped?` Qui deve essere <b>cresciuto di circa metà</b>, morbido e con qualche bolla: finirà di crescere in frigo, già formato.`:c.def.fridgeAfter?` Qui deve solo <b>iniziare a gonfiarsi</b>: il grosso della lievitazione lo farà in frigo.`:` Qui deve essere <b>appena gonfio</b>, con qualche bollicina: la crescita vera la fanno ${c.W.them}.`}</p><p>Con un contenitore trasparente e il livello segnato è facile; se no, confronta con il ricordo dell'impasto appena fatto.</p>`;
     },
     why:c=>[`Perché conta`,`<p>Il lievito si nutre degli zuccheri della farina e produce gas e aromi. Il volume ti dice quanto ha lavorato davvero, meglio dell'orologio: la temperatura della cucina, quella dell'acqua o una pesata un po' diversa cambiano i tempi.</p><p>Se vai avanti troppo presto l'impasto è ancora “giovane”: ${c.W.cat===`pizza`?`i panetti saranno duri da stendere e la pizza bassa e poco saporita`:`il pane resterà basso, con la mollica fitta`}. Se aspetti troppo, la maglia glutinica si stanca e il gas scappa: l'impasto si affloscia, si attacca e sa di alcol.</p>`],
     opts:()=>[[`uguale`,`Uguale a prima`,`Quasi non è cambiato`],[`quarto`,`Un po' più gonfio`,`Circa un quarto in più`],[`meta`,`Cresciuto di metà`,``],[`quasi`,`Quasi raddoppiato`,``],[`doppio`,`Più del doppio`,`Molto gonfio, con bolle grandi`]].map(([id,label,sub])=>({id,label,sub,art:jarSvg(RISE_G[id])})),
@@ -4076,7 +4130,7 @@ const CHECKS={
       const {T,def,now,W}=c, p=def.p, plannedH=(T.steps[p].end-T.steps[p].start)/H, elapsedH=Math.max(.1,(now-tlS(T,p))/H);
       // controllato prima dell'ora prevista: la crescita attesa è in proporzione al tempo passato
       const tgt=c.target*clamp(elapsedH/plannedH,.3,1);
-      let v=riseVerdict(RISE_G[c.opt],tgt,def.fridgeAfter,elapsedH);
+      let v=riseVerdict(RISE_G[c.opt],tgt,def.fridgeAfter,elapsedH,def.shaped);
       if(v.v===`slow`&&c.tries>=3) v={v:`ok`,kf:.75,gaveUp:true};
       else if(v.v===`ok`&&c.tries>0&&!def.fridgeAfter) v.kf=riseSpeedAfterWait(plannedH,elapsedH);
       if(v.v===`slow`){
@@ -4096,7 +4150,7 @@ const CHECKS={
         return {tone:`warn`,head:`Corre più del previsto`,html,alt};
       }
       const r=v.kf<.98?ckRetime(c,def.a,v.kf):null;
-      if(def.fridgeAfter&&!v.gaveUp&&c.opt!==`quarto`) return {head:`Va bene così`,html:c.opt===`uguale`?`<p>Con poco lievito è normale: il grosso della lievitazione lo farà in frigo. Vai avanti come indicato qui sotto.</p>`:`<p>È un po' avanti, ma il frigo lo frenerà: vai avanti adesso, senza aspettare.</p>`};
+      if(def.fridgeAfter&&!def.shaped&&!v.gaveUp&&c.opt!==`quarto`) return {head:`Va bene così`,html:c.opt===`uguale`?`<p>Con poco lievito è normale: il grosso della lievitazione lo farà in frigo. Vai avanti come indicato qui sotto.</p>`:`<p>È un po' avanti, ma il frigo lo frenerà: vai avanti adesso, senza aspettare.</p>`};
       return {head:v.gaveUp?`Andiamo avanti`:`Perfetto, è al punto giusto`,html:v.gaveUp?`<p>Dopo tre attese conviene procedere: forma con delicatezza e dai alla seconda lievitazione più tempo, come ho già previsto negli orari.</p>`:`<p>Vai avanti come indicato qui sotto.</p>${r&&(r.late||r.fridge)?`<p>Ci ha messo più del previsto, quindi ho dato un po' più di tempo anche alla seconda lievitazione.</p>`:``}`};
     }
   },
@@ -4167,7 +4221,7 @@ function ckCtx(i,mode){
   const pl=R&&R.pl||{}, I=R&&R.I||{};
   return {i,mode,def,W,tries:rec.n,teglia:!!S.teglia,folds:!!pl.pieghe&&cook.steps.some(s=>/^pieghe/.test(s.key)),
     biga:pl.pref&&pl.pref.method===`biga`,ddt:pl.pref?23:(I.ddt||23),
-    target:W.cat!==`pizza`&&!def.fridgeAfter?.9:def.fridgeAfter?.25:.3};
+    target:def.shaped?.5:W.cat!==`pizza`&&!def.fridgeAfter?.9:def.fridgeAfter?.25:.3};
 }
 /* risponde al controllo: riparte dagli orari di prima, applica la decisione e registra cosa è cambiato */
 function ckAnswer(i,mode,opt,extra,again){

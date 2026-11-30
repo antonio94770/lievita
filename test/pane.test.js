@@ -63,8 +63,9 @@ test(`pane: passando dalla pizza al pane cambiano farina consigliata, forno, met
 test(`pane: ogni tipo, in giornata e con una notte in frigo, a 16, 20 e 26 °C`, () => {
   const a = app();
   for (const style of BREADS) for (const room of [16, 20, 26]) for (const pk of [`giornata`, `h24`]) {
-    // in giornata il pane è per cena: per pranzo dovrebbe iniziare di notte, e la giornata non è proposta
-    const r = bread(a, style, `state.room=${room}; state.plan='${pk}';${pk === `giornata` ? ` state.dinner.setHours(19,0,0,0);` : ``}`);
+    // il pane è per cena: per pranzo in giornata dovrebbe iniziare di notte, e con la notte in frigo
+    // la pagnotta si formerebbe la sera e passerebbe la notte nel cestino (test a parte)
+    const r = bread(a, style, `state.room=${room}; state.plan='${pk}'; state.dinner.setHours(19,0,0,0);`);
     const tag = `${style} ${pk} ${room} °C`;
     assert.ok(!r.none, tag);
     assert.equal(r.pk, pk, tag);
@@ -101,7 +102,7 @@ test(`pane: dose di lievito vicina ai valori tipici delle ricette italiane`, () 
   const a = app();
   const y = (extra) => bread(a, `pagnotta`, extra).I.ypct;
   // una notte in frigo a 20 °C: ricette domestiche e di panificatori intorno a 0,3–0,6%
-  const notte = y(`state.room=20; state.plan='h24';`);
+  const notte = y(`state.room=20; state.plan='h24'; state.dinner.setHours(19,0,0,0);`);
   assert.ok(notte >= 0.3 && notte <= 0.7, `notte: ${notte}`);
   // 8 ore in giornata a 20 °C: circa 0,5–1%
   const giorno = y(`state.room=20; state.plan='giornata'; state.dinner.setHours(19,0,0,0);`);
@@ -386,7 +387,7 @@ test(`testi giusti per pizza, pane e panini; canotto con farina media e teglia c
 test(`pagnotte: frigo breve nel cestino prima di cuocere, solo per le forme tonde`, () => {
   const a = app();
   for (const style of BREADS) for (const pk of [`giornata`, `h24`]) {
-    const r = bread(a, style, `state.room=20; state.plan='${pk}';${pk === `giornata` ? ` state.dinner.setHours(19,0,0,0);` : ``}`);
+    const r = bread(a, style, `state.room=20; state.plan='${pk}'; state.dinner.setHours(19,0,0,0);`);
     const keys = r.pl.phases.map(p => p[0]), boule = a.run(`STYLES['${style}'].shape`) === `boule`;
     assert.equal(keys.includes(`frigobreve`), boule, `${style} ${pk}: ${keys.join(` `)}`);
     if (!boule) continue;

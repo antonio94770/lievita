@@ -186,3 +186,60 @@ test(`spunta "anche di notte": orari tra le 23 e le 7 permessi ovunque`, () => {
   assert.match(a.run(`whenAvail()`), /id="night-ok" checked/);
   a.run(`state.nightOk=false;`);
 });
+
+test(`24 ore partendo più tardi: il frigo si accorcia invece di rifiutare`, () => {
+  const a = app();
+  const day0 = new Date(NOW); day0.setHours(0, 0, 0, 0);
+  const dinner = day0.getTime() + 24 * H + 20 * H;
+  for (const [hh, ok] of [[12, true], [19, true], [21.5, false]]) {
+    const now = day0.getTime() + hh * H;
+    setup(a, `contemporanea`, `state.oven='casa_acciaio'; state.n=4;`);
+    const pl = a.run(`__t=${now}; state.dinner=new Date(${dinner}); buildPlan('h24',params(state),state,${now})`);
+    assert.equal(!!pl.ok, ok, `alle ${hh}: ${pl.reason}`);
+    if (!ok) continue;
+    assert.ok(pl.begin >= now, `alle ${hh}: non si parte nel passato`);
+    assert.ok(pl.fridgeH >= 8, `alle ${hh}: frigo ${pl.fridgeH}`);
+    if (hh === 19) assert.ok(pl.begin - now < 15 * MIN && /il frigo dura/.test(pl.shiftNote), `alle 19 si parte subito`);
+  }
+});
+
+test(`pane per domani a pranzo: si forma la sera e passa la notte in frigo nel cestino`, () => {
+  const a = app();
+  const day0 = new Date(NOW); day0.setHours(0, 0, 0, 0);
+  const lunch = day0.getTime() + 24 * H + 12.5 * H;
+  const plan = (style, hh, room, extra = ``) => {
+    const now = day0.getTime() + hh * H;
+    setup(a, style, `state.oven='pentola'; state.n=1; state.room=${room}; ${extra}`);
+    return a.run(`__t=${now}; state.dinner=new Date(${lunch}); state.plan='h24'; R=compute(); R`);
+  };
+  for (const style of [`pagnotta`, `semola`]) for (const [hh, room] of [[9, 20], [16, 20], [19, 24], [12, 16]]) {
+    const tag = `${style} alle ${hh} a ${room} °C`, R = plan(style, hh, room), pl = R.pl;
+    assert.equal(R.pk, `h24`, `${tag}: ${R.plans.h24.reason}`);
+    assert.deepEqual(Array.from(pl.phases, p => p[0]), [`impasto`, `puntata`, `formatura`, `frigobreve`], tag);
+    const fb = pl.phases[3][1];
+    assert.ok(fb >= 8 && fb <= 14 * 1.35, `${tag}: frigo ${fb}`);
+    assert.ok(pl.begin >= day0.getTime() + hh * H, tag);
+    // nessuna lavorazione di notte: si forma entro le 23, al mattino solo forno
+    assert.ok(!R.W.some(w => /cadono di notte/.test(w.t)), tag);
+    const f = R.steps.find(s => s.key === `formatura`);
+    assert.ok(new Date(f.end).getHours() < 23 && new Date(f.start).getHours() >= 7, tag);
+    assert.ok(!R.steps.some(s => s.key === `appretto` || s.key === `frigo`), tag);
+    assert.match(R.steps.find(s => s.key === `frigobreve`).body, /tutta la notte/);
+    assert.match(R.steps.find(s => s.key === `incisione`).body, /dal frigo adesso/);
+    assert.ok(/forno freddo/.test(pl.shiftNote), tag);
+    // lievito: calcolato, da provare; tra la notte con l'impasto intero e la giornata
+    assert.ok(R.I.ypct >= 0.5 && R.I.ypct <= 1.2, `${tag}: ${R.I.ypct}`);
+  }
+  // troppo tardi: si formerebbe dopo le 23, e il messaggio lo dice
+  const late = plan(`pagnotta`, 20, 20);
+  assert.ok(late.none || late.pk !== `h24`);
+  assert.match(late.plans.h24.reason, /entro le 23/);
+  // con la spunta "anche di notte" si può
+  assert.equal(plan(`pagnotta`, 20, 20, `state.nightOk=true;`).pk, `h24`);
+  // ancora più tardi il frigo sarebbe troppo corto anche di notte
+  assert.doesNotMatch(plan(`pagnotta`, 21.5, 20, `state.nightOk=true;`).plans.h24.reason, /entro le 23/);
+  // il pane per cena resta con l'impasto intero in frigo e l'appretto
+  setup(a, `pagnotta`, `state.oven='pentola'; state.n=1; state.room=20; state.nightOk=false;`);
+  const cena = a.run(`__t=${day0.getTime() + 9 * H}; state.dinner=new Date(${lunch + 6.5 * H}); state.plan='h24'; R=compute(); R.pl.phases.map(p=>p[0])`);
+  assert.deepEqual(Array.from(cena), [`impasto`, `puntata`, `frigo`, `formatura`, `appretto`, `frigobreve`]);
+});
