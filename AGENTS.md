@@ -151,6 +151,12 @@ Nello stesso giorno due altre azioni che prendono tempo sono diventate passaggi:
 
 Animazioni `HOW.potato` e `HOW.drain`. Test in `test/pesata.test.js`.
 
+**Autolisi e impasto più corto (30 novembre 2026).** Nella pizza e nel pane con impasto diretto l'autolisi non è più un “trucco” facoltativo dentro il testo dell'impasto: è un passaggio a sé, `autolisi` (“Mescola farina e acqua”), di 30 minuti tra la pesata e l'impasto (`AUTOLYSIS`, `autH`). Farina e il 90% dell'acqua riposano coperti 25 minuti; il resto dell'acqua (`autSplit`, di più se il lievito va sciolto in soluzione) serve per il lievito. Come la pesata non conta nel lievito e sposta solo l'inizio (`autLead`). Con l'autolisi l'impasto vero dura 15 minuti invece di 30 (`mixH`): prima erano 30 perché conteneva anche l'idratazione della farina e un margine per i principianti. Niente autolisi nei bun, con il tangzhong e al rimpasto di biga e poolish. In giornata, se con l'autolisi il tempo non basta, `buildPlan` rifà il piano senza (`noAut`).
+
+Nello stesso giorno tutti i testi dei passaggi (pizza, pane, bun, biga e poolish, tangzhong, patate, forni) sono diventati brevi: una riga introduttiva al massimo, poi passi numerati (`OL`) o punti (`UL`), e una riga “È pronto quando…”. Le dosi non si ripetono: ognuna compare nel passo in cui si usa (`kneadHtml` per l'impasto). Restano le avvertenze di sicurezza e di riuscita (pentola rovente, carta forno, porta del frigo); le spiegazioni lunghe del perché sono state tolte o ridotte a mezza frase. Nuovi testi vanno scritti nello stesso stile.
+
+La soluzione per il lievito difficile da pesare (`yeastSol`) ora sceglie la più piccola che resta precisa (almeno 17 g, pesata al grammo) e scioglie 2 g quando la dose supera 1 g: prima poteva chiedere 165 g da una soluzione di 100 g, e con l'autolisi portava via troppa acqua.
+
 **Tema.** Il pulsante rotondo nella testata apre un menu Automatico (segue il telefono), Chiaro, Scuro. La scelta si salva in localStorage (`lievita.theme`) e uno script nel `<head>` la applica prima del disegno, per evitare il lampo di colore. Colori solo come variabili su `:root`: la palette scura è ripetuta in `@media (prefers-color-scheme: dark)` e in `:root[data-theme="dark"]`, da tenere uguali.
 
 ### Il modello di calcolo
@@ -166,9 +172,9 @@ Animazioni `HOW.potato` e `HOW.drain`. Test in `test/pesata.test.js`.
   - L'attrito vale 2 a mano e 8 con l'impastatrice.
   - Il risultato è limitato tra 4 e 30 °C.
 - **Fasi previste:**
-  - **Prima dell'impasto:** la pesata, 10 minuti (15 per i bun), fuori dal calcolo del lievito. Con le patate dei bun si parte un'ora e mezza prima.
+  - **Prima dell'impasto:** la pesata, 10 minuti (15 per i bun), poi nella pizza e nel pane diretti l'autolisi, 30 minuti; entrambe fuori dal calcolo del lievito. Con le patate dei bun si parte un'ora e mezza prima.
   - **Durante l'appretto della pizza:** il condimento, circa 2 ore prima di stendere.
-  - **Pizza tonda:** impasto 30 minuti, poi puntata di 1,5–2 ore, con 3 serie di pieghe se l'idratazione è almeno del 66% (ogni 20 minuti, ogni 15 se la puntata dura meno di 70 minuti). Poi staglio, frigo e appretto. L'appretto dura `4 h / fT(ambiente)`, tra 2 e 6 ore.
+  - **Pizza tonda:** impasto 15 minuti dopo l'autolisi (30 senza), poi puntata di 1,5–2 ore, con 3 serie di pieghe se l'idratazione è almeno del 66% (ogni 20 minuti, ogni 15 se la puntata dura meno di 70 minuti). Poi staglio, frigo e appretto. L'appretto dura `4 h / fT(ambiente)`, tra 2 e 6 ore.
   - **Teglia:** impasto e puntata con pieghe, frigo con l'impasto in un'unica massa, poi staglio e appretto di `4 h / fT(ambiente)` (almeno 3,5 ore, perché la massa esce fredda dal frigo, al massimo 6), stesura in teglia con 30 minuti di riposo e cottura.
   - **In giornata:** fino a 8 ore in tutto, minimo 3. Se l'inizio cade tra le 23 e le 7 si parte alle 7:30, purché restino almeno 3 ore; altrimenti la giornata non viene proposta (di solito vale per pizza o pane a pranzo), tranne quando quell'ora è proprio quella da cui l'utente ha detto di poter iniziare.
 - **Notte** (salvo la spunta “anche di notte”): se i passaggi prima del frigo cadono tra le 23 e le 7 (compreso il tangzhong, un'ora prima di impastare), l'app sposta l'inizio prima o dopo. La durata del frigo resta tra il 65% e il 135% di quella prevista, e comunque almeno 8 ore.
@@ -230,7 +236,7 @@ Dal 12 novembre 2026 sono presenti anche biga e poolish, come **percorsi calcola
   last: { ultime scelte del modulo } }
 ```
 
-Le note sono legate a chiavi fisse dei passaggi (`patate`, `pesata`, `impasto`, `puntata`, `pieghe1-3`, `staglio`, `frigo`, `appretto`, `condimento`, `preriscaldo`, `stesura`, `cottura`). Così restano al loro posto anche quando cambiano gli orari.
+Le note sono legate a chiavi fisse dei passaggi (`patate`, `pesata`, `autolisi`, `impasto`, `puntata`, `pieghe1-3`, `staglio`, `frigo`, `appretto`, `condimento`, `preriscaldo`, `stesura`, `cottura`). Così restano al loro posto anche quando cambiano gli orari.
 
 ## Prossimi passi
 

@@ -317,17 +317,18 @@ test(`bun: lievito difficile da pesare, sciolto nel latte libero`, () => {
     const body = steps.find(s => s.key === `impasto`).body;
     const milk0 = I.water - (I.tz ? I.tz.liquid : 0);
     // poco lievito: c'è il consiglio, tranne quando nemmeno 1 g in 10 g di latte sta nel latte libero (un solo panino)
-    const small = (y === `secco` ? I.yeast < 0.7 : I.yeast < 2) && a.run(`roundG(${10 * I.yeast})`) <= milk0 * .9;
+    const small = (y === `secco` ? I.yeast < 0.7 : I.yeast < 2) && Math.round(10 * I.yeast) <= milk0 * .9;
     if ((y === `secco` ? I.yeast < 0.7 : I.yeast < 2) && !small) assert.ok(n <= 2, `${tag}: senza consiglio`);
-    const m = body.match(/Sciogli 1 g di lievito in (\d+) g di latte e usa <b>(\d+) g<\/b>/);
+    const m = body.match(/Sciogli (\d+) g di lievito in (\d+) g di latte e usa <b>(\d+) g<\/b>/);
     assert.equal(!!m, small, tag);
     if (!m) continue;
     seen++;
-    const milk = I.water - (I.tz ? I.tz.liquid : 0), D = +m[1] + 1, X = +m[2];
-    // 1 g in D−1 g fa D g di soluzione: X g contengono la dose
+    const milk = I.water - (I.tz ? I.tz.liquid : 0), G = +m[1], D = (+m[2] + G) / G, X = +m[3];
+    // G g in G·(D−1) g fanno G·D g di soluzione: X g contengono la dose, e non sono più della soluzione
+    assert.ok(G >= I.yeast - 1e-9 && X <= G * D, `${tag}: ${X} g su ${G * D} g di soluzione`);
     assert.ok(X <= milk * .9 + .5, `${tag}: ${X} g di soluzione su ${milk} g di latte`);
-    // soluzione arrotondata a 5 g (al grammo sotto i 10 g)
-    assert.ok(Math.abs(X - I.yeast * D) <= (I.yeast * D < 10 ? .5 : 2.5), tag);
+    // soluzione pesata al grammo
+    assert.ok(Math.abs(X - I.yeast * D) <= .5, tag);
     assert.ok(X >= 2, `${tag}: soluzione pesabile`);
   }
   assert.ok(seen > 20, `casi con poco lievito: ${seen}`);

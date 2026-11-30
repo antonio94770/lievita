@@ -57,12 +57,16 @@ test(`ogni stile: la pesata viene subito prima dell'impasto, 10 minuti (15 per i
     assert.ok(R && R.pk === pk, tag);
     const ps = R.steps.find(s => s.key === `pesata`), im = R.steps.find(s => s.key === `impasto`);
     assert.ok(ps && im, tag);
-    assert.equal(ps.end, im.start, tag);
+    // con l'autolisi (pizza e pane diretti, non bun né tangzhong) la pesata viene prima di lei
+    const au = R.steps.find(s => s.key === `autolisi`);
+    assert.equal(!!au, !bun(a, style) && !R.tz, tag);
+    if (au) { assert.equal(ps.end, au.start, tag); assert.equal(au.end, im.start, tag); assert.equal(au.end - au.start, 30 * MIN, tag); assert.equal(im.end - im.start, 15 * MIN, tag); }
+    else assert.equal(ps.end, im.start, tag);
     assert.equal(ps.end - ps.start, (bun(a, style) ? 15 : 10) * MIN, tag);
     assert.ok(ps.hands, tag);
     // viene prima dell'impasto nella lista; con il tangzhong l'inizio resta quello del tangzhong
     const keys = R.steps.map(s => s.key);
-    assert.equal(keys.indexOf(`pesata`) + 1, keys.indexOf(`impasto`), tag);
+    assert.equal(keys.indexOf(`pesata`) + (au ? 2 : 1), keys.indexOf(`impasto`), tag);
     const pot = R.steps.find(s => s.key === `patate`);
     assert.equal(R.begin, pot ? R.mixStart - 1.5 * H : R.tz ? R.mixStart - H : ps.start, tag);
     assert.equal(Math.min(...R.steps.map(s => s.start)), R.begin, tag);

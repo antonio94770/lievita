@@ -203,11 +203,17 @@ test(`forni: platea del forno a legna, teglia troppo grande per fornetto e forno
 test(`lievito secco con liquido freddo: si mescola alla farina`, () => {
   const a = app();
   const r = setup(a, `classica`, `state.yeast='secco'; state.room=26`);
+  // con l'autolisi il lievito va sull'impasto con l'acqua tenuta da parte: il secco non si scioglie in acqua fredda
   const imp = r.steps.find(s => s.key === `impasto`).body;
-  if (r.I.waterT < 15) assert.match(imp, /mescola il lievito secco alla farina/);
-  else assert.match(imp, /secco istantaneo/);
-  const f = setup(a, `classica`, `state.yeast='fresco'`);
-  assert.match(f.steps.find(s => s.key === `impasto`).body, /scioglici il lievito\./);
+  if (/troppo poco da pesare/.test(imp)) assert.ok(true);
+  else if (r.I.waterT < 15) assert.match(imp, /Spargi il lievito secco/);
+  else assert.match(imp, /Sciogli il lievito secco/);
+  const f = setup(a, `classica`, `state.yeast='fresco'; state.room=20; state.n=8; state.plan='giornata'`);
+  assert.match(f.steps.find(s => s.key === `impasto`).body, /Sciogli il lievito \(<b>[\d,]+ g<\/b>\) nell'acqua tenuta da parte/);
+  // senza autolisi (pan bauletto con il tangzhong) il secco freddo si mescola alla farina
+  const c = setup(a, `cassetta`, `state.yeast='secco'; state.room=26; state.over.tz=true; state.n=4`);
+  const ci = c.steps.find(s => s.key === `impasto`).body;
+  if (!/troppo poco da pesare/.test(ci)) assert.match(ci, c.I.waterT < 15 ? /mescola il lievito secco alla farina/ : /secco istantaneo/);
 });
 
 test(`appretto: la prova del dito resta sempre prima di stendere o infornare`, () => {

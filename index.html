@@ -783,6 +783,15 @@ const TZ={pct:8,ratio:5,lead:1,free:.25};
    Con un prefermento da maturare si pesa mentre matura, senza tempo in più. */
 const WEIGH_MIN={pizza:10,pane:10,bun:15};
 const weighH=P=>WEIGH_MIN[P.S.bun?`bun`:P.S.bread?`pane`:`pizza`]/60;
+/* Autolisi: di base, nella pizza e nel pane con impasto diretto, farina e il 90% dell'acqua riposano coperti
+   25 minuti prima di aggiungere lievito, sale e il resto dell'acqua. La farina si idrata da sola e l'impasto
+   diventa liscio in metà tempo: per questo l'impasto vero dura 15 minuti invece di 30.
+   Senza lievito non conta nella fermentazione: come la pesata, sposta indietro l'inizio.
+   Niente autolisi nei bun (latte, uova e burro) e con il tangzhong (l'acqua libera è poca), né al rimpasto
+   di biga e poolish. In giornata, se con l'autolisi il tempo non basta, si impasta senza (vedi buildPlan). */
+const AUTOLYSIS={min:30,rest:25};
+const autH=P=>P.S.bun||P.tz||P.noAut?0:AUTOLYSIS.min/60;
+const mixH=P=>autH(P)?.25:.5;
 /* Patate lesse dei bun: a pezzi in acqua fredda, circa 35 minuti tra bollore e cottura, poi schiacciate e lasciate
    raffreddare almeno 45 minuti, perché entrano nell'impasto a temperatura di casa (o fredde di frigo, vedi coldExtras).
    Si comincia un'ora e mezza prima di impastare: la pesata e il tangzhong stanno dentro quest'attesa. */
@@ -829,7 +838,7 @@ const PLANS = {
   h72:      {name:`72 ore`, short:`Tre notti in frigo`, h:72}
 };
 
-const STEP_NAMES = {tangzhong:`Prepara il tangzhong`,patate:`Lessa le patate`,pesata:`Pesa gli ingredienti`,condimento:`Prepara il condimento`,prefermento:`Prepara il prefermento`,maturazione:`Maturazione del prefermento`,bigainfrigo:`Metti la biga in frigo`,bigafrigo:`Biga in frigo`,bigafuori:`Togli la biga dal frigo`,avvio:`Riposo prima del frigo`,impasto:`Impasta`, puntata:`Prima lievitazione`, pieghe1:`Pieghe, 1ª serie`, pieghe2:`Pieghe, 2ª serie`, pieghe3:`Pieghe, 3ª serie`, staglio:`Panetti`, frigo:`Frigorifero`, appretto:`Seconda lievitazione`, preriscaldo:`Accendi il forno`, stesura:`Stesura`, cottura:`Cottura`, formatura:`Formatura del pane`, incisione:`Incisione e infornata`, raffreddamento:`Raffreddamento`, frigobreve:`Pane in frigo prima di cuocerlo`};
+const STEP_NAMES = {tangzhong:`Prepara il tangzhong`,patate:`Lessa le patate`,pesata:`Pesa gli ingredienti`,autolisi:`Mescola farina e acqua`,condimento:`Prepara il condimento`,prefermento:`Prepara il prefermento`,maturazione:`Maturazione del prefermento`,bigainfrigo:`Metti la biga in frigo`,bigafrigo:`Biga in frigo`,bigafuori:`Togli la biga dal frigo`,avvio:`Riposo prima del frigo`,impasto:`Impasta`, puntata:`Prima lievitazione`, pieghe1:`Pieghe, 1ª serie`, pieghe2:`Pieghe, 2ª serie`, pieghe3:`Pieghe, 3ª serie`, staglio:`Panetti`, frigo:`Frigorifero`, appretto:`Seconda lievitazione`, preriscaldo:`Accendi il forno`, stesura:`Stesura`, cottura:`Cottura`, formatura:`Formatura del pane`, incisione:`Incisione e infornata`, raffreddamento:`Raffreddamento`, frigobreve:`Pane in frigo prima di cuocerlo`};
 
 const state = {
   method:`diretto`, prefPct:50, prefTemp:18, prefHours:18, prefFridge:0, prefOut:0, prefAdd:false, prefKind:`corta`,
@@ -1027,10 +1036,10 @@ function bunBakeInfo(ok,S,piece,n){
   const preheat=legna?120:25, oil=S.fat===`olio`;
   const pre=legna?`Il forno a legna va usato quando cala, anche dopo le pizze: togli la brace, passa uno straccio umido sulla platea e aspetta che scenda a circa ${T}–${T+20} °C.`
     :`Accendi il forno statico a ${T} °C con la griglia al centro.${oven!==`casa_teglia`?` Togli la pietra o l'acciaio, o lasciali sul ripiano più basso: i panini si cuociono sulla teglia, e sopra una piastra rovente il fondo zuccherato brucerebbe.`:``} Se il tuo forno cuoce bene solo ventilato, usa ${T-20} °C.`;
-  let how=`<p>${legna?`Metti la teglia sulla platea, lontano dalla bocca, e chiudi.`:`Inforna la teglia sulla griglia centrale.`} Cuoci circa <b>${per} minuti</b>, senza vapore. Dopo 10 minuti dai un'occhiata: con latte, ${S.egg?`uova e `:``}zucchero i panini colorano in fretta. Se scuriscono troppo, coprili con un foglio di alluminio o abbassa di 10 °C.</p>`;
-  how+=`<p><b>Come capire se sono cotti:</b> sono dorati sopra e sotto, e battendo sul fondo suonano un po' vuoti. Con un termometro infilato di lato fino al centro: 90–93 °C. Meglio un minuto in più che uno in meno: un bun crudo dentro si affloscia appena lo tagli.</p>`;
-  how+=`<p>Appena sfornati spennellali con un velo di ${oil?`olio o di latte`:`burro fuso`}: la crosta resta morbida e lucida.</p>`;
-  if(batches>1) how+=`<p>In una teglia ne entrano ${cap}: le infornate sono ${batches}. Cuoci una teglia per volta. Quando la prima entra in forno, metti le altre in frigo, coperte, perché non lievitino troppo: toglile 10 minuti prima di infornarle e spennellale solo allora.</p>`;
+  let how=OL([`${legna?`Metti la teglia sulla platea, lontano dalla bocca, e chiudi.`:`Inforna la teglia sulla griglia centrale.`} Cuoci circa <b>${per} minuti</b>, senza vapore.`,`Dopo 10 minuti controlla: con latte${S.egg?`, uova`:``} e zucchero colorano in fretta. Se scuriscono troppo, copri con l'alluminio o abbassa di 10 °C.`,`Appena sfornati spennellali con un velo di ${oil?`olio o di latte`:`burro fuso`}: la crosta resta morbida.`]);
+  how+=`<p><b>Sono cotti</b> quando sono dorati sopra e sotto e, battuti sul fondo, suonano un po' vuoti (al centro 90–93 °C). Meglio un minuto in più: crudi dentro si afflosciano.</p>`;
+
+  if(batches>1) how+=`<p>Una teglia per volta (${cap} panini, ${batches} infornate). Le altre aspettano in frigo, coperte: toglile 10 minuti prima e spennellale solo allora.</p>`;
   return {per,batches,gap,total,cool:.5,T1:T,T2:T,steamMin:null,dry:0,timer:per,preheat,pre,how,warn:warn.join(` `)||null,oven,cap};
 }
 function breadBakeInfo(ok,S,piece,n){
@@ -1052,30 +1061,30 @@ function breadBakeInfo(ok,S,piece,n){
   const T1=pot?250:S.bakeT, T2=S.steam?S.bakeT-20:S.bakeT;
   const steamMin=S.steam?(pot?Math.min(25,Math.round(per*.5)):Math.min(15,Math.round(per*.4))):null;
   const preheat=pot?45:legna?120:oven===`casa_pietra`?60:oven===`casa_acciaio`?50:30;
-  const tray=`Sul ripiano più basso metti una teglia vuota di metallo (o una vecchia bacinella da forno): si scalda insieme al forno e servirà per il vapore. Tieni pronto un bollitore d'acqua o una manciata di cubetti di ghiaccio.`;
+  const tray=`Sul ripiano più basso metti una teglia vuota di metallo per il vapore, e tieni pronto un bollitore d'acqua (o dei cubetti di ghiaccio).`;
   // ultimi minuti a 170 °C con lo sportello socchiuso: la crosta dei pani grandi di semola si asciuga e resta croccante
   const rest=steamMin?per-steamMin-dry:per-dry;
-  const finish=dry?`cuoci altri ${rest} minuti. Infine abbassa a <b>170 °C</b> e cuoci gli ultimi <b>${dry} minuti con lo sportello socchiuso</b> (tienilo aperto con il manico di un cucchiaio di legno): la crosta si asciuga e resta croccante anche quando il pane si raffredda.`:null;
+  const finish=dry?`cuoci altri ${rest} minuti. Infine abbassa a <b>170 °C</b> e cuoci gli ultimi <b>${dry} minuti con lo sportello socchiuso</b> (con il manico di un cucchiaio di legno): la crosta resta croccante.`:null;
   let pre, how;
   if(pot){
-    pre=`Metti la pentola di ghisa vuota, con il coperchio, sul ripiano più basso e accendi il forno statico a 250 °C. Lasciala scaldare almeno 45 minuti: deve essere rovente. Prima controlla nelle istruzioni della pentola che possa scaldarsi vuota a 250 °C: alcune pentole smaltate e i pomelli in plastica non lo reggono. In quel caso scaldala a 230 °C, o come indica il produttore.`;
-    how=`<p>Togli la pentola dal forno con le presine: è rovente, anche le maniglie. Togli il coperchio, cala il pane dentro tenendolo per la carta forno, richiudi e rimetti in forno. Usa una carta che regga almeno 250 °C (lo trovi sulla confezione; molte arrivano a 220–230 °C e scuriscono): in alternativa sfilala quando togli il coperchio. Il vapore lo fa il pane stesso dentro la pentola chiusa: niente bacinella.</p><p>Dopo <b>${steamMin} minuti</b> togli il coperchio, abbassa a <b>${T2} °C</b> e ${finish||`cuoci altri ${per-steamMin} minuti, finché la crosta è bruno-dorata.`}</p>`;
+    pre=`Metti la pentola di ghisa vuota, con il coperchio, sul ripiano più basso e accendi il forno statico a 250 °C per almeno 45 minuti: deve essere rovente. Controlla nelle istruzioni della pentola che lo regga da vuota (smaltate e pomelli di plastica spesso no): altrimenti 230 °C, o come dice il produttore.`;
+    how=OL([`Togli la pentola con le presine: è rovente, anche le maniglie.`,`Togli il coperchio, cala il pane tenendolo per la carta forno, richiudi e rimetti in forno. Usa una carta che regga almeno 250 °C (guarda la confezione), o sfilala quando togli il coperchio.`,`Dopo <b>${steamMin} minuti</b> togli il coperchio, abbassa a <b>${T2} °C</b> e ${finish||`cuoci altri ${per-steamMin} minuti, finché la crosta è bruno-dorata.`}`]);
   } else if(legna){
     pre=`Accendi il forno a legna con largo anticipo. Il pane si cuoce a forno calante, anche dopo le pizze: togli la brace, passa sulla platea uno straccio umido e aspetta che scenda a circa ${stampo?`200–220`:`250`} °C.`;
-    how=`<p>Inforna con la pala e chiudi la bocca del forno: il calore che resta nella cupola cuoce il pane. ${S.steam?`Per il vapore metti dentro, accanto al pane, una teglietta con un bicchiere d'acqua, oppure spruzza la platea con lo spruzzino prima di chiudere.`:``}</p><p>Cuoci circa ${per} minuti, girando il pane a metà se un lato colora di più.${dry?` Negli ultimi ${dry} minuti lascia la bocca del forno socchiusa: la crosta si asciuga.`:``}</p>`;
+    how=OL([`Inforna con la pala e chiudi la bocca del forno: cuoce il calore della cupola.${S.steam?` Per il vapore, accanto al pane una teglietta con un bicchiere d'acqua, o spruzza la platea prima di chiudere.`:``}`,`Cuoci circa ${per} minuti, girando il pane a metà se un lato colora di più.${dry?` Gli ultimi ${dry} minuti con la bocca socchiusa: la crosta si asciuga.`:``}`]);
   } else if(stampo){
     pre=`Accendi il forno statico a ${T1} °C, con la griglia al centro.${S.steam?` ${tray}`:``}`;
     how=S.steam
-      ?`<p>Metti lo stampo sulla griglia centrale e, subito, versa nella teglia sul fondo circa un bicchiere d'acqua bollente (o i cubetti di ghiaccio). Chiudi in fretta e tieni il viso lontano dal getto di vapore.</p><p>Dopo <b>${steamMin} minuti</b> togli la teglia dell'acqua, abbassa a <b>${T2} °C</b> e cuoci altri ${per-steamMin} minuti.</p><p>Appena cotto, togli subito il pane dallo stampo: se resta dentro, il vapore inumidisce i lati.</p>`
-      :`<p>Metti lo stampo sulla griglia centrale e cuoci <b>${per} minuti a ${T1} °C</b>, senza vapore. Se dopo 20 minuti la superficie è già molto scura, coprila con un foglio di alluminio.</p><p>Appena cotto, togli subito il pane dallo stampo: se resta dentro, il vapore inumidisce i lati.</p>`;
+      ?OL([`Metti lo stampo sulla griglia centrale e subito versa un bicchiere d'acqua bollente (o i cubetti) nella teglia sul fondo. Chiudi in fretta, con il viso lontano dal vapore.`,`Dopo <b>${steamMin} minuti</b> togli la teglia dell'acqua, abbassa a <b>${T2} °C</b> e cuoci altri ${per-steamMin} minuti.`,`Appena cotto toglilo dallo stampo, se no i lati si inumidiscono.`])
+      :OL([`Metti lo stampo sulla griglia centrale e cuoci <b>${per} minuti a ${T1} °C</b>, senza vapore. Se dopo 20 minuti è già molto scuro, copri con l'alluminio.`,`Appena cotto toglilo dallo stampo, se no i lati si inumidiscono.`]);
   } else {
     const on=oven===`casa_pietra`?`la pietra`:oven===`casa_acciaio`?`l'acciaio`:null;
-    pre=on?`Metti ${on} sul ripiano medio-basso (il pane è alto: non va vicino alla resistenza come la pizza) e accendi il forno statico al massimo, almeno ${T1} °C, per ${preheat} minuti. ${tray}`
+    pre=on?`Metti ${on} sul ripiano medio-basso (il pane è alto, non va vicino alla resistenza) e accendi il forno statico al massimo, almeno ${T1} °C, per ${preheat} minuti. ${tray}`
       :`Accendi il forno statico a ${T1} °C, con la griglia al centro. ${tray}`;
-    how=`<p>${on?`Fai scivolare il pane su ${on} tenendolo sulla carta forno, aiutandoti con una teglia capovolta o una pala. La carta forno regge di solito 220–230 °C (controlla la confezione): se il forno è più caldo, sfilala quando togli la teglia dell'acqua.`:`Metti la teglia con il pane sulla griglia centrale.`} Subito dopo versa nella teglia sul fondo circa un bicchiere d'acqua bollente (o i cubetti di ghiaccio) e chiudi in fretta: il vapore tiene morbida la superficie nei primi minuti, così il pane si gonfia bene e la crosta diventa lucida e croccante. Tieni il viso lontano dal getto di vapore.</p><p>Dopo <b>${steamMin} minuti</b> togli la teglia dell'acqua e apri un attimo lo sportello per far uscire il vapore. Abbassa a <b>${T2} °C</b> e ${finish||`cuoci altri ${per-steamMin} minuti. Negli ultimi 5 minuti puoi lasciare lo sportello socchiuso con un cucchiaio di legno: la crosta si asciuga e resta croccante.`}</p>`;
+    how=OL([on?`Fai scivolare il pane ${oven===`casa_pietra`?`sulla pietra`:`sull'acciaio`} tenendolo per la carta forno, con una teglia capovolta o una pala. La carta regge di solito 220–230 °C: se il forno è più caldo, sfilala quando togli l'acqua.`:`Metti la teglia con il pane sulla griglia centrale.`,`Subito versa un bicchiere d'acqua bollente (o i cubetti) nella teglia sul fondo e chiudi in fretta, con il viso lontano dal vapore: il pane si gonfia meglio e la crosta viene lucida.`,`Dopo <b>${steamMin} minuti</b> togli la teglia dell'acqua e fai uscire il vapore aprendo un attimo. Abbassa a <b>${T2} °C</b> e ${finish||`cuoci altri ${per-steamMin} minuti; gli ultimi 5 puoi tenere lo sportello socchiuso, per una crosta più croccante.`}`]);
   }
-  how+=`<p><b>Come capire se è cotto:</b> la crosta è ben colorita e, battendo sul fondo, il pane suona vuoto. Con un termometro da cucina infilato al centro deve segnare ${S.soft?`92–95`:`96–98`} °C.</p>`;
-  if(batches>1) how+=`<p>${pot?`Nella pentola entra un pane per volta`:`Nel forno ne entrano ${cap} per volta`}: in tutto ${batches} infornate da circa ${per} minuti. Mentre aspettano, tieni gli altri pani in frigo: così non lievitano troppo.${pot?` Tra un pane e l'altro riporta il forno a 250 °C e rimetti dentro la pentola vuota con il coperchio per 10 minuti, così torna rovente. Ogni pane si capovolge sulla carta e si incide appena prima di calarlo nella pentola.`:` Incidi ogni infornata appena prima di metterla in forno.`}</p>`;
+  how+=`<p><b>È cotto</b> quando la crosta è ben colorita e, battuto sul fondo, suona vuoto (al centro ${S.soft?`92–95`:`96–98`} °C).</p>`;
+  if(batches>1) how+=`<p>${pot?`Un pane per volta nella pentola`:`${cap} pani per volta`}: ${batches} infornate da circa ${per} minuti. Gli altri aspettano in frigo.${pot?` Tra un pane e l'altro riporta il forno a 250 °C con la pentola chiusa dentro per 10 minuti. Ogni pane si capovolge e si incide appena prima di calarlo.`:` Incidi ogni infornata appena prima di metterla in forno.`}</p>`;
   return {per,batches,gap,total,cool,T1,T2,steamMin,dry,timer:steamMin||per,preheat,pre,how,warn:warn.join(` `)||null,oven,cap};
 }
 const CHILL_H=1.5;                                // ore di frigo del pane formato, prima di cuocerlo (le ricette: 1–2)
@@ -1090,9 +1099,9 @@ const WARM_T=27;
 function warmSplit(G,room,bk,S,P){
   if(room>=WARM_T-1) return null;                 // casa già calda: il posto caldo non aiuta
   const pre=bk.oven===`legna`?0:bk.preheat/60;     // con il forno a legna il posto caldo è il forno di casa
-  const A=Math.max(.5,Math.ceil((pre-.25)*4)/4), B=G-.75-A;
+  const M=mixH(P), A=Math.max(.5,Math.ceil((pre-.25)*4)/4), B=G-M-.25-A;
   if(B<1-1e-9) return null;
-  const ph=[[`impasto`,.5,room],[`puntata`,B,WARM_T],[`formatura`,.25,room],[`appretto`,A,room]];
+  const ph=[[`impasto`,M,room],[`puntata`,B,WARM_T],[`formatura`,.25,room],[`appretto`,A,room]];
   return yeastPct(heqOf(ph,room,true)*(P.F.ferm||1))*(S.yeastK||2)<=3+1e-9?ph:null;
 }
 function warmMin(room,bk,S,P){
@@ -1105,8 +1114,9 @@ function buildBreadPlan(pk,P,cfg,now,realNow){
   const bk=breadBakeInfo(cfg.oven,S,P.ball,state.n);
   const tzLead=P.tz?TZ.lead:0;                    // il tangzhong si prepara un'ora prima di impastare, poi si raffredda
   const potLead=P.potato>0?POTATO.lead:0;         // le patate da lessare e raffreddare
-  const lead=Math.max(tzLead,potLead,weighH(P));  // pesata e tangzhong stanno nell'attesa più lunga; da sola la pesata è tempo in più
-  const leadTxt=potLead?`, più un'ora e mezza per lessare e raffreddare le patate`:tzLead?`, più un'ora per il tangzhong`:`, più ${Math.round(lead*60)} minuti per pesare gli ingredienti`;
+  const aut=autH(P), M=mixH(P);                  // autolisi prima di impastare, poi un impasto più corto
+  const lead=Math.max(tzLead,potLead,weighH(P)+aut); // pesata e tangzhong stanno nell'attesa più lunga; da sole pesata e autolisi sono tempo in più
+  const leadTxt=potLead?`, più un'ora e mezza per lessare e raffreddare le patate`:tzLead?`, più un'ora per il tangzhong`:`, più ${Math.round(lead*60)} minuti per pesare gli ingredienti${aut?` e far riposare farina e acqua`:``}`;
   const tFirst=state.dinner.getTime();            // pane pronto da tagliare, già raffreddato
   const coolStart=tFirst-bk.cool*H, cottStart=coolStart-bk.total*MIN, stesDur=10, stesStart=cottStart-stesDur*MIN;
   const pieghe=!!S.fold||P.hyd>=66;
@@ -1147,32 +1157,32 @@ function buildBreadPlan(pk,P,cfg,now,realNow){
     const C=chill&&G-chill>=3?chill:0, Gr=G-C;
     // nel pane la prima lievitazione è la più lunga: circa il 55% del tempo dopo impasto e formatura.
     // Nei bun le due lievitazioni si equivalgono (1,5 + 1,5 ore nelle ricette a 20–21 °C)
-    let B=bun?clamp(q((Gr-.75)*.5),1,2.5):clamp(q((Gr-.75)*.55),1,4.5);
-    A=Gr-.75-B;
-    phases=[[`impasto`,.5,room],[`puntata`,B,room],[`formatura`,.25,room],[`appretto`,A,room]];
+    let B=bun?clamp(q((Gr-M-.25)*.5),1,2.5):clamp(q((Gr-M-.25)*.55),1,4.5);
+    A=Gr-M-.25-B;
+    phases=[[`impasto`,M,room],[`puntata`,B,room],[`formatura`,.25,room],[`appretto`,A,room]];
     if(C) phases.push([`frigobreve`,C,fr]);
     // Bun al fresco: il 4% è provato in 3 ore a 20–21 °C (Malati di Pizza). Sotto quelle ore equivalenti
     // il tetto del lievito non basta più: allunghiamo puntata e appretto fino a tornarci, al massimo 6 ore;
     // oltre si propone la notte in frigo o un punto più caldo. Stima da provare in cucina (docs/bun.md).
     const heq0=heqOf(phases,room,true)*(P.F.ferm||1);
     if(bun&&heq0<BUN_REF_HEQ-1e-9&&yeastPct(heq0)*(S.yeastK||2)>BUN_YCAP){
-      const f=(BUN_REF_HEQ/(P.F.ferm||1)/fT(room)-.75)/(B+A), G2=.75+(B+A)*f;
+      const f=(BUN_REF_HEQ/(P.F.ferm||1)/fT(room)-M-.25)/(B+A), G2=M+.25+(B+A)*f;
       const s2=stesStart-G2*H-lead*H;
       if(G2>6||s2<now||firstNight(s2,coolStart)!==null) return {ok:false,pk,reason:`A ${room} °C l'impasto dei panini cresce piano: anche con il massimo di lievito (${num(BUN_YCAP)}%) servirebbero circa ${fmtDur(Math.ceil(G2*4)/4+lead)} prima della cottura${G2>6?``:`, e non ci stanno prima dell'orario scelto senza lavorare di notte`}. Scegli la notte in frigo, un orario più tardi, oppure fai lievitare in un punto più caldo (il forno spento con la luce accesa) e indica quella temperatura.`};
-      B=q(B*f); A=q(G2-.75-B);
-      phases=[[`impasto`,.5,room],[`puntata`,B,room],[`formatura`,.25,room],[`appretto`,A,room]];
+      B=q(B*f); A=q(G2-M-.25-B);
+      phases=[[`impasto`,M,room],[`puntata`,B,room],[`formatura`,.25,room],[`appretto`,A,room]];
     }
     }
   } else {
     // latte, uova e burro crudi per una notte: il frigo deve stare a 4–5 °C (si misura con un termometro sul ripiano centrale)
     if(bun&&!(Number.isFinite(fr)&&fr<=5)) return {ok:false,pk,reason:`I panini con latte${S.egg?`, uova`:``}${S.fat===`olio`?``:` e burro`} passano la notte in frigo crudi: serve un frigo a 5 °C o meno, misurato con un termometro sul ripiano centrale. A ${num(fr)} °C scegli la lievitazione in giornata, oppure abbassa la temperatura del frigo.`};
-    const B=bun?1:pieghe?2:1.5, pre=.5+B;
+    const B=bun?1:pieghe?2:1.5, pre=M+B;
     // il pane formato con l'impasto freddo ci mette di più; i panini piccoli si scaldano prima
     A=bun?clamp(q(2.5/fT(room)),1.5,3.5):clamp(q(3.5/fT(room)),2.5,5);
     let mix, Fh=24-pre-.25-A-chill;
     ({mix,Fh,shiftNote}=avoidNight(stesStart-24*H,pre,Fh,now,lead));
     if(mix-lead*H<now) return {ok:false,pk,reason:`Dovresti iniziare ${when(mix-lead*H)}, che è già passato.`};
-    phases=[[`impasto`,.5,room],[`puntata`,B,room],[`frigo`,Fh,fr],[`formatura`,.25,room],[`appretto`,A,room]];
+    phases=[[`impasto`,M,room],[`puntata`,B,room],[`frigo`,Fh,fr],[`formatura`,.25,room],[`appretto`,A,room]];
     if(chill) phases.push([`frigobreve`,chill,fr]);
   }
   const total=phases.reduce((s,p)=>s+p[1],0);
@@ -1182,10 +1192,16 @@ function buildBreadPlan(pk,P,cfg,now,realNow){
   const fridgeH=(phases.find(p=>p[0]===`frigo`)||[0,0])[1];
   // con zucchero e grassi i bun reggono più lievito: tetto al 4% (le ricette in 3 ore arrivano al 4–5%)
   const warm=phases.some(p=>p[0]===`puntata`&&p[2]===WARM_T)&&room<WARM_T;
-  return {ok:true,pk,bread:true,bun,phases,mixStart,begin:mixStart-lead*H,tzLead,potLead,weighLead:weighH(P),stesStart,cottStart,coolStart,tFirst,stesDur,heq,yp:Math.min(bun?BUN_YCAP:3,yeastPct(heq)*(S.yeastK||2)),bk,A,pieghe:pieghe&&!bun,teglia:false,total,fridgeH,shiftNote,warm,
+  return {ok:true,pk,bread:true,bun,phases,mixStart,begin:mixStart-lead*H,tzLead,potLead,weighLead:weighH(P),autLead:aut,stesStart,cottStart,coolStart,tFirst,stesDur,heq,yp:Math.min(bun?BUN_YCAP:3,yeastPct(heq)*(S.yeastK||2)),bk,A,pieghe:pieghe&&!bun,teglia:false,total,fridgeH,shiftNote,warm,
           flourOk: pk===`giornata`||PLANS[pk].h<=P.F.maxH};
 }
 function buildPlan(pk,P,cfg,now){
+  // in giornata l'autolisi è un aiuto, non un obbligo: se non ci sta, si impasta senza
+  if(pk===`giornata`&&autH(P)&&!P.tryAut&&(cfg.method||`diretto`)===`diretto`){
+    const r=buildPlan(pk,{...P,tryAut:true},cfg,now);
+    if(r.ok) return r;
+    return buildPlan(pk,{...P,noAut:true},cfg,now);
+  }
   const window=preparationWindow(cfg,now);
   if(!window.ok) return {ok:false,pk,reason:window.reason};
   const realNow=now;
@@ -1203,13 +1219,13 @@ function buildPlan(pk,P,cfg,now){
   const pieghe=teglia||P.hyd>=66;
   const A=teglia?clamp(q(4/fT(room)),3.5,6):clamp(q(4/fT(room)),2,6); // la massa della teglia esce fredda dal frigo: almeno 3,5 h
   let phases, shiftNote=null;
-  const W=weighH(P);                               // la pesata prima di impastare
+  const W=weighH(P)+autH(P), M=mixH(P);           // pesata e autolisi prima di impastare
   if(pk===`giornata`){
     const avail=(stesStart-now)/H-W;
     if(avail<3){
       if(tFirst<=realNow) return {ok:false,pk,short:true,reason:`L'orario scelto è già passato.`};
       const earliest=Math.ceil((now+(3+W)*H+(tFirst-stesStart))/(15*MIN))*15*MIN;
-      return {ok:false,pk,short:true,earliest,reason:`Non c'è abbastanza tempo: servono ${Math.round(W*60)} minuti per pesare gli ingredienti, l'impasto deve lievitare almeno 3 ore, poi servono stesura e cottura. La prima pizza può essere pronta al più presto ${when(earliest)}.`};
+      return {ok:false,pk,short:true,earliest,reason:`Non c'è abbastanza tempo: servono ${Math.round(W*60)} minuti per pesare gli ingredienti${autH(P)?` e far riposare farina e acqua`:``}, l'impasto deve lievitare almeno 3 ore, poi servono stesura e cottura. La prima pizza può essere pronta al più presto ${when(earliest)}.`};
     }
     let G=Math.min(8,avail);
     const start=stesStart-G*H-W*H;
@@ -1221,24 +1237,24 @@ function buildPlan(pk,P,cfg,now){
     }
     G=Math.floor(G*4)/4;
     const B=clamp(q(G*0.3),1,2.5);
-    phases=[[`impasto`,.5,room],[`puntata`,B,room],[`staglio`,.25,room],[`appretto`,G-.75-B,room]];
+    phases=[[`impasto`,M,room],[`puntata`,B,room],[`staglio`,.25,room],[`appretto`,G-M-.25-B,room]];
   } else {
     const tot=PLANS[pk].h;
     const B=pieghe?2:1.5;
-    const pre=teglia?.5+B:.5+B+.25;
+    const pre=teglia?M+B:M+B+.25;
     let Fh=tot-pre-A-(teglia?.25:0);
     let mix;
     ({mix,Fh,shiftNote}=avoidNight(stesStart-tot*H,pre,Fh,now,W));
     if(mix-W*H<now) return {ok:false,pk,reason:`Dovresti iniziare ${when(mix-W*H)}, che è già passato.`};
     phases = teglia
-      ? [[`impasto`,.5,room],[`puntata`,B,room],[`frigo`,Fh,fr],[`staglio`,.25,room],[`appretto`,A,room]]
-      : [[`impasto`,.5,room],[`puntata`,B,room],[`staglio`,.25,room],[`frigo`,Fh,fr],[`appretto`,A,room]];
+      ? [[`impasto`,M,room],[`puntata`,B,room],[`frigo`,Fh,fr],[`staglio`,.25,room],[`appretto`,A,room]]
+      : [[`impasto`,M,room],[`puntata`,B,room],[`staglio`,.25,room],[`frigo`,Fh,fr],[`appretto`,A,room]];
   }
   const total=phases.reduce((s,p)=>s+p[1],0);
   const mixStart=stesStart-total*H;
   const heq=heqOf(phases,room,teglia);
   const fridgeH=(phases.find(p=>p[0]===`frigo`)||[0,0])[1];
-  return {ok:true,pk,phases,mixStart,begin:mixStart-W*H,weighLead:W,stesStart,cottStart,tFirst,stesDur,heq,yp:Math.min(3,yeastPct(heq)*(P.S.yeastK||1)),bk,A,pieghe,teglia,total,fridgeH,shiftNote,
+  return {ok:true,pk,phases,mixStart,begin:mixStart-W*H,weighLead:weighH(P),autLead:autH(P),stesStart,cottStart,tFirst,stesDur,heq,yp:Math.min(3,yeastPct(heq)*(P.S.yeastK||1)),bk,A,pieghe,teglia,total,fridgeH,shiftNote,
           flourOk: pk===`giornata`||PLANS[pk].h<=P.F.maxH};
 }
 
@@ -1854,17 +1870,19 @@ function readyHtml(r){
 }
 function readyCountText(r){ const [d,t]=readyCount(readyList(r),readyGet().on); return d===t?`tutto pronto`:`${d} di ${t}`; }
 
-/* Lievito difficile da pesare (meno di 2 g fresco, 0,7 g secco): 1 g sciolto in D−1 g di liquido fa D g di soluzione,
-   e X = dose × D grammi contengono la dose giusta. D è 100 se la soluzione sta nel 90% del liquido libero della ricetta,
-   altrimenti 50, 20 o 10; null se non ci sta nemmeno così. W è il liquido che la soluzione porta con sé. */
+/* Lievito difficile da pesare (meno di 2 g fresco, 0,7 g secco): G grammi (1 o 2, almeno la dose) sciolti in
+   G·(D−1) g di liquido fanno G·D g di soluzione, e X = dose × D grammi contengono la dose giusta.
+   D è il più piccolo tra 10, 20, 50 e 100 che dà almeno 17 g di soluzione (errore entro il 3% pesando al grammo):
+   così la soluzione porta via poca acqua, utile anche per l'autolisi. Deve stare nel 90% del liquido libero;
+   null se non ci sta. W è il liquido che la soluzione porta con sé. */
 function yeastSol(yeast,liquid){
   const small=state.yeast===`secco`?yeast<0.7:yeast<2;
-  // grammi di soluzione arrotondati a 5 (sotto i 10 al grammo): la dose di lievito cambia di pochissimo.
-  // Resta sempre un po' di liquido da pesare a parte.
-  const D=small?[100,50,20,10].find(d=>roundG(d*yeast)<=liquid*.9):null;
+  if(!small) return null;
+  const fits=d=>Math.round(d*yeast)<=liquid*.9;
+  const D=[10,20,50,100].find(d=>d*yeast>=17&&fits(d))||[100,50,20,10].find(fits);
   if(!D) return null;
-  const X=roundG(yeast*D);
-  return {L:D-1,X,W:X*(D-1)/D};
+  const G=Math.max(1,Math.ceil(yeast-1e-9)), X=Math.round(yeast*D);
+  return {G,L:G*(D-1),X,W:X*(D-1)/D};
 }
 /* Il forno spento come cella di lievitazione durante l'appretto: con il forno a legna è quello di casa e non va liberato;
    se il forno di casa si accende prima o appena dopo l'inizio dell'appretto, il consiglio non vale (null). */
@@ -1884,6 +1902,49 @@ function yeastIn(I){
   if(state.yeast!==`secco`) return `e scioglici il lievito`;
   return I.waterT!=null&&I.waterT<15?`e mescola il lievito secco alla farina, non al liquido: in acqua o latte così freddi si scioglie male`:`e scioglici il lievito (se il tuo è un secco istantaneo puoi anche mescolarlo alla farina: segui la confezione)`;
 }
+/* testi dei passaggi: brevi passi numerati (OL) o punti (UL); le voci vuote si saltano */
+const OL=a=>`<ol>${a.filter(Boolean).map(x=>`<li>${x}</li>`).join(``)}</ol>`;
+const UL=a=>`<ul>${a.filter(Boolean).map(x=>`<li>${x}</li>`).join(``)}</ul>`;
+/* Autolisi (AUTOLYSIS): quanta acqua va con la farina e quanta resta per il lievito. Si tiene da parte il 10%,
+   e con il lievito in soluzione (yeastSol) abbastanza da sostituire l'acqua della soluzione. */
+function autSplit(I){
+  const ys=yeastSol(I.yeast,I.water);
+  const keep=roundG(Math.max(I.water*.1,ys?ys.W+10:0));
+  return {ys,keep,aut:I.water-keep,rest:ys?Math.max(0,roundG(keep-ys.W)):keep};
+}
+function autolysisStep(pl,I){
+  const sp=autSplit(I), s=pl.mixStart-pl.autLead*H;
+  const body=`<p>Solo farina e acqua, senza lievito né sale. Riposando, la farina beve l'acqua da sola e dopo impasti in metà tempo (si chiama autolisi).</p><ol><li>Tieni da parte <b>${g(sp.keep)}</b> d'acqua in un bicchiere: servirà per il lievito.</li><li>Versa il resto, <b>${g(sp.aut)}</b>, nella ciotola${state.mixer?` dell'impastatrice`:``} e aggiungi tutta la farina, <b>${g(I.flour)}</b>.</li><li>Mescola ${state.mixer?`con il gancio a velocità bassa`:`con una mano`} per 1–2 minuti, finché non resta farina asciutta. Non deve essere liscio.</li><li>Copri e lascia riposare <b>${AUTOLYSIS.rest} minuti</b>.</li></ol>`;
+  return {key:`autolisi`,title:`Mescola farina e acqua`,start:s,end:pl.mixStart,hands:true,timer:AUTOLYSIS.rest,body};
+}
+/* Impasto di pizza e pane diretti, in passi brevi. Con l'autolisi si parte dalla massa di farina e acqua,
+   altrimenti (pan bauletto con il tangzhong) da tutti gli ingredienti in ciotola. */
+function kneadHtml(P,I,o){
+  const li=[], sp=o.aut?autSplit(I):null, yn=state.yeast===`secco`?`lievito secco`:`lievito`;
+  const sug=I.sugar>0?` e lo zucchero (<b>${g(I.sugar)}</b>)`:``;
+  const salt=`il sale (<b>${g(I.salt)}</b>)`, oilTxt=I.oil>0?`${o.fat} (<b>${g(I.oil)}</b>)`:``;
+  const soft=!state.mixer&&o.soft;
+  if(sp){
+    if(sp.ys) li.push(`Il lievito è troppo poco da pesare. Sciogli ${sp.ys.G} g di lievito in ${sp.ys.L} g d'acqua e usa <b>${sp.ys.X} g</b> di questa soluzione (il resto non serve): versala sull'impasto${sp.rest>0?` con i <b>${g(sp.rest)}</b> d'acqua tenuti da parte`:``}${I.sugar>0?`, insieme allo zucchero (<b>${g(I.sugar)}</b>)`:``}.`);
+    else if(state.yeast===`secco`&&I.waterT<15) li.push(`Spargi il lievito secco (<b>${gy(I.yeast)}</b>)${sug} sull'impasto e versaci sopra l'acqua tenuta da parte.`);
+    else li.push(`Sciogli il ${yn} (<b>${gy(I.yeast)}</b>)${sug} nell'acqua tenuta da parte e versala sull'impasto.`);
+    li.push(state.mixer?`Gancio a velocità bassa per 2–3 minuti, finché l'acqua è assorbita.`:`Strizza l'impasto tra le dita finché l'acqua è assorbita: all'inizio sembra slegato, è normale.`);
+    li.push(`Aggiungi ${salt} e ${state.mixer?`impasta`:`strizza`} ancora 1–2 minuti.`);
+  } else {
+    const free=I.water-(I.tz?I.tz.liquid:0), ys=yeastSol(I.yeast,free);
+    if(ys) li.push(`Il lievito è troppo poco da pesare. Sciogli ${ys.G} g di lievito in ${ys.L} g d'acqua e usa <b>${ys.X} g</b> di questa soluzione (il resto non serve): l'acqua da aggiungere scende così a <b>${g(roundG(free-ys.W))}</b>.`);
+    li.push(`Nella ciotola${state.mixer?` dell'impastatrice`:``} versa l'acqua${sug} ${ys?`e la soluzione di lievito`:yeastIn(I)}${I.tz?`, poi ${tzTxt(I)} (dentro ci sono già ${g(I.tz.flour)} di farina e ${g(I.tz.liquid)} di liquido: sono nel tangzhong, non vanno aggiunti)`:``}.`);
+    li.push(state.mixer?`Aggiungi la farina e impasta con il gancio a velocità bassa per 4–5 minuti.`:`Aggiungi la farina e mescola con la mano finché non resta farina asciutta.`);
+    li.push(`Aggiungi ${salt}.`);
+  }
+  if(oilTxt) li.push(`Aggiungi ${oilTxt} poco alla volta, finché sparisce.`);
+  if(state.mixer) li.push(`Impasta ${o.ciabatta?`6–8`:`4–6`} minuti, finché si stacca dalle pareti ed è liscio. Se si scalda, fermati qualche minuto.`);
+  else if(o.ciabatta) li.push(`Lavorala in ciotola 5 minuti con la mano bagnata, pizzicando e ripiegando: è troppo morbida per il piano, ed è giusto così.`);
+  else if(soft) li.push(`Lavora <b>nella ciotola</b> 3–4 minuti con la mano bagnata: prendi l'impasto dal fondo, tiralo su e lascialo ricadere, girando la ciotola. Non aggiungere farina: le pieghe di dopo gli daranno forza.`);
+  else li.push(`Sul piano, impasta ${o.aut?`6–8`:`10`} minuti: spingi con il palmo, ripiega verso di te e gira di un quarto. Se si attacca, bagnati le mani invece di aggiungere farina.`);
+  const check=!o.ciabatta&&!soft&&state.flour!==`integrale`?`<p><b>È pronto</b> quando è liscio e un pezzetto allargato tra le dita fa una pellicola sottile che lascia passare la luce.</p>`:``;
+  return `<ol>${li.map(x=>`<li>${x}</li>`).join(``)}</ol>${check}`;
+}
 function proofOvenTip(s,preheatAt,lo){
   if(state.oven===`legna`) return {where:`nel forno di casa spento`,rem:``};
   if(preheatAt<s+30*MIN) return null;
@@ -1894,79 +1955,87 @@ function makeSteps(pl,P,I){
   const canotto=state.style===`canotto`, romana=state.style===`romana`;
   const yName=state.yeast===`secco`?`lievito secco`:`lievito di birra fresco`;
   let t=pl.mixStart;
-  const readyTest=`<p>Come capire se è pronto: premi piano con un dito infarinato. Se l'impronta risale lentamente, è pronto. Se risale di scatto, aspetta ancora. Se il buco resta, è al limite: cuoci appena puoi.</p>`;
+  const readyTest=`<p><b>È pronto</b> quando, premendo piano con un dito infarinato, l'impronta risale lentamente. Se risale di scatto aspetta ancora; se il buco resta, cuoci appena puoi.</p>`;
   for(const [k,d] of pl.phases){
     const s=t, e=t+d*H;
-    if(k===`impasto`) steps.push(weighStep(pl,P,I,s));
+    if(k===`impasto`){ steps.push(weighStep(pl,P,I,s)); if(pl.autLead) steps.push(autolysisStep(pl,I)); }
     if(k===`prefermento`){
       const name=METHODS[pl.pref.method], biga=pl.pref.method===`biga`;
-      steps.push({key:k,title:`Prepara ${biga?`la biga`:`il poolish`}`,start:s,end:e,hands:true,body:`<p>Pesa <b>${g(I.pref.flour)}</b> di farina, <b>${g(I.pref.water)}</b> d’acqua e <b>${gy(I.pref.yeast)}</b> di ${yName}. Sono dosi già comprese nel totale: non aggiungerle una seconda volta. Niente sale né olio in questa fase.</p>${prefermentWeighing(I.pref)}<p>Sciogli il lievito nell’acqua, poi aggiungi la farina. ${biga?`Mescola brevemente: devono restare grumi umidi e irregolari, senza farina asciutta. Non impastare fino a ottenere una palla liscia.`:`Mescola fino a ottenere una crema uniforme, senza farina asciutta.`} Metti in un contenitore capiente coperto, senza chiuderlo ermeticamente.</p>${pl.pref.warm?`<p>Questa è una biga per la casa calda: lasciala coperta a <b>${pl.pref.temp} °C</b> per circa <b>${fmtDur(pl.pref.hours)}</b>, giusto il tempo di avviarla, poi mettila in frigo per <b>${fmtDur(pl.pref.cold)}</b>.</p>`:pl.pref.long?`<p>Questa è una biga lunga: appena pronta, mettila subito in frigo, coperta, per circa <b>${fmtDur(pl.pref.cold)}</b>. Poi finirà di maturare fuori frigo a <b>${pl.pref.temp} °C</b>.</p>`:`<p>Misura con un termometro: ${name.toLowerCase()} e luogo di riposo devono essere vicini a <b>${pl.pref.temp} °C</b>. Regola l’acqua per raggiungere questa temperatura; non usare la temperatura dell’acqua prevista per un impasto diretto.</p>`}`});
+      steps.push({key:k,title:`Prepara ${biga?`la biga`:`il poolish`}`,start:s,end:e,hands:true,body:`<p>Dosi già comprese nel totale, senza sale né olio.</p>${OL([
+        `Sciogli <b>${gy(I.pref.yeast)}</b> di ${yName} in <b>${g(I.pref.water)}</b> d’acqua${pl.pref.warm||pl.pref.long?``:`, alla temperatura che porta ${name.toLowerCase()} a circa <b>${pl.pref.temp} °C</b> (non quella dell’impasto diretto)`}.`,
+        `Aggiungi <b>${g(I.pref.flour)}</b> di farina e ${biga?`mescola appena: devono restare grumi umidi, senza farina asciutta. Non farne una palla liscia.`:`mescola fino a una crema liscia, senza farina asciutta.`}`,
+        `Mettilo in un contenitore capiente, coperto ma non chiuso ermeticamente.`,
+        pl.pref.warm?`Lascia la biga a <b>${pl.pref.temp} °C</b> per circa <b>${fmtDur(pl.pref.hours)}</b>, giusto per avviarla, poi in frigo per <b>${fmtDur(pl.pref.cold)}</b>.`:pl.pref.long?`È una biga lunga: mettila subito in frigo per circa <b>${fmtDur(pl.pref.cold)}</b>; poi finirà di maturare fuori a <b>${pl.pref.temp} °C</b>.`:`Lascialo in un posto a <b>${pl.pref.temp} °C</b>: controlla con un termometro.`])}${prefermentWeighing(I.pref)}`});
     }
     if(k===`bigafrigo`){
-      if(pl.pref.warm) steps.push({key:`bigainfrigo`,title:`Metti la biga in frigo`,start:s,end:s+5*MIN,hands:true,body:`<p>Metti la biga, sempre coperta, in frigo su un ripiano centrale. Non aspettare che cresca: la maturazione la fa al freddo.</p>`});
-      steps.push({key:k,title:`La biga riposa in frigo`,start:s,end:e,hands:false,body:`<p>Tieni la biga coperta in frigo a <b>${state.fridge} °C</b> per circa <b>${fmtDur(d)}</b>, su un ripiano centrale. In questa fase cresce ${pl.pref.warm?`lentamente`:`pochissimo`}: è normale.</p>`});
-      steps.push({key:`bigafuori`,title:`Togli la biga dal frigo`,start:e,end:e+5*MIN,hands:true,body:`${pl.pref.warm?`<p>Lasciala coperta a temperatura di casa per circa un’ora, poi prepara l’impasto finale. La biga resta fredda: per questo l’acqua del rimpasto è più tiepida del solito.</p>`:`<p>Porta la biga, sempre coperta, in un posto stabile a <b>${pl.pref.temp} °C</b>. Lì finisce di maturare per circa <b>${fmtDur(pl.pref.hours)}</b>. Se il posto ha un’altra temperatura, aggiorna il piano.</p>`}`});
+      if(pl.pref.warm) steps.push({key:`bigainfrigo`,title:`Metti la biga in frigo`,start:s,end:s+5*MIN,hands:true,body:`<p>Coperta, su un ripiano centrale. Non aspettare che cresca: matura al freddo.</p>`});
+      steps.push({key:k,title:`La biga riposa in frigo`,start:s,end:e,hands:false,body:`<p>Coperta, in frigo a <b>${state.fridge} °C</b> per circa <b>${fmtDur(d)}</b>. Cresce ${pl.pref.warm?`lentamente`:`pochissimo`}: è normale.</p>`});
+      steps.push({key:`bigafuori`,title:`Togli la biga dal frigo`,start:e,end:e+5*MIN,hands:true,body:`${pl.pref.warm?`<p>Lasciala coperta a temperatura di casa per circa un’ora, poi impasta. È ancora fredda: per questo l’acqua del rimpasto è più tiepida.</p>`:`<p>Portala, coperta, in un posto a <b>${pl.pref.temp} °C</b>: lì finisce di maturare in circa <b>${fmtDur(pl.pref.hours)}</b>.</p>`}`});
     }
     if(k===`maturazione`&&pl.pref.warm){
-      steps.push({key:k,title:`Lascia partire la biga`,start:s,end:e,hands:false,body:`<p>Lascia la biga coperta per circa <b>${fmtDur(d)}</b> a <b>${pl.pref.temp} °C</b>. Deve solo avviarsi: non aspettare che cresca molto. Con la casa calda la biga maturerebbe troppo in fretta, per questo il resto lo fa in frigo.</p>`});
+      steps.push({key:k,title:`Lascia partire la biga`,start:s,end:e,hands:false,body:`<p>Coperta, a <b>${pl.pref.temp} °C</b> per circa <b>${fmtDur(d)}</b>. Deve solo avviarsi: in casa calda il resto lo fa in frigo.</p>`});
     } else if(k===`maturazione`){
-      steps.push({key:k,title:`Lascia maturare ${pl.pref.method===`biga`?`la biga`:`il poolish`}`,start:s,end:e,hands:false,body:`<p>Lascia coperto per circa <b>${fmtDur(d)}</b> a <b>${pl.pref.temp} °C stabili</b>. ${pl.pref.long?`Dopo il freddo la biga riprende a lavorare: è in questa fase che cresce di più.`:`Questo percorso non prevede il frigorifero.`} Se il posto scelto ha una temperatura diversa, aggiorna il piano prima di iniziare.</p><p>${pl.pref.method===`biga`?`La biga pronta è cresciuta, con una struttura interna alveolata e un profumo gradevole di fermentazione. Non aspettare che collassi.`:`Il poolish pronto è cresciuto, pieno di bollicine; il centro della superficie comincia appena ad abbassarsi.`} L’orario è indicativo: se è ancora fermo non usarlo come se fosse maturo. Se è molto collassato, non seguire automaticamente gli orari successivi: questo caso non è coperto dal piano.</p><p><b>Se non puoi impastare all’ora prevista:</b> ${pl.pref.method===`biga`?`la biga tollera un’attesa breve, fino a circa un’ora`:`il poolish maturo peggiora in fretta: impasta entro mezz’ora–un’ora`}. Per un ritardo più lungo mettilo in frigo, che lo rallenta, e impasta appena puoi, nella stessa giornata. In quel caso il piano non ricalcola i tempi: guarda l’impasto più dell’orologio.</p>`});
+      const bg=pl.pref.method===`biga`;
+      steps.push({key:k,title:`Lascia maturare ${bg?`la biga`:`il poolish`}`,start:s,end:e,hands:false,body:`<p>Coperto, a <b>${pl.pref.temp} °C stabili</b> per circa <b>${fmtDur(d)}</b>.${pl.pref.long?` Dopo il freddo la biga riprende a lavorare: è adesso che cresce di più.`:``}</p><p><b>È maturo</b> quando ${bg?`è cresciuta, alveolata dentro e profuma di fermentazione, senza collassare`:`è cresciuto, pieno di bolle, e il centro comincia appena ad abbassarsi`}. Se è ancora fermo aspetta: l’orario è indicativo.</p><p><b>Se non puoi impastare in tempo:</b> ${bg?`la biga regge circa un’ora`:`impasta entro mezz’ora–un’ora`}; oltre, mettilo in frigo e impasta appena puoi, guardando l’impasto più dell’orologio.</p>`});
     }
     if(k===`impasto`&&pl.pref){
       const f=I.final;
-      steps.push({key:k,title:`Prepara l’impasto finale`,start:s,end:e,hands:true,timer:10,body:`<p>Usa <b>tutto il prefermento maturo</b>. Aggiungi solo le dosi rimaste: <b>${g(f.flour)}</b> di farina, <b>${g(f.water)}</b> d’acqua, <b>${g(f.salt)}</b> di sale${f.oil?` e <b>${g(f.oil)}</b> d’olio`:``}. ${f.yeast>0?`Aggiungi anche <b>${gy(f.yeast)}</b> di ${yName}, sciolto nell’acqua: serve per la lievitazione dopo il rimpasto, che il solo ${pl.pref.method===`biga`?`lievito della biga`:`poolish`} non basta a sostenere nei tempi previsti.</p>${prefermentWeighing({yeast:f.yeast,water:f.water})}`:`<b>Non aggiungere altro lievito.</b></p>`}<p>${pl.pref.method===`biga`?`Spezza la biga in piccoli pezzi e ammorbidiscila con una parte dell’acqua rimasta.`:`Diluisci il poolish con una parte dell’acqua rimasta.`} ${f.flour>.01?`Incorpora la farina rimasta, poi il sale e il resto dell’acqua poco alla volta.`:`Incorpora il sale e il resto dell’acqua poco alla volta.`}${f.oil?` Aggiungi l’olio per ultimo.`:``} ${state.mixer?`Usa il gancio a velocità bassa, fermandoti se l’impasto si scalda.`:`Lavora in ciotola, con pause di 5–10 minuti se fatichi a incorporare il prefermento.`} Devi ottenere un impasto uniforme ed elastico.</p><p>${remixWaterHtml(I.remixT)}</p>`});
+      steps.push({key:k,title:`Prepara l’impasto finale`,start:s,end:e,hands:true,timer:10,body:`<p>Usa <b>tutto il prefermento</b>, più le dosi rimaste.</p>${OL([
+        `${pl.pref.method===`biga`?`Spezza la biga a pezzetti e ammorbidiscila`:`Diluisci il poolish`} con parte dell’acqua (<b>${g(f.water)}</b> in tutto).`,
+        f.yeast>0?`Aggiungi anche <b>${gy(f.yeast)}</b> di ${yName}, sciolto in un po’ di quell’acqua: serve alla lievitazione dopo il rimpasto.`:`<b>Non aggiungere altro lievito.</b>`,
+        f.flour>.01?`Aggiungi la farina (<b>${g(f.flour)}</b>) e mescola.`:null,
+        `Aggiungi il sale (<b>${g(f.salt)}</b>) e il resto dell’acqua poco alla volta${f.oil?`, poi l’olio (<b>${g(f.oil)}</b>)`:``}.`,
+        state.mixer?`Gancio a velocità bassa finché è uniforme ed elastico. Se si scalda, fermati qualche minuto.`:`Lavora in ciotola finché è uniforme ed elastico; se il prefermento non si incorpora, fai pause di 5–10 minuti.`])}${f.yeast>0?prefermentWeighing({yeast:f.yeast,water:f.water}):``}<p>${remixWaterHtml(I.remixT)}</p>`});
     } else if(k===`impasto`){
-      const keep=P.hyd>=70, keepG=Math.max(5,roundG(I.water*.1));
-      let b=`<p>Hai già pesato tutto: <b>${g(I.flour)}</b> di farina, <b>${g(I.water)}</b> di acqua a circa <b>${I.waterT} °C</b>${I.waterT<10?` (fredda di frigo)`:``}, <b>${g(I.salt)}</b> di sale, <b>${gy(I.yeast)}</b> di ${yName}${I.oil>0?`, <b>${g(I.oil)}</b> di olio extravergine`:``}.</p>`;
-      const ys=yeastSol(I.yeast,I.water);
-      if(ys){ const {L,X,W}=ys; b+=`<p>Il lievito è pochissimo e difficile da pesare. Sciogli 1 g di lievito in ${L} g d'acqua e usa <b>${X} g</b> di questa soluzione (il resto si butta). L'acqua da aggiungere a parte scende così a <b>${g(roundG(I.water-W))}</b>.</p>`; }
-      if(state.mixer) b+=`<p>Nella ciotola dell'impastatrice versa l'acqua${keep?` (tienine da parte ${keepG} g)`:``} ${yeastIn(I)}. Aggiungi la farina in due o tre volte, con il gancio a velocità bassa. Quando l'impasto prende forma aggiungi il sale${keep?`, poi l'acqua tenuta da parte un po' alla volta, aggiungendo la successiva solo quando la precedente è stata assorbita`:``}${I.oil>0?` e per ultimo l'olio`:``}. Impasta 8–12 minuti, finché si stacca dalle pareti ed è liscio.</p>`;
-      else b+=`<p>In una ciotola capiente versa l'acqua${keep?` (tienine da parte ${keepG} g)`:``} ${yeastIn(I)}. Aggiungi la farina poco alla volta, mescolando con la mano. Quando non vedi più farina asciutta aggiungi il sale${keep?` e, un po' alla volta, l'acqua tenuta da parte`:``}${I.oil>0?`, poi l'olio`:``}.</p><p>Trasferisci sul piano e impasta 8–10 minuti, finché è liscio. Se si attacca alle mani non aggiungere farina: bagnati le mani, copri l'impasto, aspetta 10 minuti e riprendi. Vedrai che si lavora molto meglio.</p>`;
-      if(P.hyd>=70&&!state.mixer) b+=`<p>Al ${num(P.hyd)}% di idratazione l'impasto è molto morbido, ed è normale. Lavoralo in ciotola con la mano bagnata: le pieghe dei passaggi successivi gli daranno forza.</p>`;
-      steps.push({key:k,title:`Impasta`,start:s,end:e,hands:true,timer:10,body:b});
+      steps.push({key:k,title:`Impasta`,start:s,end:e,hands:true,timer:10,body:kneadHtml(P,I,{aut:pl.autLead>0,soft:P.hyd>=70,fat:`l'olio extravergine`})});
     }
     if(k===`puntata`){
       const foldCount=pl.pieghe?[1,2,3].filter(i=>s+i*((e-s)>=70*MIN?20:(e-s)>=55*MIN?15:10)*MIN<e-10*MIN).length:0;
       const ogni=(e-s)>=70*MIN?20:(e-s)>=55*MIN?15:10; // intervallo delle pieghe: 3 serie entrano anche nelle puntate brevi
-      steps.push({key:k,title:`Prima lievitazione (puntata)`,start:s,end:e,hands:false,body:`<p>Copri la ciotola con un coperchio o con la pellicola e lasciala a temperatura ambiente (${state.room} °C). L'impasto deve rilassarsi e iniziare appena a gonfiarsi.${foldCount?` Nel frattempo farai ${foldCount} serie di pieghe, ogni ${ogni} minuti.`:``}</p>`});
-      if(pl.pieghe){ for(let i=1;i<=3;i++){ const ts=s+i*ogni*MIN; if(ts<e-10*MIN){ steps.push({key:`pieghe`+i,title:`Pieghe, ${i}ª serie`,start:ts,end:ts+5*MIN,hands:true,timer:ts+ogni*MIN<e-10*MIN?ogni:null,body:`<p>Con la mano bagnata afferra un lembo di impasto, tiralo verso l'alto senza strapparlo e ripiegalo sopra il resto. Ruota la ciotola di un quarto e ripeti, 4 volte in tutto. Poi copri di nuovo.</p>${i===foldCount?`<p>Dopo questa serie l'impasto dovrebbe essere più liscio ed elastico.</p>`:``}`}); } } }
+      steps.push({key:k,title:`Prima lievitazione (puntata)`,start:s,end:e,hands:false,body:`<p>Ciotola coperta, a ${state.room} °C: l'impasto deve rilassarsi e iniziare appena a gonfiarsi.${foldCount?` Intanto ${foldCount} serie di pieghe, ogni ${ogni} minuti.`:``}</p>`});
+      if(pl.pieghe){ for(let i=1;i<=3;i++){ const ts=s+i*ogni*MIN; if(ts<e-10*MIN){ steps.push({key:`pieghe`+i,title:`Pieghe, ${i}ª serie`,start:ts,end:ts+5*MIN,hands:true,timer:ts+ogni*MIN<e-10*MIN?ogni:null,body:`<p>Con la mano bagnata tira su un lembo senza strapparlo e ripiegalo sopra l'impasto. Gira la ciotola di un quarto e ripeti, 4 volte in tutto. Poi copri.${i===foldCount?` Ora dovrebbe essere più liscio ed elastico.`:``}</p>`}); } } }
     }
     if(k===`avvio`){
-      steps.push({key:k,title:`Lascia riposare i panetti prima del frigo`,start:s,end:e,hands:false,body:`<p>Lascia i panetti coperti per ${fmtDur(d)} a ${state.room} °C, prima del passaggio in frigorifero alle <b>${tAt(e)}</b>. Devono iniziare a rilassarsi: non aspettare il raddoppio.</p>`});
+      steps.push({key:k,title:`Lascia riposare i panetti prima del frigo`,start:s,end:e,hands:false,body:`<p>Coperti, a ${state.room} °C per ${fmtDur(d)}; in frigo alle <b>${tAt(e)}</b>. Devono solo rilassarsi, non raddoppiare.</p>`});
     }
     if(k===`staglio`){
       let b;
       if(teglia){
-        b=`<p>${hasFridge?`Togli l'impasto dal frigo. `:``}Rovescialo sul piano unto d'olio${I.n>1?`, dividilo in <b>${I.n} pezzi da ${g(I.piece)}</b> pesandoli con la bilancia,`:``} ripiega i lembi verso il centro e forma ${I.n>1?`altrettante palle`:`<b>una palla</b> (circa ${g(I.piece)})`} ben tese. ${I.n>1?`Mettile in contenitori unti e coperti.`:`Mettila in un contenitore unto e coperto.`}</p>`;
+        b=OL([`${hasFridge?`Togli l'impasto dal frigo e rovescialo`:`Rovescia l'impasto`} sul piano unto d'olio.`,
+          I.n>1?`Dividilo in <b>${I.n} pezzi da ${g(I.piece)}</b>, pesandoli.`:null,
+          `Porta i lembi verso il centro e forma ${I.n>1?`palle ben tese`:`<b>una palla</b> ben tesa (circa ${g(I.piece)})`}.`,
+          `${I.n>1?`Mettile in contenitori unti e coperti`:`Mettila in un contenitore unto e coperto`}.`]);
       } else {
-        b=`<p>Rovescia l'impasto sul piano e dividilo in <b>${I.n} panetti da ${g(I.piece)}</b>, pesandoli con la bilancia.</p><p>Per ogni panetto porta i bordi verso il centro, giralo con la chiusura sotto e fallo ruotare sul piano con le mani a coppa, finché la superficie è liscia e tesa. Mettili ben distanziati in un contenitore con coperchio, leggermente unto${hasFridge&&!prefAvvio?`, e poi subito in frigorifero`:prefAvvio?`. Lasciali fuori frigo per il riposo indicato nel prossimo passaggio`:``}.</p>`;
+        b=OL([`Rovescia l'impasto sul piano e dividilo in <b>${I.n} panetti da ${g(I.piece)}</b>, pesandoli.`,
+          `Per ogni panetto porta i bordi al centro, giralo con la chiusura sotto e fallo ruotare sul piano con le mani a coppa, finché è liscio e teso.`,
+          `Mettili distanziati in un contenitore unto con coperchio${hasFridge&&!prefAvvio?`, e subito in frigorifero`:prefAvvio?`: restano fuori dal frigo per il riposo del prossimo passaggio`:``}.`]);
       }
       steps.push({key:k,title:teglia?(hasFridge?`Fuori dal frigo: forma la palla`:`Forma la palla`):(hasFridge&&!prefAvvio?`Panetti e frigo`:`Forma i panetti`),start:s,end:e,hands:true,body:b});
     }
     if(k===`frigo`){
       if(pl.pref){
-        steps.push({key:k,title:`Metti ${teglia?`l’impasto`:`i panetti`} in frigo`,start:s,end:e,hands:true,body:`<p>Metti ${teglia?`la massa in una ciotola coperta`:`i panetti in un contenitore coperto`} su un ripiano del frigo a <b>${state.fridge} °C misurati</b>, per <b>${fmtDur(d)}</b>. Non usare la porta. Il raffreddamento richiede tempo e la crescita continua: controlla che l’impasto non raggiunga già il limite.</p><p>Togli dal frigo alle <b>${tAt(e)}</b>${teglia?`, poi forma le palle`:``}. Il riposo successivo fuori frigo dura ${fmtDur(pl.A)} a ${state.room} °C: tienilo coperto e segui i segnali dell’impasto.</p>`});
+        steps.push({key:k,title:`Metti ${teglia?`l’impasto`:`i panetti`} in frigo`,start:s,end:e,hands:true,body:`<p>${teglia?`La massa in una ciotola coperta`:`I panetti in un contenitore coperto`}, su un ripiano (non la porta) a <b>${state.fridge} °C misurati</b>, per <b>${fmtDur(d)}</b>. Toglili alle <b>${tAt(e)}</b>${teglia?` e forma le palle`:``}: poi riposano coperti ${fmtDur(pl.A)} a ${state.room} °C.</p>`});
       } else {
-      steps.push({key:k,title:teglia?`Metti l'impasto in frigo`:`In frigorifero`,start:s,end:e,hands:teglia,body:`<p>${teglia?`Copri bene la ciotola e mettila in frigo così com'è, su un ripiano.`:`I panetti restano su un ripiano del frigo.`} Non usare la porta: è il punto più caldo del frigo. A ${state.fridge} °C la lievitazione rallenta moltissimo: hai ${fmtDur(d)} senza nulla da fare. È qui che l'impasto sviluppa sapore e diventa più digeribile.</p>`});
+      steps.push({key:k,title:teglia?`Metti l'impasto in frigo`:`In frigorifero`,start:s,end:e,hands:teglia,body:`<p>${teglia?`Copri bene la ciotola e mettila in frigo così com'è`:`I panetti restano in frigo`}, su un ripiano e non nella porta, che è il punto più caldo. Per ${fmtDur(d)} non c'è niente da fare: intanto l'impasto prende sapore.</p>`});
       }
     }
     if(k===`appretto`){
       const after=hasFridge&&!teglia;
-      steps.push({key:k,title:after?`Togli i panetti dal frigo`:`Seconda lievitazione (appretto)`,start:s,end:e,hands:after,body:`<p>${after?`Tira fuori i panetti e lasciali coperti a temperatura ambiente. `:`Lascia ${teglia?`la palla coperta`:`i panetti coperti`} a temperatura ambiente. `}In circa ${fmtDur(d)} devono ${after?`tornare a temperatura e `:``}gonfiarsi, diventando morbidi e quasi raddoppiati.</p>${readyTest}<p>Se in casa fa più caldo del previsto possono essere pronti prima: controlla già dalle ${tAt(Math.max(s,e-60*MIN))}.</p>`});
+      steps.push({key:k,title:after?`Togli i panetti dal frigo`:`Seconda lievitazione (appretto)`,start:s,end:e,hands:after,body:`<p>${after?`Tira fuori i panetti e lasciali coperti`:`Lascia ${teglia?`la palla coperta`:`i panetti coperti`}`} a ${state.room} °C per circa ${fmtDur(d)}: ${teglia?`deve gonfiarsi e quasi raddoppiare`:`devono gonfiarsi e quasi raddoppiare`}. Se fa più caldo del previsto, controlla già dalle ${tAt(Math.max(s,e-60*MIN))}.</p>${readyTest}`});
     }
     t=e;
   }
   const O=P.O;
   steps.push(toppingStep(pl,steps));
   steps.push({key:`preriscaldo`,title:state.oven===`legna`?`Accendi il forno a legna`:`Accendi il forno`,start:pl.stesStart-O.preheat*MIN,end:pl.stesStart,hands:true,body:`<p>${pl.bk.pre}</p>`});
-  const cond=`<p>Condisci in fretta: un velo di pomodoro e la mozzarella che hai messo a scolare. Meno ingredienti metti, meglio cuoce.</p><p>Prima di passare la pizza sulla pala, scuoti via la semola in eccesso: sulla pala ne basta un velo, perché quella in più brucia sul fondo. Una volta sulla pala, inforna subito: se aspetta, si attacca.</p>`;
+  const cond=[`Condisci in fretta: un velo di pomodoro e la mozzarella scolata. Meno ingredienti, meglio cuoce.`,`Scuoti via la semola in più, passa la pizza sulla pala e inforna subito: se aspetta, si attacca.`];
   let sb;
-  if(teglia) sb=`<p>Versa 1–2 cucchiai d'olio nella teglia e distribuiscilo bene. Adagia l'impasto e allargalo con i polpastrelli fino agli angoli. Se si ritira, aspetta 10 minuti e riprova.</p><p>Lascialo riposare in teglia 20–30 minuti prima di condire e infornare.</p>`;
-  else if(romana) sb=`<p>Spolvera il piano di farina e stendi il panetto con il mattarello fino a 2–3 mm, quasi senza bordo. Se in cottura fa bolle grandi, bucherella appena il centro con una forchetta.</p>`+cond;
-  else sb=`<p>Spolvera il piano con semola o farina. Prendi un panetto facendoci scivolare sotto una spatola, senza schiacciarlo e senza arrotolarlo su sé stesso: la parte piegata resta dura e si stende male. Con i polpastrelli premi dal centro verso l'esterno lasciando intatto un bordo di ${canotto?`2–3 cm: non toccarlo, è lì che si forma il canotto`:`1–2 cm`}. Allarga la pizza tirandola delicatamente con le mani, senza mattarello.</p>`+cond;
+  if(teglia) sb=OL([`Ungi la teglia con 1–2 cucchiai d'olio.`,`Adagia l'impasto e allargalo con i polpastrelli fino agli angoli. Se si ritira, aspetta 10 minuti e riprova.`,`Lascialo riposare in teglia 20–30 minuti, poi condisci e inforna.`]);
+  else if(romana) sb=OL([`Spolvera il piano di farina e stendi il panetto con il mattarello fino a 2–3 mm, quasi senza bordo.`,...cond])+`<p>Se in cottura fa bolle grandi, bucherella appena il centro con una forchetta.</p>`;
+  else sb=OL([`Spolvera il piano di semola. Prendi un panetto con una spatola, senza schiacciarlo né arrotolarlo.`,`Con i polpastrelli premi dal centro verso fuori, lasciando un bordo di ${canotto?`2–3 cm: non toccarlo, lì si forma il canotto`:`1–2 cm`}.`,`Allargalo tirandolo piano con le mani, senza mattarello.`,...cond]);
   steps.push({key:`stesura`,title:teglia?`Stendi in teglia`:`Stendi e condisci`,start:pl.stesStart,end:pl.cottStart,hands:true,timer:teglia?25:null,body:sb});
   const nn=teglia?state.tn:state.n;
-  steps.push({key:`cottura`,title:`Cuoci`,start:pl.cottStart,end:pl.cottStart+pl.bk.per*nn*MIN,first:pl.cottStart+pl.bk.per*MIN,hands:true,timer:pl.bk.timer,body:pl.bk.how+(teglia?``:`<p>Appena sfornata, appoggia la pizza un momento su una griglia prima di metterla nel piatto: il vapore esce e il fondo resta asciutto.</p>`)+(nn>1&&!teglia?`<p>Mentre cuoce una pizza, stendi la successiva. In tutto ti servono circa ${fmtDur(pl.bk.per*nn/60)}.</p>`:``)});
+  steps.push({key:`cottura`,title:`Cuoci`,start:pl.cottStart,end:pl.cottStart+pl.bk.per*nn*MIN,first:pl.cottStart+pl.bk.per*MIN,hands:true,timer:pl.bk.timer,body:pl.bk.how+(teglia?``:`<p>Appena sfornata, un momento su una griglia: il fondo resta asciutto.${nn>1?` Mentre cuoce una pizza stendi la successiva: in tutto circa ${fmtDur(pl.bk.per*nn/60)}.`:``}</p>`)});
   steps.sort((a,b)=>a.start-b.start);
   return steps;
 }
@@ -2007,20 +2076,25 @@ function weighStep(pl,P,I,mix){
     liq=I.water-(tz?tz.liquid:0); temp=I.waterT; ys=yeastSol(I.yeast,liq);
     it(g(I.flour-(tz?tz.flour:0)),`di farina`,tz?`quella che resta dopo il tangzhong`:``);
     it(g(liq),liqName,S.soft&&!bun?`se vuoi, metà può essere latte`:``);
-    if(I.egg>0) it(g(I.egg),`di uova sbattute`,`sbattile in una ciotolina e pesa solo questa parte`);
+    if(I.egg>0){ const ne=I.egg/55; it(g(I.egg),`di uova sbattute`,ne<.8?`sbatti 1 uovo e pesane solo questa parte: il resto serve per spennellare`:`${ne<1.3?`circa 1 uovo`:ne<1.7?`1 uovo e 1 tuorlo`:`circa ${Math.round(ne)} uova`}: sbattile e pesa solo questa parte`); }
     if(I.potato>0) it(g(I.potato),`di patate lesse schiacciate`,I.coldExtras?`fredde di frigo`:`a temperatura di casa`);
     it(g(I.sugar),`di zucchero`,S.bread&&!bun?`o miele`:``);
     it(g(I.salt),`di sale`);
-    it(ys?`1 g`:gy(I.yeast),`di ${yName}`,ys?`è pochissimo: nel prossimo passaggio lo sciogli e ne usi solo una parte`:``);
+    it(ys?`${ys.G} g`:gy(I.yeast),`di ${yName}`,ys?`è pochissimo: quando impasti lo sciogli e ne usi solo una parte`:``);
     it(g(I.oil),bun?(oil?`d'olio`:`di burro`):S.soft?`d'olio o burro`:`d'olio extravergine`,bun&&!oil?`tagliato a pezzetti, così si ammorbidisce`:``);
   }
-  const body=`<p>Prima di impastare prepara tutto sul piano. Con le dosi già pronte impasti con calma e non rischi di dimenticare il sale o di sbagliare con le mani sporche.</p><ul>${li.join(``)}</ul>${tz?`<p>Farina e latte del tangzhong li hai già usati: qui pesi solo il resto.</p>`:``}${pref?`<p>Il prefermento non si pesa: lo userai tutto.</p>`:``}<p>Appoggia la ciotola sulla bilancia e premi <b>tara</b> (o “0”) prima di ogni ingrediente, poi versa piano. Metti sale e lievito in due ciotoline diverse: il sale a contatto con il lievito lo rallenta.</p><p>${Liq} ${bun?`pesalo`:`pesala`} per ultimo${temp!=null?` e misura la temperatura: deve essere circa <b>${temp} °C</b>. Se non ci arriva, mescola ${bun?`latte freddo e latte scaldato`:`acqua fredda e calda`} e ripesa`:``}.</p>`;
-  return {key:`pesata`,title:`Pesa gli ingredienti`,start:mix-pl.weighLead*H,end:mix,hands:true,body};
+  const body=`<p>Prepara tutto sul piano prima di iniziare, così non dimentichi niente.</p><ul>${li.join(``)}</ul>${tz?`<p>Farina e latte del tangzhong li hai già usati: qui pesi solo il resto.</p>`:``}${pref?`<p>Il prefermento non si pesa: lo userai tutto.</p>`:``}<ul><li>Premi <b>tara</b> sulla bilancia prima di ogni ingrediente.</li><li>Sale e lievito in due ciotoline separate: il sale rallenta il lievito.</li><li>${Liq} ${bun?`pesalo`:`pesala`} per ultimo${temp!=null?`, a circa <b>${temp} °C</b>: se serve mescola ${bun?`latte freddo e scaldato`:`acqua fredda e calda`}`:``}.</li></ul>`;
+  const aut=(pl.autLead||0)*H;
+  return {key:`pesata`,title:`Pesa gli ingredienti`,start:mix-aut-pl.weighLead*H,end:mix-aut,hands:true,body};
 }
 /* Patate dei bun (POTATO): lessate un'ora e mezza prima di impastare, schiacciate e lasciate raffreddare. */
 function potatoStep(pl,I){
   const s=pl.mixStart-pl.potLead*H, cold=I.coldExtras;
-  return {key:`patate`,title:`Lessa le patate`,start:s,end:s+POTATO.cook*MIN,hands:true,timer:20,body:`<p>Ti servono <b>${g(I.potato)}</b> di patate lesse: sbuccia circa <b>${g(Math.round(I.potato*1.15/10)*10)}</b> di patate farinose, tagliale a pezzi di 3–4 cm e mettile in una pentola, coperte d'acqua fredda. Porta a bollore e cuoci 15–20 minuti, finché la forchetta entra senza sforzo.</p><p>Scolale bene e schiacciale subito con lo schiacciapatate, ancora calde: fredde diventano colla. Allarga la purea su un piatto largo, così si raffredda prima e perde il vapore, e coprila con la pellicola a contatto.</p><p>Quando impasti, alle <b>${tAt(pl.mixStart)}</b>, devono essere ${cold?`<b>fredde di frigo</b>, perché oggi fa caldo: appena sono tiepide mettile in frigo`:`<b>a temperatura di casa</b>: se le senti ancora tiepide, aspetta`}. Le pesi insieme agli altri ingredienti.</p><p>Se preferisci, lessale il giorno prima e tienile in frigo, coperte${cold?``:`: tirale fuori un'ora prima di impastare`}.</p>`};
+  return {key:`patate`,title:`Lessa le patate`,start:s,end:s+POTATO.cook*MIN,hands:true,timer:20,body:`<p>Ti servono <b>${g(I.potato)}</b> di patate lesse.</p>${OL([
+    `Sbuccia circa <b>${g(Math.round(I.potato*1.15/10)*10)}</b> di patate farinose, a pezzi di 3–4 cm, in una pentola coperte d'acqua fredda.`,
+    `Porta a bollore e cuoci 15–20 minuti, finché la forchetta entra senza sforzo.`,
+    `Scolale e schiacciale subito con lo schiacciapatate: fredde diventano colla.`,
+    `Allarga la purea su un piatto, con la pellicola a contatto.`])}<p>Quando impasti, alle <b>${tAt(pl.mixStart)}</b>, devono essere ${cold?`<b>fredde di frigo</b> (oggi fa caldo): appena tiepide, in frigo`:`<b>a temperatura di casa</b>`}. Puoi anche lessarle il giorno prima.</p>`};
 }
 /* Condimento della pizza (TOPPING): dosi indicative di una margherita, come nella lista “Prima di partire”. */
 function toppingQty(){
@@ -2034,12 +2108,16 @@ function toppingStep(pl,steps){
   if(ap) s=Math.max(s,ap.start+15*MIN);          // non insieme all'uscita dal frigo
   s=Math.min(s,pl.stesStart-30*MIN);
   const what=q.teglia?`l'impasto lievita`:`i panetti lievitano`;
-  return {key:`condimento`,title:`Prepara il condimento`,start:s,end:s+TOPPING.min*MIN,hands:true,body:`<p>Mentre ${what}, prepara quello che va sopra. Fatto adesso, al momento di stendere hai tutto pronto e la pizza non aspetta sulla pala.</p><ul><li><b>Mozzarella</b>, circa ${g(q.mozz)}: tagliala a cubetti o a striscioline e mettila a scolare in un colino sopra una ciotola, in frigo. Persa l'acqua in più, in forno non allaga la pizza.</li><li><b>Pomodoro</b>, circa ${g(q.tom)}: schiaccia i pelati con una forchetta (o usa la passata) e aggiungi un pizzico di sale e un filo d'olio. Non cuocerlo: cuoce in forno.</li><li><b>Basilico</b>: lavalo e asciugalo bene.</li></ul>${q.teglia||q.rom?``:`<p>Prepara anche la semola per stendere e, se la usi, la pala.</p>`}<p>Togli la mozzarella dal frigo una mezz'ora prima di condire: fredda di frigo rallenta la cottura.</p>`};
+  return {key:`condimento`,title:`Prepara il condimento`,start:s,end:s+TOPPING.min*MIN,hands:true,body:`<p>Mentre ${what}: così dopo hai tutto pronto.</p>${UL([`<b>Mozzarella</b>, circa ${g(q.mozz)}: a cubetti, a scolare in un colino in frigo, così in forno non allaga la pizza. Tirala fuori mezz'ora prima di condire.`,`<b>Pomodoro</b>, circa ${g(q.tom)}: pelati schiacciati o passata, con un pizzico di sale e un filo d'olio. Crudo: cuoce in forno.`,`<b>Basilico</b>: lavato e asciugato.`,q.teglia||q.rom?null:`<b>Semola</b> per stendere e, se la usi, la pala.`])}`};
 }
 /* Tangzhong: passaggio comune a bun e pan bauletto (vedi docs/bun.md). */
 function tzStep(pl,I,liqName){
   const t=I.tz, s=pl.mixStart-pl.tzLead*H;
-  return {key:`tangzhong`,title:`Prepara il tangzhong`,start:s,end:s+10*MIN,hands:true,timer:5,body:`<p>In un pentolino, a fuoco spento, stempera <b>${g(t.flour)}</b> di farina in <b>${g(t.liquid)}</b> di ${liqName} freddo, mescolando con una frusta finché non ci sono grumi. Farina e ${liqName} sono presi dal totale della ricetta, non vanno aggiunti.</p><p>Metti sul fuoco basso e mescola senza fermarti per 3–5 minuti. Quando la frusta lascia una scia sul fondo e il composto diventa una crema densa e lucida, come una besciamella, togli dal fuoco. Se hai un termometro: 65 °C. Non farlo bollire.</p><p>Versalo in una ciotolina e copri con la pellicola a contatto, così non fa la pelle. ${I.tzT?`Lascialo intiepidire fino a circa <b>${I.tzT} °C</b>, tiepido al tatto ma non caldo: in casa fa fresco e il tangzhong ancora tiepido aiuta l'impasto ad arrivare alla temperatura giusta. Ci vogliono circa 30 minuti; se lo hai fatto prima, scaldalo appena a bagnomaria.`:I.coldExtras?`Stendilo su un piatto, così si raffredda in fretta, copri con la pellicola a contatto e, quando non scotta più, mettilo in frigo: oggi fa caldo e deve entrare nell'impasto freddo, se no l'impasto si scalda troppo e il lievito corre.`:`Deve raffreddare fino alla temperatura di casa prima di entrare nell'impasto: caldo accelererebbe il lievito. Ci vogliono circa 45 minuti; se hai fretta, mettilo in frigo per 15–20.`}</p><p><b>Per organizzarti:</b> puoi prepararlo anche la sera prima e tenerlo in frigo, coperto. ${I.coldExtras?`Usalo freddo di frigo: diventa una gelatina soda, ed è normale.`:`Toglilo un'ora prima: diventa una gelatina soda, ed è normale.`}</p>`};
+  return {key:`tangzhong`,title:`Prepara il tangzhong`,start:s,end:s+10*MIN,hands:true,timer:5,body:`<p>Farina e ${liqName} sono presi dal totale della ricetta.</p>${OL([
+    `In un pentolino, a fuoco spento, stempera <b>${g(t.flour)}</b> di farina in <b>${g(t.liquid)}</b> di ${liqName} freddo con una frusta, senza grumi.`,
+    `Fuoco basso, mescolando sempre, 3–5 minuti: è pronto quando diventa una crema densa e la frusta lascia una scia (65 °C). Non farlo bollire.`,
+    `Versalo in una ciotolina con la pellicola a contatto.`,
+    I.tzT?`Lascialo intiepidire fino a circa <b>${I.tzT} °C</b> (circa 30 minuti): in casa fa fresco, e tiepido aiuta l'impasto. Se lo hai fatto prima, scaldalo appena a bagnomaria.`:I.coldExtras?`Stendilo su un piatto e, quando non scotta più, mettilo in frigo: oggi fa caldo e deve entrare freddo nell'impasto.`:`Lascialo raffreddare a temperatura di casa (circa 45 minuti, 15–20 in frigo se hai fretta): caldo farebbe correre il lievito.`])}<p>Puoi farlo anche la sera prima e tenerlo in frigo${I.coldExtras?``:`, tirandolo fuori un'ora prima`}: diventa una gelatina, è normale.</p>`};
 }
 /* Come entra il tangzhong nell'impasto (vedi ingredients: tiepido al freddo, di frigo al caldo). */
 function tzTxt(I){ return I.tzT?`il tangzhong ancora tiepido (circa ${I.tzT} °C)`:I.coldExtras?`il tangzhong freddo di frigo`:`il tangzhong a temperatura di casa`;
@@ -2058,45 +2136,50 @@ function bunWarnings(P,pl,I,W){
 function makeBunSteps(pl,P,I){
   const S=P.S, steps=[], hasFridge=pl.fridgeH>0, bk=pl.bk, n=I.n, flat=!!S.flat, oil=S.fat===`olio`;
   const yName=state.yeast===`secco`?`lievito secco`:`lievito di birra fresco`, liq=oil?`latte (anche vegetale, o metà acqua)`:`latte intero`;
-  const nEgg=I.egg/55, eggTxt=I.egg>0?`<b>${g(I.egg)}</b> di uova sbattute (${nEgg<.8?`sbatti 1 uovo e pesane solo questa parte: il resto serve per spennellare`:nEgg<1.3?`circa 1 uovo`:nEgg<1.7?`1 uovo e 1 tuorlo`:`circa ${Math.round(nEgg)} uova`})`:``;
   const preheatAt=pl.stesStart-bk.preheat*MIN;
   if(I.tz) steps.push(tzStep(pl,I,oil?`latte`:`latte`));
   if(I.potato>0) steps.push(potatoStep(pl,I));
   let t=pl.mixStart;
   for(const [k,d] of pl.phases){
     const s=t, e=t+d*H;
-    if(k===`impasto`) steps.push(weighStep(pl,P,I,s));
+    if(k===`impasto`){ steps.push(weighStep(pl,P,I,s)); if(pl.autLead) steps.push(autolysisStep(pl,I)); }
     if(k===`impasto`){
-      const milk=I.water-(I.tz?I.tz.liquid:0);
-      let b=`<p>Hai già pesato tutto: <b>${g(I.flour-(I.tz?I.tz.flour:0))}</b> di farina${I.tz?` (quella che resta dopo il tangzhong)`:``}, <b>${g(milk)}</b> di ${liq} a circa <b>${I.waterT} °C</b>${I.tz?`, ${tzTxt(I)}`:``}${I.egg>0?`, ${eggTxt} ${I.coldExtras?`fredde di frigo`:`a temperatura ambiente`}`:``}${I.potato>0?`, <b>${g(I.potato)}</b> di patate lesse schiacciate e fredde`:``}, <b>${gy(I.yeast)}</b> di ${yName}, <b>${g(I.sugar)}</b> di zucchero, <b>${g(I.salt)}</b> di sale e <b>${g(I.oil)}</b> di ${oil?`olio extravergine o di semi`:`burro morbido a pezzetti`}.</p>`;
+      const milk=I.water-(I.tz?I.tz.liquid:0), ys=yeastSol(I.yeast,milk);
       // poco lievito: soluzione nel latte, più concentrata se il latte libero (dopo il tangzhong) è poco
-      const ys=yeastSol(I.yeast,milk);
-      if(ys){ const {L,X,W}=ys; b+=`<p>Il lievito è pochissimo e difficile da pesare. Sciogli 1 g di lievito in ${L} g di latte e usa <b>${X} g</b> di questo latte (il resto non serve). Il latte da pesare a parte scende così a <b>${g(roundG(milk-W))}</b>.</p>`; }
-      const first=`${I.tz?`il tangzhong, `:``}la farina, il ${oil?`latte`:`latte`} con il lievito sciolto${I.egg>0?`, le uova`:``}${I.potato>0?` e le patate`:``}`;
-      if(state.mixer) b+=`<p>Nella ciotola dell'impastatrice metti ${first}. Impasta con il gancio a velocità bassa per 4–5 minuti, finché non vedi più farina asciutta. Aggiungi zucchero e sale e continua 3–4 minuti.</p><p>Ora ${oil?`versa l'olio a filo, poco alla volta`:`aggiungi il burro un pezzetto alla volta`}, aspettando che sia assorbito prima del successivo. Alza un po' la velocità e impasta ancora 5–8 minuti, finché l'impasto si stacca dalle pareti e pulisce il fondo della ciotola. In tutto 12–15 minuti. Se si scalda troppo (sopra i 26 °C), fermati qualche minuto.</p>`;
-      else b+=`<p>In una ciotola capiente metti ${first}. Mescola con una mano finché non vedi più farina asciutta, poi aggiungi zucchero e sale e porta l'impasto sul piano.</p><p>Impasta 8–10 minuti spingendolo con il palmo e ripiegandolo: all'inizio è appiccicoso, poi diventa liscio. Ora ${oil?`aggiungi l'olio a poco a poco`:`aggiungi il burro morbido in 3 volte`}: l'impasto si sfalda e sembra rovinato, ma continua a lavorarlo 5–10 minuti e torna liscio e lucido. Non aggiungere farina: se si attacca, ungiti appena le mani.</p>`;
-      b+=`<p><b>Come capire se è pronto:</b> è liscio, morbido ma non appiccicoso, e un pezzetto allargato tra le dita fa una pellicola sottile che non si strappa subito (la “prova del velo”). ${oil?`Con l'olio`:`Con il burro`} ci si arriva più tardi: è normale metterci 15 minuti.</p>`;
+      const ysTxt=ys?`Il lievito è troppo poco da pesare. Sciogli ${ys.G} g di lievito in ${ys.L} g di latte e usa <b>${ys.X} g</b> di questo latte (il resto non serve): il latte da aggiungere scende così a <b>${g(roundG(milk-ys.W))}</b>.`:null;
+      const into=[I.tz?tzTxt(I):null,`la farina`,`il latte${ys?` e la soluzione di lievito`:` con il lievito sciolto (<b>${gy(I.yeast)}</b>)`}`,I.egg>0?`le uova sbattute (<b>${g(I.egg)}</b>) ${I.coldExtras?`fredde di frigo`:`a temperatura ambiente`}`:null,I.potato>0?`le patate`:null].filter(Boolean).join(`, `);
+      const fat=oil?`l'olio (<b>${g(I.oil)}</b>) a filo, poco alla volta`:`il burro (<b>${g(I.oil)}</b>) un pezzetto alla volta`;
+      const b=OL([ysTxt,
+        `Nella ciotola${state.mixer?` dell'impastatrice`:``} metti ${into}.`,
+        state.mixer?`Gancio a velocità bassa per 4–5 minuti, finché non resta farina asciutta.`:`Mescola con una mano finché non resta farina asciutta, poi porta l'impasto sul piano.`,
+        `Aggiungi zucchero (<b>${g(I.sugar)}</b>) e sale (<b>${g(I.salt)}</b>) e ${state.mixer?`continua 3–4 minuti`:`impasta 8–10 minuti, spingendo con il palmo e ripiegando, finché è liscio`}.`,
+        `Aggiungi ${fat}, aspettando che sia assorbito prima di aggiungerne ancora. ${state.mixer?``:`L'impasto si sfalda e sembra rovinato: continua a lavorarlo e torna liscio.`}`,
+        state.mixer?`Alza un po' la velocità e impasta 5–8 minuti, finché si stacca dalle pareti. Se si scalda sopra i 26 °C, fermati qualche minuto.`:`Impasta ancora 5–10 minuti. Se si attacca, ungiti appena le mani: niente farina.`])+`<p><b>È pronto</b> quando è liscio, morbido e un pezzetto allargato tra le dita fa una pellicola sottile. Con ${oil?`l'olio`:`il burro`} ci vogliono 15 minuti buoni.</p>`;
       steps.push({key:k,title:`Impasta`,start:s,end:e,hands:true,timer:12,body:b});
     }
     if(k===`puntata`){
-      steps.push({key:k,title:`Prima lievitazione (puntata)`,start:s,end:e,hands:false,body:`<p>Chiudi l'impasto a palla, mettilo in una ciotola appena unta di ${oil?`olio`:`burro o olio`} e copri bene con un coperchio o la pellicola. Se usi un contenitore trasparente, segna il livello con un pennarello.</p><p>${hasFridge?`Lascialo a ${state.room} °C per ${fmtDur(d)}: deve solo iniziare a gonfiarsi, il resto lo fa in frigo.`:`Lascialo a ${state.room} °C per circa ${fmtDur(d)}: deve raddoppiare. Con il burro l'impasto cresce più lento di quello della pizza, ma con questa dose di lievito ci arriva.`}</p><p>Se in casa fa freddo, mettilo nel forno spento con la sola luce accesa (circa 25–27 °C): controllalo prima, perché correrà di più.</p>`});
+      steps.push({key:k,title:`Prima lievitazione (puntata)`,start:s,end:e,hands:false,body:`<p>Chiudi l'impasto a palla e mettilo in una ciotola unta di ${oil?`olio`:`burro o olio`}, coperta. ${hasFridge?`A ${state.room} °C per ${fmtDur(d)}: deve solo iniziare a gonfiarsi, il resto lo fa in frigo.`:`A ${state.room} °C per circa ${fmtDur(d)}: deve raddoppiare.`}</p><p>Se in casa fa freddo, mettilo nel forno spento con la sola luce accesa: correrà di più, controllalo prima.</p>`});
     }
     if(k===`frigo`){
-      steps.push({key:k,title:`Metti l'impasto in frigo`,start:s,end:e,hands:true,body:`<p>Copri bene la ciotola e mettila in frigo, su un ripiano centrale e non nella porta. A ${state.fridge} °C il burro si rassoda e l'impasto cresce piano: hai ${fmtDur(d)} senza nulla da fare.</p><p>Toglilo alle <b>${tAt(e)}</b>. Freddo è molto più facile da dividere e da chiudere a palla, perché non si attacca.</p>`});
+      steps.push({key:k,title:`Metti l'impasto in frigo`,start:s,end:e,hands:true,body:`<p>Ciotola ben coperta, su un ripiano centrale del frigo (non nella porta), per ${fmtDur(d)}. Toglilo alle <b>${tAt(e)}</b>: freddo si divide e si forma meglio.</p>`});
     }
     if(k===`formatura`){
-      steps.push({key:k,title:`Forma i panini`,start:s,end:e,hands:true,body:`<p>${hasFridge?`Togli l'impasto dal frigo e r`:`R`}ovescialo sul piano, senza farina. Dividilo con un tarocco o un coltello in <b>${n} pezzi da ${g(I.piece)}</b>, pesandoli: panini uguali cuociono nello stesso tempo.</p><p>Per ogni pezzo: porta i bordi verso il centro e premi, come a chiudere un sacchetto. Giralo con la chiusura sotto, appoggia la mano a coppa sopra e fallo ruotare sul piano con movimenti circolari, finché è una pallina liscia e tesa. Se scivola senza tendersi, il piano è troppo unto o infarinato: pulisci e riprova.</p><p>Metti le palline su una teglia con carta forno, ${flat?`distanziate di almeno 4 cm, e schiacciale con il palmo fino a circa 8 cm di diametro: il bun dello smash deve venire largo e basso, circa ${S.diam}.`:`distanziate di almeno 5 cm, e schiacciale appena con il palmo: così crescono larghe e non a palla.`} ${pl.bk.batches>1?`Ne entrano ${pl.bk.cap} per teglia: prepara ${pl.bk.batches} teglie. `:``}Copri con pellicola appena unta o con una teglia capovolta.</p><p><b>Per una forma perfetta</b> puoi usare gli anelli da 10–11 cm (quelli per i coppapasta), imburrati: i panini crescono tutti uguali e dritti.</p>`});
+      steps.push({key:k,title:`Forma i panini`,start:s,end:e,hands:true,body:OL([
+        `${hasFridge?`Togli l'impasto dal frigo e rovescialo`:`Rovescia l'impasto`} sul piano, senza farina, e dividilo in <b>${n} pezzi da ${g(I.piece)}</b>, pesandoli.`,
+        `Per ogni pezzo porta i bordi al centro, giralo con la chiusura sotto e fallo ruotare sotto la mano a coppa finché è una pallina liscia e tesa. Se scivola, il piano è troppo unto o infarinato.`,
+        `Mettile su una teglia con carta forno, ${flat?`distanziate di almeno 4 cm, e schiacciale con il palmo fino a circa 8 cm di diametro: il bun dello smash è largo e basso, circa ${S.diam}.`:`distanziate di almeno 5 cm, e schiacciale appena con il palmo: crescono larghe e non a palla.`}${pl.bk.batches>1?` Ne entrano ${pl.bk.cap} per teglia: prepara ${pl.bk.batches} teglie.`:``}`,
+        `Copri con pellicola appena unta o con una teglia capovolta.`])+`<p>Per panini tutti uguali puoi usare anelli da 10–11 cm imburrati.</p>`});
     }
     if(k===`appretto`){
       const ot=proofOvenTip(s,preheatAt,`li`);
-      steps.push({key:k,title:`Seconda lievitazione (appretto)`,start:s,end:e,hands:false,body:`<p>Lascia i panini coperti a ${state.room} °C per circa ${fmtDur(d)}${hasFridge?`: escono freddi dal frigo, per questo ci mettono un po' di più`:``}. Devono quasi raddoppiare e diventare gonfi e leggeri, come cuscinetti.</p><p><b>Come capire se sono pronti:</b> premi piano un fianco con un dito. Se l'impronta risale lentamente, sono pronti; se risale di scatto, aspetta ancora.</p><p>Se l'aria è secca, la superficie non deve fare la pelle: copri bene${ot?`, oppure mettili ${ot.where} con una tazza d'acqua bollente accanto.${ot.rem}`:`.`}</p><p>Se in casa fa più caldo del previsto, controllali già dalle ${tAt(Math.max(s,e-30*MIN))}.</p>`});
+      steps.push({key:k,title:`Seconda lievitazione (appretto)`,start:s,end:e,hands:false,body:`<p>Coperti, a ${state.room} °C per circa ${fmtDur(d)}${hasFridge?` (escono freddi dal frigo)`:``}: devono quasi raddoppiare. Se fa più caldo del previsto, controlla già dalle ${tAt(Math.max(s,e-30*MIN))}.${ot?` Con l'aria secca puoi metterli ${ot.where} con una tazza d'acqua bollente accanto.${ot.rem}`:``}</p><p><b>Sono pronti</b> quando, premendo piano un fianco con un dito, l'impronta risale lentamente. Se risale di scatto, aspetta ancora.</p>`});
     }
     t=e;
   }
   steps.push({key:`preriscaldo`,title:state.oven===`legna`?`Prepara il forno a legna`:`Accendi il forno`,start:preheatAt,end:pl.stesStart,hands:true,body:`<p>${bk.pre}</p>`});
-  steps.push({key:`incisione`,title:`Spennella e inforna`,start:pl.stesStart,end:pl.cottStart,hands:true,body:`<p>Sbatti ${oil?`un po' di latte con un cucchiaino d'olio (oppure 1 tuorlo con 2 cucchiai di latte, se mangi le uova)`:`1 uovo intero (o 1 tuorlo) con 2 cucchiai di latte`} e spennella i panini con delicatezza, senza farlo colare sulla teglia e senza schiacciarli. Dà il colore lucido e aiuta i panini a gonfiarsi in forno.</p><p>Se vuoi il sesamo, spargilo subito sopra: sulla spennellata si attacca bene. Per lo smash burger molti li lasciano lisci.</p>`});
+  steps.push({key:`incisione`,title:`Spennella e inforna`,start:pl.stesStart,end:pl.cottStart,hands:true,body:OL([`Sbatti ${oil?`un po' di latte con un cucchiaino d'olio (o 1 tuorlo con 2 cucchiai di latte)`:`1 uovo (o 1 tuorlo) con 2 cucchiai di latte`}.`,`Spennella i panini piano, senza farlo colare e senza schiacciarli: danno colore e lucido.`,`Se vuoi il sesamo, spargilo subito sopra. Per lo smash burger molti li lasciano lisci.`])});
   steps.push({key:`cottura`,title:`Cuoci`,start:pl.cottStart,end:pl.coolStart,first:pl.cottStart+bk.per*MIN,hands:true,timer:bk.timer,body:bk.how+batchTimes(pl)});
-  steps.push({key:`raffreddamento`,title:`Lascia intiepidire`,start:pl.coolStart,end:pl.tFirst,hands:false,body:`<p>Sposta i panini su una griglia: sulla teglia il fondo si inumidisce. Aspetta almeno <b>30 minuti</b> prima di tagliarli, così la mollica si assesta e non si schiaccia sotto il coltello. Saranno pronti alle <b>${tAt(pl.tFirst)}</b>.</p><p><b>Prima di farcire, tostali:</b> taglia a metà con un coltello seghettato e appoggia la parte tagliata su una padella calda con un velo di burro, per 30–60 secondi, finché è dorata. La crosticina fa da barriera: i succhi della carne e le salse non inzuppano il panino.${flat?` Per lo smash burger è il passaggio che fa la differenza.`:``}</p><p><b>Per conservarli:</b> quando sono freddi chiudili in un sacchetto per alimenti. Restano morbidi 2–3 giorni${I.tz?`, anche 4 con il tangzhong`:``}. Per tempi più lunghi congelali già tagliati a metà: si tostano direttamente da congelati.</p>`});
+  steps.push({key:`raffreddamento`,title:`Lascia intiepidire`,start:pl.coolStart,end:pl.tFirst,hands:false,body:`<p>Sulla griglia, non sulla teglia, per almeno <b>30 minuti</b>: pronti alle <b>${tAt(pl.tFirst)}</b>.</p><p><b>Prima di farcire, tostali:</b> tagliati a metà, lato tagliato in padella calda con un velo di burro per 30–60 secondi. La crosticina non fa inzuppare il panino.${flat?` Per lo smash burger è il passaggio che fa la differenza.`:``}</p><p><b>Per conservarli:</b> in un sacchetto per alimenti, morbidi 2–3 giorni${I.tz?` (4 con il tangzhong)`:``}. Oppure congelali già tagliati e tostali da congelati.</p>`});
   steps.sort((a,b)=>a.start-b.start);
   return steps;
 }
@@ -2110,78 +2193,63 @@ function makeBreadSteps(pl,P,I){
   let t=pl.mixStart;
   for(const [k,d] of pl.phases){
     const s=t, e=t+d*H;
-    if(k===`impasto`) steps.push(weighStep(pl,P,I,s));
+    if(k===`impasto`){ steps.push(weighStep(pl,P,I,s)); if(pl.autLead) steps.push(autolysisStep(pl,I)); }
     if(k===`impasto`){
-      const free=I.water-(I.tz?I.tz.liquid:0), keep=P.hyd>=72, keepG=Math.max(5,roundG(free*.1)), soft=!!S.soft, fat=soft?`olio o burro morbido`:`olio extravergine`;
-      let b=`<p>Hai già pesato tutto: <b>${g(I.flour-(I.tz?I.tz.flour:0))}</b> di farina${I.tz?` (quella che resta dopo il tangzhong)`:``}, <b>${g(free)}</b> d'acqua a circa <b>${I.waterT} °C</b>${I.waterT<10?` (fredda di frigo)`:``}${soft?` (se vuoi, metà può essere latte alla stessa temperatura)`:``}, <b>${g(I.salt)}</b> di sale, <b>${gy(I.yeast)}</b> di ${yName}${I.sugar>0?`, <b>${g(I.sugar)}</b> di zucchero (o miele)`:``}${I.oil>0?`, <b>${g(I.oil)}</b> di ${fat}`:``}.</p>`;
-      if(I.tz) b+=`<p>Gli altri <b>${g(I.tz.flour)}</b> di farina e <b>${g(I.tz.liquid)}</b> di liquido sono nel tangzhong: aggiungi ${tzTxt(I)} insieme all'acqua.</p>`;
-      const ys=yeastSol(I.yeast,free);
-      if(ys){ const {L,X,W}=ys; b+=`<p>Il lievito è pochissimo e difficile da pesare. Sciogli 1 g di lievito in ${L} g d'acqua e usa <b>${X} g</b> di questa soluzione (il resto si butta). L'acqua da aggiungere a parte scende così a <b>${g(roundG(free-W))}</b>.</p>`; }
-      if(state.mixer) b+=`<p>Nella ciotola dell'impastatrice versa l'acqua${keep?` (tienine da parte ${keepG} g)`:``}${I.sugar>0?`, aggiungi lo zucchero `:` `}${yeastIn(I)}. Aggiungi la farina e impasta con il gancio a velocità bassa per 4–5 minuti. Poi aggiungi il sale${keep?` e, un po' alla volta, l'acqua tenuta da parte, versando la successiva solo quando la precedente è assorbita`:``}${I.oil>0?`; per ultimo ${soft?`l'olio o il burro a pezzetti`:`l'olio`}`:``}. Continua ${shape===`ciabatta`?`8–10`:`6–8`} minuti, finché l'impasto si stacca dalle pareti ed è liscio. Se si scalda troppo, fermati qualche minuto.</p>`;
-      else {
-        b+=`<p>In una ciotola capiente versa l'acqua${keep?` (tienine da parte ${keepG} g)`:``}${I.sugar>0?`, aggiungi lo zucchero `:` `}${yeastIn(I)}. Aggiungi la farina e mescola con la mano finché non vedi più farina asciutta. Aggiungi il sale${keep?` e, un po' alla volta, l'acqua tenuta da parte`:``}${I.oil>0?`, poi ${soft?`l'olio o il burro`:`l'olio`}`:``}.</p>`;
-        // la ciabatta si lavora in ciotola solo se è davvero bagnata (con una farina debole l'idratazione scende al 60%)
-        b+=shape===`ciabatta`&&P.hyd>=70?`<p>Non provare a impastarla sul piano: è troppo morbida, ed è giusto così. Lavorala in ciotola per 5 minuti con la mano bagnata, pizzicando e ripiegando l'impasto. Le pieghe dei passaggi successivi gli daranno forza.</p>`
-          :P.hyd>=72?`<p>Con il ${num(P.hyd)}% d'acqua l'impasto è troppo morbido per il piano: si attaccherebbe dappertutto. Lavoralo <b>nella ciotola</b>. Prima mescola e lascia riposare coperto 15 minuti: la farina beve l'acqua e diventa più facile. Poi, con la mano bagnata e le dita a uncino, prendi l'impasto dal fondo, tiralo su verso l'esterno e lascialo ricadere, ruotando la ciotola un po' a ogni gesto. Continua 3–4 minuti, finché diventa più liscio e si stacca dalle pareti. Non aggiungere farina: bagnati le mani quando si attacca. Le pieghe dei passaggi successivi finiranno il lavoro.</p>`
-          :`<p>Trasferisci sul piano e impasta 10 minuti: spingi l'impasto in avanti con il palmo, ripiegalo verso di te e ruotalo. Se si attacca alle mani non aggiungere farina: bagnati le mani, copri l'impasto, aspetta 10 minuti e riprendi.</p>`;
-      }
-      if((shape!==`ciabatta`||P.hyd<70)&&state.flour!==`integrale`) b+=`<p><b>Come capire se è impastato bene:</b> prendi un pezzetto e allargalo piano tra le dita. Se si forma una pellicola sottile che lascia passare la luce senza strapparsi (la “prova del velo”), è pronto.</p>`;
-      // con il tangzhong l'acqua libera è poca: niente autolisi
-      if(!I.tz) b+=`<p><b>Trucco:</b> se hai 20 minuti in più, inizia prima mescolando solo farina e ${g(I.water*.9)} d'acqua, e lascia riposare coperto (si chiama autolisi). Poi aggiungi lievito, sale e il resto dell'acqua: l'impasto diventa liscio molto più in fretta.</p>`;
-      steps.push({key:k,title:`Impasta`,start:s,end:e,hands:true,timer:10,body:b});
+      const fat=S.soft?`l'olio o il burro morbido`:`l'olio extravergine`;
+      steps.push({key:k,title:`Impasta`,start:s,end:e,hands:true,timer:10,body:kneadHtml(P,I,{aut:pl.autLead>0,soft:P.hyd>=72,ciabatta:shape===`ciabatta`&&P.hyd>=70,fat})});
     }
     if(k===`puntata`){
       const ogni=(e-s)>=70*MIN?20:(e-s)>=55*MIN?15:10;
       const times=pl.pieghe?[1,2,3].map(i=>s+i*ogni*MIN).filter(ts=>ts<e-10*MIN):[];
-      steps.push({key:k,title:`Prima lievitazione (puntata)`,start:s,end:e,hands:false,body:`<p>Metti l'impasto in una ciotola leggermente unta, meglio ancora in un contenitore trasparente: segna con un pennarello il livello di partenza, così vedi quanto cresce. Copri bene con un coperchio o con la pellicola: all'aria la superficie si secca e fa una crosticina che poi non si gonfia più.</p>${pl.warm?`<p><b>Il tempo è poco, quindi lievita al caldo.</b> Metti il contenitore nel forno spento con <b>solo la luce accesa</b>: dentro si arriva a 26–28 °C. Se hai un termometro, controlla dopo un quarto d'ora: sopra i 30 °C apri lo sportello per qualche minuto. Se la luce si spegne da sola o il forno non ce l'ha, metti sul ripiano basso un pentolino d'acqua appena bollita e chiudi. Per le pieghe tiralo fuori e rimettilo subito dentro.</p><p>Toglilo dal forno alle <b>${tAt(e)}</b>: poi il forno serve per cuocere. Se a quell'ora non è ancora quasi raddoppiato, lascialo crescere fuori dal forno, coperto e in un punto tiepido della cucina: in modalità cucina ti dico quanto aspettare.</p>`:``}<p>${pl.warm?``:`Lascialo a ${state.room} °C. `}${hasFridge?`Deve solo iniziare a gonfiarsi: il resto lo fa in frigo.`:`Alla fine deve essere circa raddoppiato, gonfio e con qualche bolla in superficie.`}${times.length?` Nel frattempo farai ${times.length} serie di pieghe, ogni ${ogni} minuti.`:``}</p>`});
+      steps.push({key:k,title:`Prima lievitazione (puntata)`,start:s,end:e,hands:false,body:`<p>In un contenitore unto e ben coperto (all'aria la superficie fa la crosta). Se è trasparente, segna il livello con un pennarello.</p>${pl.warm?`<p><b>Il tempo è poco, quindi lievita al caldo:</b> nel forno spento con <b>solo la luce accesa</b> (26–28 °C; sopra i 30 °C apri lo sportello qualche minuto). Senza luce, un pentolino d'acqua appena bollita sul ripiano basso. Toglilo alle <b>${tAt(e)}</b>, perché poi il forno serve: se non è quasi raddoppiato, finisce fuori, coperto, in un punto tiepido.</p>`:``}<p>${pl.warm?``:`A ${state.room} °C. `}${hasFridge?`Deve solo iniziare a gonfiarsi: il resto lo fa in frigo.`:`Alla fine deve essere circa raddoppiato, con qualche bolla in superficie.`}${times.length?` Intanto ${times.length} serie di pieghe, ogni ${ogni} minuti.`:``}</p>`});
       // impasti molto bagnati: la prima serie è una laminazione, che dà forza in un colpo solo senza impastare
       const lam=P.hyd>=72&&shape!==`ciabatta`;
       times.forEach((ts,i)=>{
         if(lam&&i===0){
           steps.push({key:`pieghe1`,title:`Laminazione (1ª serie di pieghe)`,start:ts,end:ts+(ogni>=15?10:5)*MIN,hands:true,timer:times.length>1?ogni:null,
-            body:`<p>Bagna il piano di lavoro con un velo d'acqua e bagnati le mani: questo impasto ama l'acqua, non la farina. Rovescia l'impasto al centro.</p><p>Infila le mani sotto e allargalo piano, tirando dal centro verso l'esterno in tutte le direzioni, finché diventa un foglio grande e sottilissimo, quasi trasparente: è la <b>laminazione</b>. Se in un punto si strappa non importa, continua altrove.</p><p>Poi richiudilo come un pacchetto: piega verso il centro il lato destro, poi il sinistro, poi arrotolalo dall'alto verso di te. Rimettilo nel contenitore con la chiusura sotto e copri.</p><p>In due minuti allinea il glutine come una serie di pieghe fatte con calma: dopo l'impasto si sente subito più forte e meno appiccicoso.</p>`});
+            body:OL([`Bagna il piano con un velo d'acqua e bagnati le mani. Rovescia l'impasto al centro.`,`Infila le mani sotto e allargalo piano in tutte le direzioni, finché è un foglio grande e sottilissimo: è la <b>laminazione</b>. Se si strappa in un punto, continua altrove.`,`Richiudilo a pacchetto: piega i due lati verso il centro, poi arrotolalo verso di te.`,`Rimettilo nel contenitore con la chiusura sotto e copri.`])+`<p>In due minuti fa il lavoro di molte pieghe: dopo l'impasto è più forte e meno appiccicoso.</p>`});
           return;
         }
-        const body=shape===`ciabatta`?`<p>Con le mani bagnate infila le dita sotto il centro dell'impasto e sollevalo: i lembi si ripiegano sotto da soli. Ruota la ciotola di un quarto e ripeti, 4 volte in tutto. Poi copri di nuovo. Fai piano: le bolle che si formano sono i buchi della ciabatta.</p>`
-          :`<p>Con la mano bagnata afferra un lembo di impasto, tiralo verso l'alto senza strapparlo e ripiegalo sopra il resto. Ruota la ciotola di un quarto e ripeti, 4 volte in tutto. Poi copri di nuovo.</p>`;
-        steps.push({key:`pieghe`+(i+1),title:`Pieghe, ${i+1}ª serie`,start:ts,end:ts+5*MIN,hands:true,timer:i<times.length-1?ogni:null,body:body+(i===times.length-1?`<p>Dopo questa serie l'impasto dovrebbe essere più liscio, elastico e meno appiccicoso.</p>`:``)});
+        const body=shape===`ciabatta`?`<p>Con le mani bagnate solleva l'impasto dal centro: i lembi si ripiegano sotto da soli. Gira la ciotola di un quarto e ripeti, 4 volte in tutto, poi copri. Fai piano: le bolle sono i buchi della ciabatta.</p>`
+          :`<p>Con la mano bagnata tira su un lembo senza strapparlo e ripiegalo sopra l'impasto. Gira la ciotola di un quarto e ripeti, 4 volte in tutto. Poi copri.</p>`;
+        steps.push({key:`pieghe`+(i+1),title:`Pieghe, ${i+1}ª serie`,start:ts,end:ts+5*MIN,hands:true,timer:i<times.length-1?ogni:null,body:body+(i===times.length-1?`<p>Ora dovrebbe essere più liscio, elastico e meno appiccicoso.</p>`:``)});
       });
     }
     if(k===`frigo`){
-      steps.push({key:k,title:`Metti l'impasto in frigo`,start:s,end:e,hands:true,body:`<p>Copri bene il contenitore e mettilo in frigo così com'è, su un ripiano centrale: la porta è il punto più caldo. A ${state.fridge} °C la lievitazione rallenta moltissimo: hai ${fmtDur(d)} senza nulla da fare.</p><p>Il freddo lungo dà al pane più profumo, una crosta più colorita e lo fa durare di più. Togli dal frigo alle <b>${tAt(e)}</b>: l'impasto freddo è anche più facile da formare.</p>`});
+      steps.push({key:k,title:`Metti l'impasto in frigo`,start:s,end:e,hands:true,body:`<p>Contenitore ben coperto, così com'è, su un ripiano centrale (la porta è il punto più caldo), per ${fmtDur(d)}. Il freddo lungo dà profumo e crosta più colorita. Toglilo alle <b>${tAt(e)}</b>: freddo si forma meglio.</p>`});
     }
     if(k===`formatura`){
-      const out=hasFridge?`Togli l'impasto dal frigo e r`:`R`, div=many?` e dividilo in <b>${n} pezzi da ${g(I.piece)}</b>, pesandoli con la bilancia`:``;
+      const out=`${hasFridge?`Togli l'impasto dal frigo e rovescialo`:`Rovescia l'impasto`}`, div=many?` e dividilo in <b>${n} pezzi da ${g(I.piece)}</b>, pesandoli`:``;
       let b;
-      if(shape===`ciabatta`) b=`<p>${hasFridge?`Togli l'impasto dal frigo. `:``}Spolvera abbondantemente il piano di farina. Rovescia l'impasto con delicatezza, senza sgonfiarlo, e spolvera di farina anche la superficie.</p><p>Con un tarocco o un coltello infarinato taglia ${many?`<b>${n} rettangoli da circa ${g(I.piece)}</b>`:`un rettangolo`}. La ciabatta non si impasta e non si arrotola: le bolle d'aria vanno conservate. Solleva ${many?`ogni pezzo`:`il pezzo`} con le mani infarinate, allungandolo appena, e capovolgilo su un foglio di carta forno: la parte infarinata va sopra.</p>`;
-      else if(shape===`filone`) b=`<p>${out}ovescialo sul piano appena infarinato${div}.</p><p>Per ogni pezzo: schiaccialo in un rettangolo, piega il terzo superiore verso il centro e premi, poi piega di nuovo fino al bordo inferiore e sigilla premendo con il palmo. Fallo rotolare sotto le mani dal centro verso le punte per allungarlo, fino a 25–35 cm (quanto entra nella teglia).</p><p>Mettili su una teglia con carta forno, con la chiusura sotto e ben distanziati, e coprili con un canovaccio infarinato. Per tenerli dritti puoi piegare il canovaccio a fisarmonica tra un filoncino e l'altro.</p>`;
-      else if(shape===`mafalda`) b=`<p>${out}ovescialo sul piano appena spolverato di semola${div}. Prepara una ciotola d'acqua e un piatto con i semi di sesamo.</p><p>Per ogni pezzo: appiattiscilo e arrotolalo stretto, poi fallo rotolare sotto le mani fino a un cordone lungo circa 70 cm, spesso due dita. Tieni da parte l'ultimo pezzo, lungo come una mano. Con il resto forma una serpentina: piega il cordone avanti e indietro su sé stesso, 4–5 curve strette che si toccano. Appoggia il pezzo tenuto da parte sopra, per lungo, dall'inizio alla fine della serpentina: è la mafalda.</p><p>Spennella o spruzza bene la superficie con l'acqua e coprila di sesamo, premendo appena perché si attacchi. Metti le mafalde su una teglia con carta forno, distanziate, e coprile con un canovaccio.</p>`;
-      else if(shape===`accavallato`) b=`<p>${out}ovescialo sul piano spolverato di semola${div}. Prepara un canovaccio pulito ben cosparso di semola.</p><p>Per ogni pezzo: porta i lembi verso il centro e forma una palla tesa, poi allungala con le mani in un ovale di circa 30 cm. Ora la piega che dà il nome al pane: solleva la metà lontana da te e appoggiala sopra quella vicina, <b>lasciando sporgere il bordo di sotto di 3–4 cm</b>. Premi appena lungo la piega perché resti attaccata: in forno la parte sopra cresce “a cavallo” di quella sotto.</p><p>Appoggia il pane sul canovaccio con la piega verso l'alto, spolvera di semola e copri. Se ne fai più di uno, tienili separati con una piega del canovaccio.</p>`;
-      else if(shape===`stampo`) b=`<p>Ungi ${many?`gli stampi`:`lo stampo`} da plumcake (25–30 cm). ${out}ovescia l'impasto sul piano${div}.</p>${S.soft?`<p>Per la forma a bauletto dividi l'impasto di ogni stampo in 3 parti uguali. Appiattisci ciascuna in un rettangolo, arrotolala stretta e mettile una accanto all'altra nello stampo, con la chiusura sotto.</p>`:`<p>Appiattisci l'impasto in un rettangolo largo quanto è lungo lo stampo, arrotolalo stretto come un salame e sigilla bene la chiusura premendo. Mettilo nello stampo con la chiusura sotto e premilo appena negli angoli.</p>`}`;
-      else b=`<p>${out}ovescialo sul piano appena infarinato${div}.</p><p>Per ogni pezzo: allargalo un poco con le dita, poi porta i lembi verso il centro uno dopo l'altro, come a chiudere un pacchetto. Giralo con la chiusura sotto e fallo ruotare tirandolo verso di te con le mani a coppa, finché la superficie è liscia e tesa. Questa tensione è il segreto di un pane che cresce in alto e non si allarga.</p><p>Metti ${many?`ogni pane`:`il pane`} in un cestino da lievitazione, o in una ciotola foderata con un canovaccio ben infarinato (meglio con farina di riso o semola, che non si attaccano), <b>con la chiusura verso l'alto</b>.${S.flour===`semola`?` Se ti piace, prima bagna la superficie e passala nei semi di sesamo.`:``}</p>`;
+      if(shape===`ciabatta`) b=OL([`${hasFridge?`Togli l'impasto dal frigo. `:``}Infarina bene il piano e rovesciaci l'impasto piano, senza sgonfiarlo. Infarina anche sopra.`,`Con un tarocco infarinato taglia ${many?`<b>${n} rettangoli da circa ${g(I.piece)}</b>`:`un rettangolo`}. Non impastare e non arrotolare: le bolle devono restare.`,`Solleva ${many?`ogni pezzo`:`il pezzo`}, allungandolo appena, e capovolgilo su carta forno con la parte infarinata sopra.`]);
+      else if(shape===`filone`) b=OL([`${out} sul piano appena infarinato${div}.`,`Per ogni pezzo: schiaccialo in un rettangolo, piega il terzo di sopra al centro e premi, poi piega fino al bordo di sotto e sigilla con il palmo.`,`Fallo rotolare sotto le mani dal centro verso le punte fino a 25–35 cm (quanto entra nella teglia).`,`Mettili su carta forno, chiusura sotto e distanziati, sotto un canovaccio infarinato piegato a fisarmonica tra uno e l'altro.`]);
+      else if(shape===`mafalda`) b=OL([`${out} sul piano spolverato di semola${div}. Prepara una ciotola d'acqua e un piatto di sesamo.`,`Per ogni pezzo: arrotolalo stretto e fallo rotolare fino a un cordone di circa 70 cm, spesso due dita.`,`Tieni da parte l'ultimo pezzo, lungo una mano. Con il resto fai una serpentina di 4–5 curve strette che si toccano, e appoggia sopra per lungo il pezzo tenuto da parte.`,`Bagna bene la superficie e coprila di sesamo, premendo appena.`,`Su una teglia con carta forno, distanziate, sotto un canovaccio.`]);
+      else if(shape===`accavallato`) b=OL([`${out} sul piano spolverato di semola${div}. Prepara un canovaccio coperto di semola.`,`Per ogni pezzo: forma una palla tesa e allungala in un ovale di circa 30 cm.`,`Ripiega la metà lontana da te su quella vicina, <b>lasciando sporgere il bordo di sotto di 3–4 cm</b>, e premi appena lungo la piega: in forno cresce “a cavallo”.`,`Appoggialo sul canovaccio con la piega in alto, spolvera di semola e copri.`]);
+      else if(shape===`stampo`) b=OL([`Ungi ${many?`gli stampi`:`lo stampo`} da plumcake (25–30 cm).`,`${out} sul piano${div}.`,S.soft?`Per il bauletto dividi l'impasto di ogni stampo in 3 parti, appiattiscile, arrotolale strette e mettile affiancate nello stampo, chiusura sotto.`:`Appiattiscilo in un rettangolo lungo quanto lo stampo, arrotolalo stretto e sigilla. Mettilo nello stampo con la chiusura sotto.`]);
+      else b=OL([`${out} sul piano appena infarinato${div}.`,`Per ogni pezzo: porta i lembi al centro uno dopo l'altro, come un pacchetto. Giralo con la chiusura sotto e tiralo verso di te con le mani a coppa finché è liscio e teso: così cresce in alto e non si allarga.`,`Mettilo in un cestino, o in una ciotola con un canovaccio ben infarinato (meglio farina di riso o semola), <b>con la chiusura verso l'alto</b>.${S.flour===`semola`?` Se ti piace, prima bagna la superficie e passala nel sesamo.`:``}`]);
       steps.push({key:k,title:shape===`ciabatta`?`Taglia le ciabatte`:shape===`mafalda`?`Forma ${many?`le mafalde`:`la mafalda`} con il sesamo`:`Forma ${it}`,start:s,end:e,hands:true,body:b});
     }
     if(k===`appretto`){
       const ot=proofOvenTip(s,preheatAt,`lo`);
       const chill=pl.phases.some(p=>p[0]===`frigobreve`);
       const where=shape===`mafalda`?(many?`le mafalde`:`la mafalda`):shape===`boule`?(many?`i cestini`:`il cestino`):shape===`stampo`?(many?`gli stampi`:`lo stampo`):(many?`i pani`:`il pane`);
-      steps.push({key:k,title:`Seconda lievitazione (appretto)`,start:s,end:e,hands:false,body:`<p>Copri ${where} con un sacchetto o un canovaccio e lascia a ${state.room} °C per circa ${fmtDur(d)}${hasFridge?`: l'impasto esce freddo dal frigo, per questo ci mette più del solito`:``}. ${S.shape===`stampo`?`È pronto quando la cupola supera di 1–2 cm il bordo dello stampo.`:`Deve diventare gonfio e leggero, quasi raddoppiato.`}</p><p>Come capire se è pronto: premi piano con un dito infarinato. Se l'impronta risale lentamente, è pronto. Se risale di scatto, aspetta ancora. Se il buco resta, è al limite: ${chill?`mettilo subito in frigo`:`inforna appena puoi`}.</p>${chill?`<p>Alla fine non va subito in forno: ${many?`i cestini passano`:`il cestino passa`} ${fmtDur(CHILL_H)} in frigo, così il pane si rassoda.</p>`:``}<p><b>Umidità:</b> se l'aria in casa è secca (termosifoni accesi), la superficie non deve seccarsi: copri con un sacchetto di plastica o con un canovaccio appena umido.${ot?` Puoi anche metterlo ${ot.where}, con accanto una tazza d'acqua bollente: fa umido e un po' più tiepido, quindi controllalo prima.${ot.rem}`:``}</p><p>Se in casa fa più caldo del previsto può essere pronto prima: controlla già dalle ${tAt(Math.max(s,e-45*MIN))}.</p>`});
+      steps.push({key:k,title:`Seconda lievitazione (appretto)`,start:s,end:e,hands:false,body:`<p>Copri ${where} con un sacchetto o un canovaccio appena umido e lascia a ${state.room} °C per circa ${fmtDur(d)}${hasFridge?` (esce freddo dal frigo, ci mette di più)`:``}. ${S.shape===`stampo`?`È pronto quando la cupola supera di 1–2 cm il bordo dello stampo.`:`Deve diventare gonfio e leggero, quasi raddoppiato.`} Se fa più caldo del previsto, controlla già dalle ${tAt(Math.max(s,e-45*MIN))}.${ot?` Con l'aria secca puoi metterlo ${ot.where}, con una tazza d'acqua bollente accanto: è anche più tiepido, controllalo prima.${ot.rem}`:``}</p><p><b>È pronto</b> quando, premendo piano con un dito infarinato, l'impronta risale lentamente. Se risale di scatto aspetta; se il buco resta, ${chill?`mettilo subito in frigo`:`inforna appena puoi`}.</p>${chill?`<p>Poi ${many?`i cestini passano`:`il cestino passa`} ${fmtDur(CHILL_H)} in frigo prima di cuocere.</p>`:``}`});
     }
     if(k===`frigobreve`){
-      steps.push({key:k,title:`Metti ${many?`i cestini`:`il cestino`} in frigo`,start:s,end:e,hands:true,body:`<p>Chiudi ${many?`i cestini`:`il cestino`} in un sacchetto di plastica, o copri bene con la pellicola, e ${many?`mettili`:`mettilo`} in frigo su un ripiano centrale per <b>${fmtDur(d)}</b>. Il pane resta così com'è, con la chiusura in alto.</p><p>Al freddo il lievito quasi si ferma e l'impasto si rassoda: ${many?`i pani si capovolgono`:`il pane si capovolge`} senza allargarsi, la lama incide netta senza trascinare l'impasto, e hai tempo per scaldare bene il forno senza che ${many?`vadano`:`vada`} oltre.</p><p>Togli${many?` un cestino alla volta`:`lo`} dal frigo <b>solo al momento di infornare</b>, alle ${tAt(e)}: va in forno freddo, non serve farlo tornare a temperatura.</p>`});
+      steps.push({key:k,title:`Metti ${many?`i cestini`:`il cestino`} in frigo`,start:s,end:e,hands:true,body:`<p>Chiudi ${many?`i cestini`:`il cestino`} in un sacchetto e ${many?`mettili`:`mettilo`} in frigo, su un ripiano centrale, per <b>${fmtDur(d)}</b>, con la chiusura in alto. Al freddo il pane si rassoda: si capovolge senza allargarsi e si incide netto.</p><p>Togli${many?` un cestino alla volta`:`lo`} dal frigo <b>solo al momento di infornare</b>, alle ${tAt(e)}: va in forno freddo.</p>`});
     }
     t=e;
   }
-  steps.push({key:`preriscaldo`,title:state.oven===`legna`?`Accendi il forno a legna`:`Accendi il forno`,start:preheatAt,end:pl.stesStart,hands:true,body:`<p>${bk.pre}</p><p>Usa il forno statico, non ventilato: la ventola asciuga la superficie prima che il pane si sia gonfiato. Molti forni di casa segnano 10–20 °C più del reale: se hai un termometro da forno, controlla.</p>`});
+  steps.push({key:`preriscaldo`,title:state.oven===`legna`?`Accendi il forno a legna`:`Accendi il forno`,start:preheatAt,end:pl.stesStart,hands:true,body:`<p>${bk.pre}</p>${state.oven===`legna`?``:`<p>Statico, non ventilato: la ventola secca la superficie. Molti forni segnano 10–20 °C più del reale: se puoi, controlla con un termometro.</p>`}`});
   let inc;
   if(shape===`ciabatta`) inc=`<p>La ciabatta non si incide. Trasferiscila tenendola per la carta forno, con la parte infarinata sopra.</p>`;
   else if(shape===`mafalda`) inc=`<p>La mafalda non si incide: le curve della serpentina fanno da incisione e si aprono da sole in forno. Se il sesamo si è asciugato, spruzza appena un velo d'acqua.</p>`;
   else if(shape===`accavallato`) inc=`<p>Metti un foglio di carta forno accanto al pane e, aiutandoti con il canovaccio, rovescialo sulla carta senza schiacciarlo: la piega deve restare in alto. Questo pane non si incide: si apre lungo la piega, che è il suo segno. Spazzola via la semola in eccesso.</p>`;
   else if(shape===`stampo`) inc=S.soft?`<p>Se vuoi una superficie lucida e dorata, spennella piano con un po' di latte (o uovo sbattuto con un goccio di latte), senza farlo colare ai lati.</p>`:`<p>Spruzza o spennella la superficie con un po' d'acqua e, se vuoi, fai un taglio lungo al centro, profondo mezzo centimetro: il pane si apre lì invece che di lato.</p>`;
-  else inc=`<p>${shape===`boule`?`${pl.phases.some(p=>p[0]===`frigobreve`)?`Prendi il cestino dal frigo adesso, non prima: freddo il pane è sodo e tiene la forma. `:``}Metti un foglio di carta forno sul cestino e capovolgilo con decisione: il pane si appoggia sulla carta con la chiusura sotto. Spazzola via la farina in eccesso.`:`Lascia i filoncini sulla carta forno.`}</p><p>Incidi con una lametta o un coltello molto affilato, inclinato a 45°, con un gesto unico e deciso, profondo circa 1 cm: ${shape===`boule`?`una croce, un quadrato o un taglio lungo`:`3–4 tagli lunghi in diagonale, quasi paralleli al filoncino, che si sovrappongono di un terzo`}. L'incisione decide dove il pane si apre in forno: senza, si spacca dove capita. Non tornare sul taglio: un colpo solo.</p>`;
-  steps.push({key:`incisione`,title:[`ciabatta`,`stampo`,`mafalda`,`accavallato`].includes(shape)?`Inforna`:`Incidi e inforna`,start:pl.stesStart,end:pl.cottStart,hands:true,body:inc+`<p>Lavora in fretta: il forno aperto perde calore e il vapore.</p>`});
+  else inc=OL([shape===`boule`?`${pl.phases.some(p=>p[0]===`frigobreve`)?`Prendi il cestino dal frigo adesso, non prima: freddo tiene la forma. `:``}Metti un foglio di carta forno sul cestino e capovolgilo: il pane resta sulla carta con la chiusura sotto. Spazzola via la farina in più.`:`Lascia i filoncini sulla carta forno.`,`Incidi con una lametta inclinata a 45°, un colpo solo e deciso, profondo circa 1 cm: ${shape===`boule`?`una croce, un quadrato o un taglio lungo`:`3–4 tagli lunghi in diagonale, che si sovrappongono di un terzo`}. Il pane si aprirà lì.`]);
+  steps.push({key:`incisione`,title:[`ciabatta`,`stampo`,`mafalda`,`accavallato`].includes(shape)?`Inforna`:`Incidi e inforna`,start:pl.stesStart,end:pl.cottStart,hands:true,body:inc+`<p>Lavora in fretta: il forno aperto perde calore e vapore.</p>`});
   steps.push({key:`cottura`,title:`Cuoci`,start:pl.cottStart,end:pl.coolStart,first:pl.cottStart+bk.per*MIN,hands:true,timer:bk.timer,body:bk.how+batchTimes(pl)});
-  steps.push({key:`raffreddamento`,title:`Lascia raffreddare`,start:pl.coolStart,end:pl.tFirst,hands:false,body:`<p>Sforna e appoggia ${it} su una griglia, mai su un piano pieno: il vapore deve uscire anche da sotto, se no il fondo si inumidisce.${S.shape===`stampo`?` Toglilo subito dallo stampo.`:``}</p><p>Aspetta almeno <b>${fmtDur(bk.cool)}</b> prima di tagliarlo. È dura, ma dentro il pane sta ancora cuocendo con il suo vapore: tagliato caldo, la mollica diventa collosa. Sarà pronto alle <b>${tAt(pl.tFirst)}</b>.</p><p><b>Per conservarlo:</b> quando è freddo mettilo in un sacchetto di carta o avvolto in un canovaccio, non nella plastica (la crosta diventa gommosa). Dura ${shape===`accavallato`?`fino a una settimana, se la pagnotta resta intera`:S.flour===`semola`||S.soft?`3–4 giorni`:`2–3 giorni`}. Per tempi più lunghi taglialo a fette e congelalo: le fette si tostano direttamente da congelate. Per ravvivare un pane del giorno prima, bagnalo appena sotto l'acqua e passalo 5–8 minuti in forno a 200 °C.</p>`});
+  steps.push({key:`raffreddamento`,title:`Lascia raffreddare`,start:pl.coolStart,end:pl.tFirst,hands:false,body:`<p>Su una griglia, mai su un piano pieno, se no il fondo si inumidisce.${S.shape===`stampo`?` Toglilo subito dallo stampo.`:``} Aspetta almeno <b>${fmtDur(bk.cool)}</b> prima di tagliarlo: dentro sta ancora cuocendo, e tagliato caldo la mollica diventa collosa. Pronto alle <b>${tAt(pl.tFirst)}</b>.</p><p><b>Per conservarlo:</b> in un sacchetto di carta o in un canovaccio, non nella plastica. Dura ${shape===`accavallato`?`fino a una settimana, se resta intero`:S.flour===`semola`||S.soft?`3–4 giorni`:`2–3 giorni`}; oltre, a fette in freezer, da tostare da congelate.</p>`});
   steps.sort((a,b)=>a.start-b.start);
   return steps;
 }
@@ -2656,6 +2724,7 @@ function howScenes(key,c){
   switch(k){
     case `impasto`: return c.mixer?[[HOW.mixer(),`Gancio a velocità bassa finché la farina sparisce, poi più veloce: è pronto quando si stacca dalle pareti.`]]:c.bread&&!c.bun&&c.hyd>=72&&c.shape!==`ciabatta`?[[HOW.pieghe(),`Nella ciotola, con la mano bagnata: prendi l'impasto dal fondo, tiralo su e lascialo ricadere, girando la ciotola.`]]:[[HOW.knead(),`Spingi l'impasto in avanti con il palmo, ripiegalo verso di te e giralo di un quarto. Ripeti finché è liscio.`]];
     case `prefermento`: return c.method===`poolish`?[[HOW.prefMix(c),`Mescola con un cucchiaio finché è una pastella liscia, senza grumi di farina.`]]:[[HOW.prefMix(c),`Mescola appena: la biga deve restare a grumi asciutti, non diventare una palla liscia.`]];
+    case `autolisi`: return [[c.mixer?HOW.mixer():HOW.prefMix({method:`biga`}),`Solo farina e acqua, mescolate quel tanto che basta: a grumi va benissimo. Poi coperchio e riposo.`]];
     case `pesata`: return [[HOW.weigh(c),`Ciotola sulla bilancia, premi tara e versa piano: ogni ingrediente nella sua ciotolina.`]];
     case `patate`: return [[HOW.potato(),`A pezzi in acqua fredda, poi a bollore: sono cotte quando la forchetta entra senza sforzo.`]];
     case `condimento`: return [[HOW.drain(),`Mozzarella a cubetti nel colino, in frigo: l'acqua in più scola nella ciotola.`]];

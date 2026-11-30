@@ -268,14 +268,15 @@ test(`pane: con poco lievito e il tangzhong l'acqua a parte toglie anche il liqu
   const { I, steps } = bread(a, `cassetta`, `state.room=26; state.plan='h24'; state.yeast='secco'; state.over.tz=true; state.over.ball=150;`);
   assert.ok(I.tz && I.yeast < 0.7, `lievito ${I.yeast}`);
   const body = steps.find(s => s.key === `impasto`).body;
-  const m = body.match(/Sciogli 1 g di lievito in (\d+) g d'acqua e usa <b>(\d+) g<\/b>.*?scende così a <b>([\d,]+) g<\/b>/);
+  const m = body.match(/Sciogli (\d+) g di lievito in (\d+) g d'acqua e usa <b>(\d+) g<\/b>.*?scende così a <b>([\d,]+) g<\/b>/);
   assert.ok(m, `manca il consiglio sul lievito`);
-  const free = I.water - I.tz.liquid, X = +m[2];
+  const free = I.water - I.tz.liquid, G = +m[1], L = +m[2], X = +m[3];
   assert.ok(X <= free + .5, `${X} g di soluzione su ${free} g d'acqua libera`);
-  const W = X * +m[1] / (+m[1] + 1);            // l'acqua che la soluzione porta con sé
-  assert.ok(Math.abs(X / (+m[1] + 1) - I.yeast) < .03, `nella soluzione c'è la dose: ${X / (+m[1] + 1)} su ${I.yeast}`);
+  assert.ok(X <= G + L, `non più della soluzione: ${X} su ${G + L}`);
+  const W = X * L / (L + G);                     // l'acqua che la soluzione porta con sé
+  assert.ok(Math.abs(X * G / (L + G) - I.yeast) < .03, `nella soluzione c'è la dose: ${X * G / (L + G)} su ${I.yeast}`);
   assert.ok(free - W > 0, `acqua a parte: ${free - W}`);
-  assert.equal(+m[3].replace(`,`, `.`), a.run(`roundG(${free - W})`));
+  assert.equal(+m[4].replace(`,`, `.`), a.run(`roundG(${free - W})`));
 });
 
 test(`lievito difficile da pesare: la soluzione non supera mai l'acqua della ricetta`, () => {
@@ -284,10 +285,11 @@ test(`lievito difficile da pesare: la soluzione non supera mai l'acqua della ric
     const R = bread(a, style, `state.room=${room}; state.plan='${pk}'; state.yeast='${y}';`);
     if (R.none) continue;
     const body = (R.steps.find(s => s.key === `impasto`) || {}).body || ``;
-    const m = body.match(/Sciogli 1 g di lievito in (\d+) g d'(?:acqua|latte) e usa <b>(\d+) g<\/b>/);
+    const m = body.match(/Sciogli (\d+) g di lievito in (\d+) g d'(?:acqua|latte) e usa <b>(\d+) g<\/b>/);
     if (!m) continue;
     const free = R.I.water - (R.I.tz ? R.I.tz.liquid : 0);
-    assert.ok(+m[2] <= free + .5, `${style} ${pk} ${room} °C ${y}: ${m[2]} g su ${free} g`);
+    assert.ok(+m[3] <= free + .5, `${style} ${pk} ${room} °C ${y}: ${m[3]} g su ${free} g`);
+    assert.ok(+m[3] <= +m[1] + +m[2], `${style} ${pk} ${room} °C ${y}: ${m[3]} g su una soluzione di ${+m[1] + +m[2]} g`);
   }
 });
 
@@ -311,12 +313,15 @@ test(`pane e pizza in giornata per pranzo: mai impasto di notte`, () => {
 test(`pan bauletto con il tangzhong: dosi nette e niente autolisi`, () => {
   const a = app();
   const r = bread(a, `cassetta`, `state.room=20; state.plan='h24'; state.over.tz=true;`);
-  const b = r.steps.find(s => s.key === `impasto`).body;
-  assert.doesNotMatch(b, /autolisi/);
-  const free = Math.round(r.I.water - r.I.tz.liquid), fl = Math.round(r.I.flour - r.I.tz.flour);
-  assert.ok(b.includes(`<b>${fl} g</b> di farina (quella che resta dopo il tangzhong), <b>${free} g</b> d'acqua`), b);
+  assert.ok(!r.steps.some(s => s.key === `autolisi`), `niente autolisi con il tangzhong`);
+  const b = r.steps.find(s => s.key === `impasto`).body, p = r.steps.find(s => s.key === `pesata`).body;
+  const fl = Math.round(r.I.flour - r.I.tz.flour);
+  assert.ok(p.includes(`<b>${fl} g</b> di farina <small>quella che resta dopo il tangzhong</small>`), p);
+  assert.match(b, /sono nel tangzhong, non vanno aggiunti/);
   const s = bread(a, `cassetta`, `state.room=20; state.plan='h24'; state.over.tz=false;`);
-  assert.match(s.steps.find(x => x.key === `impasto`).body, /autolisi/);
+  const au = s.steps.find(x => x.key === `autolisi`), im = s.steps.find(x => x.key === `impasto`);
+  assert.ok(au && au.end === im.start, `autolisi subito prima dell'impasto`);
+  assert.match(au.body, /autolisi/);
 });
 
 test(`pane: forno a legna conta i pani per infornata, pugliese piccolo senza asciugatura, farine del pane nella conferma`, () => {
