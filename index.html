@@ -468,6 +468,15 @@ table.chg{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numer
 .rate{display:flex;gap:6px}
 .rate button{border:1.5px solid var(--line);background:var(--surface);border-radius:10px;width:52px;height:52px;font-size:1.5rem;color:var(--muted)}
 .rate button.on{color:var(--ember);border-color:var(--ember);background:var(--ember-soft)}
+.faults{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:8px}
+.faults .ck-opt{padding:10px 12px;box-shadow:none}
+.faults .ck-opt b{font-size:.98rem}
+.fix{display:flex;flex-direction:column;gap:10px}
+.fix ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.fix ol p{margin:2px 0 0;color:var(--muted);font-size:.95rem}
+.fix-ch{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.fix-ch label{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:8px;background:var(--surface-2);font-size:.95rem;cursor:pointer}
+.fix-ch input{width:20px;height:20px;flex:0 0 20px;margin-top:1px;accent-color:var(--accent)}
 @media (max-width:520px){
   .opts{grid-template-columns:minmax(0,1fr)}
   .opts.small{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -1041,7 +1050,9 @@ function params(cfg){
   // bun: uova e patate in % sulla farina; tangzhong solo dove ha senso (bun e pan bauletto)
   const egg=S.bun?(o.egg!=null?o.egg:S.egg||0):0, potato=S.bun?(o.potato!=null?o.potato:S.potato||0):0;
   const tz=tzAllowed(S)&&(o.tz!=null?!!o.tz:!!S.tz);
-  return {S,F,O,hyd,salt,oil,sugar,ball,gcm2,egg,potato,tz,adapt};
+  // correzione personale del lievito dopo le cotture (solo impasto diretto): 1 = come da calcolo
+  const yk=o.yk!=null?clamp(Number(o.yk)||1,YK_MIN,YK_MAX):1;
+  return {S,F,O,hyd,salt,oil,sugar,ball,gcm2,egg,potato,tz,yk,adapt};
 }
 
 function bakeInfo(ok,sk){
@@ -1362,7 +1373,7 @@ function buildBreadPlan(pk,P,cfg,now,realNow){
   const fridgeH=(phases.find(p=>p[0]===`frigo`)||[0,0])[1];
   // con zucchero e grassi i bun reggono più lievito: tetto al 4% (le ricette in 3 ore arrivano al 4–5%)
   const warm=phases.some(p=>p[0]===`puntata`&&p[2]===WARM_T)&&room<WARM_T;
-  return {ok:true,pk,bread:true,bun,phases,mixStart,begin:mixStart-lead*H,tzLead,potLead,weighLead:weighH(P),autLead:aut,stesStart,cottStart,coolStart,tFirst,stesDur,heq,yp:Math.min(bun?BUN_YCAP:3,yeastPct(heq)*(S.yeastK||2)),bk,A,pieghe:pieghe&&!bun,teglia:false,total,fridgeH,shiftNote,warm,
+  return {ok:true,pk,bread:true,bun,phases,mixStart,begin:mixStart-lead*H,tzLead,potLead,weighLead:weighH(P),autLead:aut,stesStart,cottStart,coolStart,tFirst,stesDur,heq,yp:Math.min(bun?BUN_YCAP:3,yeastPct(heq)*(S.yeastK||2)*P.yk),bk,A,pieghe:pieghe&&!bun,teglia:false,total,fridgeH,shiftNote,warm,
           flourOk: pk===`giornata`||PLANS[pk].h<=P.F.maxH};
 }
 function buildPlan(pk,P,cfg,now){
@@ -1428,7 +1439,7 @@ function buildPlan(pk,P,cfg,now){
   const mixStart=stesStart-total*H;
   const heq=heqOf(phases,room,teglia)*(P.F.ferm||1);   // con integrale o tipo 1 nel mix fermenta più in fretta
   const fridgeH=(phases.find(p=>p[0]===`frigo`)||[0,0])[1];
-  return {ok:true,pk,phases,mixStart,begin:mixStart-W*H,weighLead:weighH(P),autLead:autH(P),stesStart,cottStart,tFirst,stesDur,heq,yp:Math.min(3,yeastPct(heq)*(P.S.yeastK||1)),bk,A,pieghe,teglia,total,fridgeH,shiftNote,
+  return {ok:true,pk,phases,mixStart,begin:mixStart-W*H,weighLead:weighH(P),autLead:autH(P),stesStart,cottStart,tFirst,stesDur,heq,yp:Math.min(3,yeastPct(heq)*(P.S.yeastK||1)*P.yk),bk,A,pieghe,teglia,total,fridgeH,shiftNote,
           flourOk: pk===`giornata`||PLANS[pk].h<=P.F.maxH};
 }
 
@@ -1815,6 +1826,174 @@ function prefVerdict(opt,tries,biga){
 function doughTempDelta(Td,ddt,B){ const span=Math.min(B,1.5); return clamp(-span*.5*(fT(Td)/fT(ddt)-1),-.4*B,.4*B); }
 /* acqua per la prossima volta: ogni grado di impasto in più chiede circa 3 gradi d'acqua in meno (formula del DDT) */
 function nextWaterT(waterT,Td,ddt){ return Math.round(clamp(waterT-3*(Td-ddt),2,35)); }
+
+/* ---------- dopo la cottura: difetti, cause e cosa cambiare la prossima volta ----------
+   L'utente indica cosa non va; il contesto (x) dice forno, stile, idratazione e le risposte ai controlli
+   della modalità cucina (x.checks: ultima risposta di rise, frigo, proof, impasto, pieghe).
+   Ogni consiglio ha un titolo (t), una spiegazione breve (p) e, se serve, una modifica (ch):
+     {k:'yk',f}       lievito × f rispetto al calcolo (solo impasto diretto, salvato in over.yk)
+     {k:'hyd',d}      idratazione (o latte nei bun) + d punti
+     {k:'oil',d}      olio o grassi + d punti
+     {k:'tz',v:true}  tangzhong (solo dove è ammesso)
+     {k:'note',step,txt}  nota fissa su un passaggio
+   Sono regole scritte dal team, euristiche da provare in cucina come i controlli (docs/dopo-cottura.md). */
+const YK_MIN=.5, YK_MAX=2;
+/* correzione del lievito a parole: 0,8 → −20% */
+function ykLbl(k){ k=k??1; return Math.abs(k-1)<.005?`come da calcolo`:(k>1?`+`:`−`)+Math.round(Math.abs(k-1)*100)+`%`; }
+/* segnali dai controlli in cucina: l'impasto è andato oltre (over), era indietro (under) o non sappiamo */
+function proofSignal(ch){
+  ch=ch||{};
+  if(ch.proof===`oltre`||ch.frigo===`ceduto`||ch.rise===`doppio`) return `over`;
+  if(ch.proof===`fermo`||ch.proof===`meta`||ch.rise===`uguale`) return `under`;
+  return null;
+}
+const FAULT_OVEN={
+  casa:x=>({t:`Forno più caldo`,p:`Nel forno di casa la pizza cuoce lenta e si asciuga: serve il massimo calore, tutto insieme.`,ch:{k:`note`,step:`preriscaldo`,txt:`Accendi il forno 15 minuti prima del solito: ${x.oven===`casa_teglia`?`la teglia capovolta`:x.oven===`casa_acciaio`?`l'acciaio`:`la pietra`} deve essere rovente.`}}),
+};
+const FAULTS={
+  pizza:[
+    {id:`basso`,label:`Cornicione basso`,sub:`Poco gonfio, pizza piatta`,fix:x=>{
+      const s=proofSignal(x.checks), a=[];
+      if(s===`over`) a.push({t:`Meno lievito`,p:`Dalla prova del dito era andata oltre: la maglia si è stancata e il gas è scappato. Con un po' meno lievito arriva al punto giusto all'ora giusta.`,ch:x.direct?{k:`yk`,f:.8}:null});
+      else if(s===`under`) a.push({t:`Più lievito`,p:`I panetti erano ancora giovani: senza abbastanza gas il cornicione non si gonfia.`,ch:x.direct?{k:`yk`,f:1.2}:null});
+      else a.push({t:`Prova del dito prima di stendere`,p:`Il cornicione basso viene quasi sempre da un panetto troppo giovane o andato oltre. La prova del dito te lo dice prima.`,ch:{k:`note`,step:`appretto`,txt:`Prima di stendere fai la prova del dito: l'impronta deve risalire piano e restare appena visibile.`}});
+      a.push({t:`Non schiacciare il bordo`,p:`Il gas del cornicione si perde se lo premi con i polpastrelli.`,ch:{k:`note`,step:`stesura`,txt:`Lascia libero un dito di bordo e spingi l'aria dal centro verso il cornicione, senza toccarlo.`}});
+      if(x.home) a.push(FAULT_OVEN.casa(x));
+      return a; }},
+    {id:`gommosa`,label:`Gommosa o dura`,sub:`Si mastica a fatica, come pane`,fix:x=>{
+      const a=[];
+      if(x.home) a.push(FAULT_OVEN.casa(x),{t:`Calore anche da sopra`,p:`Nel forno di casa la pizza resta troppo a lungo dentro e si asciuga: con il grill la parte di sopra cuoce più in fretta.`,ch:{k:`note`,step:`cottura`,txt:x.oven===`casa_teglia`?`Accendi il grill per gli ultimi 3 minuti, con la pizza in alto.`:`Accendi il grill a metà cottura, con ${x.oven===`casa_acciaio`?`l'acciaio`:`la pietra`} a 10 cm dalla resistenza.`}});
+      if(proofSignal(x.checks)===`under`) a.push({t:`Più lievito`,p:`Un impasto ancora giovane in forno resta compatto e gommoso.`,ch:x.direct?{k:`yk`,f:1.15}:null});
+      if(x.hyd+2<=x.maxHyd&&x.hyd<70) a.push({t:`Un po' più d'acqua`,p:`Con più acqua l'impasto si gonfia meglio in forno e viene più leggero.`,ch:{k:`hyd`,d:2}});
+      else a.push({t:`Cottura breve e calda`,p:`La pizza diventa gommosa se resta in forno troppo a lungo a calore basso.`,ch:{k:`note`,step:`cottura`,txt:x.oven===`fornetto`?`Inforna solo con la pietra ben calda: la pizza deve cuocere in 3–4 minuti, non di più.`:`Inforna con la platea a circa 430 °C: la pizza deve cuocere in 60–90 secondi. Se ci mette di più, aspetta che la pietra si scaldi.`}});
+      if(x.level>=3&&x.pk===`giornata`) a.push({t:`Farina meno forte, o più ore`,p:`Una farina forte con poche ore di lievitazione dà una pizza tenace. Prova la farina per pizza, oppure una lievitazione di 24 ore.`,ch:null});
+      return a; }},
+    {id:`acida`,label:`Sa di lievito o di alcol`,sub:`Odore forte, pizza pesante`,fix:x=>[
+      {t:`Meno lievito`,p:`Il sapore di lievito o di alcol vuol dire che ha fermentato troppo. Meno lievito, stessi orari.`,ch:x.direct?{k:`yk`,f:.75}:null},
+      ...(x.checks&&x.checks.frigo===`molto`||x.checks&&x.checks.frigo===`ceduto`?[{t:`Controlla il frigo`,p:`In frigo era cresciuto molto: forse il ripiano è più caldo di ${x.fridge} °C.`,ch:{k:`note`,step:`frigo`,txt:`Metti un termometro sul ripiano: deve segnare circa 4 °C. Tieni l'impasto in fondo, non sulla porta.`}}]:[])]},
+    {id:`ritira`,label:`Si ritira mentre la stendi`,sub:`Torna indietro come un elastico`,fix:x=>{
+      const a=[{t:`Riposo prima di stendere`,p:`Un panetto freddo o appena formato è teso. Dieci minuti di riposo lo rilassano.`,ch:{k:`note`,step:`stesura`,txt:`Se il panetto torna indietro, coprilo e lascialo riposare 10 minuti, poi riprendi.`}}];
+      if(x.fridgeH>0) a.push({t:`Fuori dal frigo per tempo`,p:`Il panetto freddo è rigido: deve arrivare a temperatura di casa.`,ch:{k:`note`,step:`appretto`,txt:`Prima di stendere tocca il panetto: non deve essere freddo al centro.`}});
+      if(proofSignal(x.checks)===`under`) a.push({t:`Più lievito`,p:`Era ancora giovane: la maglia era troppo tesa.`,ch:x.direct?{k:`yk`,f:1.15}:null});
+      return a; }},
+    {id:`strappa`,label:`Si buca mentre la stendi`,sub:`Si strappa al centro`,fix:x=>{
+      const a=[];
+      if(proofSignal(x.checks)===`over`) a.push({t:`Meno lievito`,p:`Un panetto andato oltre ha la maglia stanca e si buca.`,ch:x.direct?{k:`yk`,f:.85}:null});
+      if(x.level<2) a.push({t:`Farina più forte`,p:`La 00 debole regge poco: prova una farina per pizza (es. Caputo Pizzeria).`,ch:null});
+      a.push({t:`Stendi con calma`,p:`Al centro l'impasto è più sottile: allarga girando il disco, senza tirare.`,ch:{k:`note`,step:`stesura`,txt:`Allarga a mano piatta girando il disco, non tirare. Il centro deve restare spesso come un dito.`}});
+      return a; }},
+    {id:`appiccica`,label:`Appiccicosa, si attacca alla pala`,sub:``,fix:x=>[
+      ...(x.hyd>=60?[{t:`Un po' meno acqua`,p:`L'impasto bagnato si attacca a tutto: due punti in meno lo rendono più facile.`,ch:{k:`hyd`,d:-2}}]:[]),
+      {t:`Semola e mani veloci`,p:`La pizza si attacca se resta ferma sulla pala con il condimento sopra.`,ch:{k:`note`,step:`stesura`,txt:`Spolvera la pala con semola, appoggia il disco, condisci in fretta e scuoti la pala prima di infornare.`}}]},
+    {id:`bruciata`,label:`Bruciata sotto, cruda sopra`,sub:``,fix:x=>x.home?[
+      {t:`Più calore da sopra`,p:`Il fondo cuoce più in fretta della parte di sopra: il grill bilancia.`,ch:{k:`note`,step:`cottura`,txt:`Accendi il grill da metà cottura. Se il fondo brucia ancora, sposta la ${x.oven===`casa_acciaio`?`piastra`:`pietra`} un ripiano più su.`}}]:[
+      {t:`Pietra meno calda`,p:`Con la volta più fredda della platea il fondo brucia prima che il cornicione cuocia.`,ch:{k:`note`,step:`cottura`,txt:x.oven===`legna`?`Infornate lontano dalla brace e misurate la platea: circa 430 °C, non di più. Alzate la fiamma poco prima di infornare.`:`Prima di infornare abbassa la fiamma per un minuto, poi rialzala con la pizza dentro. Pietra a circa 400 °C.`}}]},
+    {id:`cruda`,label:`Fondo crudo o centro bagnato`,sub:``,fix:x=>[
+      ...(x.home?[FAULT_OVEN.casa(x)]:[{t:`Pietra in temperatura`,p:`Ogni pizza raffredda la pietra: serve qualche minuto per recuperare.`,ch:{k:`note`,step:`cottura`,txt:`Tra una pizza e l'altra aspetta 1–2 minuti con la fiamma alta e misura la pietra.`}}]),
+      {t:`Condimento più leggero`,p:`Troppa mozzarella o pomodoro bagnano il centro e rallentano la cottura.`,ch:{k:`note`,step:`condimento`,txt:`Scola bene la mozzarella e mettine meno al centro. Pomodoro: un mestolino per pizza.`}}]},
+    {id:`pallida`,label:`Pallida, poco colorata`,sub:``,fix:x=>{
+      const a=[];
+      if(x.home) a.push(FAULT_OVEN.casa(x),{t:`Grill alla fine`,p:`Il colore viene dal calore di sopra.`,ch:{k:`note`,step:`cottura`,txt:`Accendi il grill per gli ultimi 2 minuti, controllando che il cornicione non bruci.`}});
+      if(x.home&&x.oil<3) a.push({t:`Un po' d'olio in più`,p:`L'olio aiuta il cornicione a colorire nel forno di casa.`,ch:{k:`oil`,d:1}});
+      if(proofSignal(x.checks)===`over`) a.push({t:`Meno lievito`,p:`Un impasto andato oltre ha consumato gli zuccheri che danno colore.`,ch:x.direct?{k:`yk`,f:.85}:null});
+      if(!a.length) a.push({t:`Forno più caldo`,p:`Misura la pietra: per la napoletana serve circa 430 °C.`,ch:null});
+      return a; }},
+    {id:`secca`,label:`Secca o biscottata`,sub:`Si sbriciola, cornicione duro`,fix:x=>[
+      ...(x.home?[FAULT_OVEN.casa(x)]:[]),
+      ...(x.home&&x.oil<3?[{t:`Un po' d'olio in più`,p:`Nel forno di casa l'olio tiene morbido il cornicione.`,ch:{k:`oil`,d:1}}]:[]),
+      ...(x.home?[]:[{t:`Cottura più breve`,p:`Un forno caldo cuoce in fretta: qualche secondo di troppo basta a seccarla.`,ch:{k:`note`,step:`cottura`,txt:x.oven===`fornetto`?`Sforna appena il cornicione è dorato, anche dopo 3 minuti.`:`Sforna appena il cornicione è gonfio e maculato: di solito bastano 60–90 secondi.`}}]),
+      ...(x.hyd+2<=x.maxHyd?[{t:`Un po' più d'acqua`,p:`Un impasto più idratato resta morbido anche con una cottura lunga.`,ch:{k:`hyd`,d:2}}]:[])]},
+  ],
+  pane:[
+    {id:`piatto`,label:`Si è allargato, è piatto`,sub:`Poco alto, forma persa`,fix:x=>{
+      const s=proofSignal(x.checks), a=[];
+      if(s===`over`) a.push({t:`Meno lievito`,p:`Era andato oltre: la maglia non regge più il peso e il pane si siede.`,ch:x.direct?{k:`yk`,f:.8}:null});
+      a.push({t:`Più tensione in formatura`,p:`Il pane tiene la forma se la pelle in superficie è tesa.`,ch:{k:`note`,step:`formatura`,txt:`Dopo la forma, trascina il pane verso di te sul piano senza farina: la superficie deve tirarsi liscia.`}});
+      if(x.hyd>=68&&x.shape!==`ciabatta`&&x.shape!==`stampo`) a.push({t:`Un po' meno acqua`,p:`Con meno acqua l'impasto è più facile da formare e sta su.`,ch:{k:`hyd`,d:-2}});
+      return a; }},
+    {id:`fitta`,label:`Mollica fitta, pochi buchi`,sub:`Pesante, compatta`,fix:x=>{
+      const s=proofSignal(x.checks), a=[];
+      if(s===`over`) a.push({t:`Meno lievito`,p:`Era andato oltre: in forno si è sgonfiato e la mollica si è chiusa.`,ch:x.direct?{k:`yk`,f:.85}:{k:`note`,step:`appretto`,txt:`Fai la prova del dito già a metà della seconda lievitazione: se l'impronta risale piano, inforna.`}});
+      else a.push({t:s===`under`?`Più lievito`:`Seconda lievitazione più lunga`,p:`Una mollica fitta viene quasi sempre da un pane infornato troppo presto.`,ch:s===`under`&&x.direct?{k:`yk`,f:1.2}:{k:`note`,step:`appretto`,txt:`Inforna solo quando l'impronta del dito risale piano: se risale subito, aspetta altri 20–30 minuti.`}});
+      if(x.hyd+2<=x.maxHyd&&x.shape!==`stampo`) a.push({t:`Un po' più d'acqua`,p:`Più acqua dà buchi più grandi.`,ch:{k:`hyd`,d:2}});
+      return a; }},
+    {id:`crepato`,label:`Crepato di lato`,sub:`Si è aperto dove non volevi`,fix:x=>[
+      {t:`Incisione più decisa`,p:`Il pane si apre nel punto più debole: l'incisione gli dice dove.`,ch:{k:`note`,step:`incisione`,txt:`Incidi con una lama inclinata, profonda circa 1 cm, con un gesto unico e veloce.`}},
+      ...(proofSignal(x.checks)===`under`?[{t:`Più lievito`,p:`Un pane giovane si gonfia troppo in forno e si spacca.`,ch:x.direct?{k:`yk`,f:1.15}:null}]:[])]},
+    {id:`pallido`,label:`Crosta pallida`,sub:``,fix:x=>[
+      {t:`Più tempo senza vapore`,p:`Il colore arriva dopo aver tolto il vapore.`,ch:{k:`note`,step:`cottura`,txt:x.oven===`pentola`?`Togli il coperchio e lascia in forno altri 10 minuti, finché la crosta è bruno dorata.`:`Togli la teglia d'acqua a metà cottura e prolunga di 5–10 minuti, finché la crosta è bruno dorata.`}},
+      ...(proofSignal(x.checks)===`over`?[{t:`Meno lievito`,p:`Un pane andato oltre ha consumato gli zuccheri che danno colore.`,ch:x.direct?{k:`yk`,f:.85}:null}]:[])]},
+    {id:`umido`,label:`Mollica umida o collosa`,sub:`Sembra cruda dentro`,fix:x=>[
+      {t:`Cottura più lunga`,p:`Il pane è cotto quando, bussando sotto, suona vuoto.`,ch:{k:`note`,step:`cottura`,txt:`Prolunga di 5–10 minuti e bussa sotto: deve suonare vuoto.`}},
+      {t:`Aspetta che si raffreddi`,p:`Tagliato caldo, il pane è ancora umido dentro: finisce di asciugarsi raffreddando.`,ch:{k:`note`,step:`raffreddamento`,txt:`Non tagliarlo prima che sia freddo del tutto, su una griglia.`}}]},
+    {id:`duro`,label:`Crosta troppo dura`,sub:`Si fatica a tagliarla`,fix:x=>[
+      {t:`Meno forno alla fine`,p:`Una crosta molto spessa viene da una cottura lunga a forno aperto.`,ch:{k:`note`,step:`cottura`,txt:`Sforna appena la crosta è dorata: non oltre.`}},
+      {t:`Conserva chiuso`,p:`Una volta freddo, in un sacchetto di carta o di stoffa la crosta si ammorbidisce un po'.`,ch:null}]},
+    {id:`acido`,label:`Sa di lievito o di alcol`,sub:``,fix:x=>[
+      {t:`Meno lievito`,p:`Ha fermentato troppo: meno lievito, stessi orari.`,ch:x.direct?{k:`yk`,f:.75}:null}]},
+  ],
+  bun:[
+    {id:`bassi`,label:`Bassi e densi`,sub:`Poco cresciuti`,fix:x=>{
+      const s=proofSignal(x.checks);
+      return [s===`over`?{t:`Meno lievito`,p:`Erano andati oltre e si sono sgonfiati in forno.`,ch:x.direct?{k:`yk`,f:.85}:null}
+        :{t:s===`under`?`Più lievito`:`Seconda lievitazione più lunga`,p:`Con burro e uova i bun crescono piano: vanno infornati quando sono raddoppiati.`,ch:s===`under`&&x.direct?{k:`yk`,f:1.2}:{k:`note`,step:`appretto`,txt:`Inforna quando sono raddoppiati e l'impronta del dito risale piano.`}},
+        {t:`Impasto più lungo`,p:`Con burro e uova la maglia si forma tardi: va impastato finché fa il velo.`,ch:{k:`note`,step:`impasto`,txt:`Impasta finché fa il velo, anche 5 minuti in più del previsto.`}}]; }},
+    {id:`piatti`,label:`Si sono allargati`,sub:`Bassi e larghi`,fix:x=>[
+      {t:`Pirlatura più stretta`,p:`Il bun sta su se la pelle è tesa.`,ch:{k:`note`,step:`formatura`,txt:`Pirla ogni panino finché la superficie è liscia e tesa, poi appoggialo con la chiusura sotto.`}},
+      ...(proofSignal(x.checks)===`over`?[{t:`Meno lievito`,p:`Erano andati oltre.`,ch:x.direct?{k:`yk`,f:.85}:null}]:[]),
+      ...(x.hyd>=45?[{t:`Un po' meno latte`,p:`Con meno latte l'impasto tiene meglio la forma.`,ch:{k:`hyd`,d:-3}}]:[])]},
+    {id:`scuri`,label:`Troppo scuri`,sub:`Crosta bruciata o quasi`,fix:x=>[
+      {t:`Forno più basso`,p:`Zucchero e uova colorano in fretta.`,ch:{k:`note`,step:`cottura`,txt:`Abbassa il forno di 10 °C. Se colorano troppo presto, copri con un foglio di alluminio.`}}]},
+    {id:`secchi`,label:`Secchi o duri`,sub:`Si sbriciolano, induriscono subito`,fix:x=>[
+      {t:`Meno minuti in forno`,p:`Un bun cotto troppo perde morbidezza.`,ch:{k:`note`,step:`cottura`,txt:`Sforna appena sono dorati: 2 minuti prima del solito.`}},
+      ...(x.tzOk&&!x.tz?[{t:`Prova il tangzhong`,p:`Trattiene acqua nell'impasto: mollica più soffice che resta morbida a lungo.`,ch:{k:`tz`,v:true}}]:[]),
+      {t:`Coprili mentre si raffreddano`,p:`Un canovaccio trattiene l'umidità.`,ch:{k:`note`,step:`raffreddamento`,txt:`Appena tiepidi, coprili con un canovaccio e poi chiudili in un sacchetto.`}}]},
+    {id:`rughe`,label:`Si sono sgonfiati, con le rughe`,sub:``,fix:x=>[
+      {t:`Meno lievito`,p:`Si sgonfiano quando sono andati oltre prima del forno.`,ch:x.direct?{k:`yk`,f:.85}:null},
+      {t:`Inforna prima`,p:`La prova del dito ti dice quando sono pronti.`,ch:{k:`note`,step:`appretto`,txt:`Fai la prova del dito: inforna quando l'impronta risale piano, senza aspettare oltre.`}}]},
+    {id:`acido`,label:`Sanno di lievito`,sub:``,fix:x=>[
+      {t:`Meno lievito`,p:`Ha fermentato troppo: meno lievito, stessi orari. Oppure scegli la notte in frigo.`,ch:x.direct?{k:`yk`,f:.8}:null}]},
+  ]
+};
+/* consigli per i difetti scelti, senza doppioni (un consiglio per titolo: vale il primo); le modifiche si uniscono in fixChanges */
+function diagnose(sel,x){
+  const list=FAULTS[x.cat]||FAULTS.pizza, out=[], seen=new Set();
+  list.filter(f=>sel.includes(f.id)).forEach(f=>f.fix(x).forEach(a=>{
+    if(seen.has(a.t)) return; seen.add(a.t); out.push({...a,fault:f.id});
+  }));
+  return out;
+}
+/* modifiche da applicare: per il lievito vale la correzione più forte (segnali opposti si annullano),
+   punti sommati con un tetto, note unite per passaggio */
+function fixChanges(adv,x){
+  let f=1, lo=1, hi=1, hyd=0, oil=0, tz=false; const notes={};
+  adv.forEach(({ch})=>{ if(!ch) return;
+    if(ch.k===`yk`){ lo=Math.min(lo,ch.f); hi=Math.max(hi,ch.f); }
+    else if(ch.k===`hyd`) hyd+=ch.d; else if(ch.k===`oil`) oil+=ch.d; else if(ch.k===`tz`) tz=true;
+    else if(ch.k===`note`&&!(notes[ch.step]||``).includes(ch.txt)) notes[ch.step]=(notes[ch.step]?notes[ch.step]+` `:``)+ch.txt; });
+  const out=[];
+  if(lo<1&&hi>1) f=1;   // segnali opposti: il lievito resta com'è
+  else f=lo<1?lo:hi;
+  const yk0=x.yk||1, yk=Math.round(clamp(yk0*f,YK_MIN,YK_MAX)*100)/100;
+  if(Math.abs(yk-yk0)>=.01) out.push({k:`yk`,from:yk0,to:yk});
+  hyd=clamp(hyd,-3,3); const h1=clamp(x.hyd+hyd,40,x.cat===`bun`?80:Math.max(x.maxHyd,x.hyd));
+  if(hyd&&h1!==x.hyd) out.push({k:`hyd`,from:x.hyd,to:h1});
+  oil=clamp(oil,-2,2); const o1=clamp(x.oil+oil,0,x.cat===`bun`?30:5);
+  if(oil&&o1!==x.oil) out.push({k:`oil`,from:x.oil,to:o1});
+  if(tz&&!x.tz&&x.tzOk) out.push({k:`tz`,from:false,to:true});
+  for(const s in notes) out.push({k:`note`,step:s,txt:notes[s]});
+  return out;
+}
+/* applica le modifiche a una configurazione salvata: restituisce over e notes nuovi, senza toccare gli originali */
+function applyFix(over,notes,changes){
+  const o={...(over||{})}, n={...(notes||{})};
+  changes.forEach(c=>{
+    if(c.k===`yk`){ if(Math.abs(c.to-1)<.01) delete o.yk; else o.yk=c.to; }
+    else if(c.k===`hyd`) o.hyd=c.to; else if(c.k===`oil`) o.oil=c.to; else if(c.k===`tz`) o.tz=true;
+    else if(c.k===`note`) n[c.step]=n[c.step]&&!n[c.step].includes(c.txt)?n[c.step]+` `+c.txt:n[c.step]||c.txt;
+  });
+  return {over:o,notes:n};
+}
 </script>
 
 <script>
@@ -1916,6 +2095,7 @@ function compute(){
   if(pl.warm) W.push({w:1,t:`Il tempo è poco: la prima lievitazione si fa al caldo, nel forno spento con la luce accesa (26–28 °C), con più lievito del solito (${num(Math.round(pl.yp*10)/10)}% sulla farina). Il pane viene, ma sa un po' di lievito, ha meno profumo e si conserva meno. Percorso calcolato, da provare in cucina.`});
   if(!P.S.bun&&!pl.warm&&pl.yp>=2.9) W.push({w:1,t:`Con così poco tempo serve tanto lievito: ${bread?`il pane sarà meno digeribile, saprà di lievito e si conserverà meno`:`la pizza sarà meno digeribile e saprà di lievito`}. Se puoi, sposta ${bread?`l'ora del pane`:`la cena`} più avanti.`});
   if(pl.shiftNote) W.push({w:0,t:pl.shiftNote});
+  if(P.yk!==1) W.push({w:0,t:pl.pref?`Hai una correzione del lievito dalle cotture passate (${ykLbl(P.yk)}): con biga e poolish non si applica, il lievito segue il prefermento.`:`Lievito ${ykLbl(P.yk)} rispetto al calcolo, dalle tue cotture passate${pl.yp>=(P.S.bun?BUN_YCAP:3)-1e-9?` (qui arriva al massimo consentito)`:``}. Per tornare al calcolo usa “Torna ai valori dello stile” in “Personalizza la ricetta”, nella pagina Lievitazione.`});
   P.adapt.forEach(t=>W.push({w:0,t}));
   return {P,plans,rec,pk,pl,I,steps,W,now};
 }
@@ -3553,6 +3733,7 @@ function pgPlan(){
       ${bun?`<label class="fld" for="c-ball">Peso di ogni panino<input id="c-ball" data-over="ball" type="number" step="5" min="50" max="200" value="${P.ball}"><i>g</i></label>`:`<label class="fld" for="c-ball">Peso di ogni pane<input id="c-ball" data-over="ball" type="number" step="50" min="150" max="1500" value="${P.ball}"><i>g</i></label>`}`:S.teglia?`<label class="fld" for="c-gcm2">Impasto per cm²<input id="c-gcm2" data-over="gcm2" type="number" step="0.01" min="0.35" max="0.9" value="${P.gcm2}"><i>g</i></label>`
       :`<label class="fld" for="c-ball">Peso panetto<input id="c-ball" data-over="ball" type="number" step="5" min="120" max="400" value="${P.ball}"><i>g</i></label>`}
     </div>
+    ${P.yk!==1?`<p class="hint">Lievito: <b>${ykLbl(P.yk)}</b> rispetto al calcolo, deciso dopo le tue cotture.</p>`:``}
     ${Object.keys(state.over).length?`<div style="margin-top:12px"><button type="button" class="linkbtn" id="c-reset">Torna ai valori dello stile</button></div>`:``}
   </details>`;
 }
@@ -3761,7 +3942,7 @@ function explain(c,P0,P1,keep){
     return {t}; }
   if(c.k===`yeast`){ t.push(b===`secco`?`Il lievito secco è circa un terzo del fresco: la dose si divide per 3. Scioglilo nell'acqua prima di aggiungere la farina.`:`Il lievito fresco è circa tre volte il secco: la dose si moltiplica per 3. Sbriciolalo nell'acqua e mescola finché si scioglie.`); return {t}; }
   if(c.k===`mixer`){ t.push(b?`L'impastatrice scalda l'impasto più delle mani, quindi ti chiedo acqua più fredda. Gli impasti molto idratati diventano più facili.`:`A mano l'impasto si scalda meno, quindi l'acqua può essere un po' più tiepida. Con impasti molto idratati servono le mani bagnate e qualche pausa.`); return {t}; }
-  if(c.k===`reset`){ t.push(`Idratazione, sale, ${STYLES[state.style].bread?`grassi, zucchero`:`olio`} e peso tornano ai valori consigliati per lo stile. Le tue note sui passaggi restano.`); return {t}; }
+  if(c.k===`reset`){ t.push(`Idratazione, sale, ${STYLES[state.style].bread?`grassi, zucchero`:`olio`} e peso tornano ai valori consigliati per lo stile${keep.over.yk!=null?`, e il lievito torna quello calcolato`:``}. Le tue note sui passaggi restano.`); return {t}; }
   const o=c.o, isB=!!STYLES[state.style].bun;
   if(o===`tz`){ t.push(b?`Prima di impastare cuoci l'${num(tzPct(P1.hyd),2)}% della farina con ${TZ.ratio} volte il suo peso di ${isB?`latte`:`liquido`}, presi dal totale: un passaggio in più, un'ora prima. Le dosi totali e il lievito non cambiano.`:`Tutti gli ingredienti vanno insieme nella ciotola, senza il passaggio nel pentolino. Si inizia un'ora più tardi; la mollica viene un po' meno soffice e si indurisce prima.`); return {t,pc:b?TZ_INFO:null}; }
   if(o===`egg`) t.push(up?`Più uova: panino più giallo, saporito e lucido, mollica più fine. L'impasto diventa più morbido: se serve, togli un po' di latte.`:`Meno uova: panino più chiaro e semplice. Se le togli tutte, aggiungi un po' di latte al loro posto.`);
@@ -3925,6 +4106,7 @@ function diffCfg(a,b){
   if(a.flour===`mix`&&b.flour===`mix`&&!sameMix(mixCfg(a),mixCfg(b))) out.push(`Mix di farine: ${mixFlour(a.flourMix,catOf(a.style)).label} → ${mixFlour(b.flourMix,catOf(b.style)).label}`);
   const pa=params(a), pb=params(b);
   if(pa.tz!==pb.tz) out.push(`Tangzhong: ${pa.tz?`sì`:`no`} → ${pb.tz?`sì`:`no`}`);
+  if(pa.yk!==pb.yk) out.push(`Lievito rispetto al calcolo: ${ykLbl(pa.yk)} → ${ykLbl(pb.yk)}`);
   [`hyd`,`egg`,`potato`,`salt`,`oil`,`sugar`,`ball`,`gcm2`].map(k=>[k,...overLbl(k,pb.S).slice(1)]).forEach(([k,l,u])=>{ if(pa[k]!==pb[k]&&pa[k]!=null&&pb[k]!=null) out.push(`${l}: ${num(pa[k],2)}${u} → ${num(pb[k],2)}${u}`); });
   const keys=new Set([...Object.keys(a.notes||{}),...Object.keys(b.notes||{})]);
   keys.forEach(k=>{ const x=(a.notes||{})[k], y=(b.notes||{})[k]; const n=STEP_NAMES[k]||k; if(!x&&y) out.push(`Nota aggiunta su “${n}”`); else if(x&&!y) out.push(`Nota tolta da “${n}”`); else if(x!==y) out.push(`Nota modificata su “${n}”`); });
@@ -3942,7 +4124,8 @@ function openSave(){
       <label class="sub" for="v-note">Perché hai fatto queste modifiche?</label>
       <textarea id="v-note" placeholder="Es. l'ultima volta il cornicione era troppo basso, alzo l'idratazione"></textarea>
       <div class="actions"><button type="button" class="btn ghost" data-close>Annulla</button><button type="button" class="btn" id="save-as-new">Salva come ricetta nuova</button><button type="button" class="btn primary" id="save-v">Salva versione ${r.versions.length+1}</button></div>`);
-    $(`#save-v`).onclick=()=>{ r.versions.push({date:Date.now(),note:$(`#v-note`).value.trim(),diff:d,cfg:s,bakes:[]}); state.link={id:r.id,v:r.versions.length-1}; attachPending(); persist(); closeModal(); renderResults(); renderRecCount(); };
+    if(pendingFix){ $(`#v-note`).value=pendingFix.note; onModalClose=()=>{ if(!pendingFix) return; Object.assign(state,pendingFix.keep); pendingFix=null; renderAll(); }; }
+    $(`#save-v`).onclick=()=>{ pendingFix=null; r.versions.push({date:Date.now(),note:$(`#v-note`).value.trim(),diff:d,cfg:s,bakes:[]}); state.link={id:r.id,v:r.versions.length-1}; attachPending(); persist(); closeModal(); renderResults(); renderRecCount(); };
     $(`#save-as-new`).onclick=()=>{ state.link=null; openSave(); };
   } else {
     modal(`<h3>Salva come mia ricetta</h3>
@@ -3952,7 +4135,8 @@ function openSave(){
       <label class="sub" for="v-note">Una nota iniziale (facoltativa)</label>
       <textarea id="v-note" placeholder="Es. presa dal metodo del pizzaiolo X, adattata al mio forno"></textarea>
       <div class="actions"><button type="button" class="btn ghost" data-close>Annulla</button><button type="button" class="btn primary" id="save-r">Salva</button></div>`);
-    $(`#save-r`).onclick=()=>{ const name=$(`#r-name`).value.trim()||({bun:`I miei panini`,pane:`Il mio pane`})[catOf(s.style)]||`La mia pizza`; const r={id:uid(),name,created:Date.now(),versions:[{date:Date.now(),note:$(`#v-note`).value.trim(),diff:[],cfg:s,bakes:[]}]}; mem.recipes.unshift(r); state.link={id:r.id,v:0}; attachPending(); persist(); closeModal(); renderResults(); renderRecCount(); };
+    if(fixQueue&&!pendingFix) onModalClose=()=>{ fixQueue=null; };
+    $(`#save-r`).onclick=()=>{ const q=fixQueue; fixQueue=null; pendingFix=null; const name=$(`#r-name`).value.trim()||({bun:`I miei panini`,pane:`Il mio pane`})[catOf(s.style)]||`La mia pizza`; const r={id:uid(),name,created:Date.now(),versions:[{date:Date.now(),note:$(`#v-note`).value.trim(),diff:[],cfg:s,bakes:[]}]}; mem.recipes.unshift(r); state.link={id:r.id,v:0}; attachPending(); persist(); closeModal(); renderResults(); renderRecCount(); if(q){ fixQueue=q; startFix(); } };
   }
 }
 function attachPending(){ if(!pendingBake||!state.link) return; const r=mem.recipes.find(x=>x.id===state.link.id); r.versions[state.link.v].bakes.push(pendingBake); pendingBake=null; }
@@ -4618,17 +4802,75 @@ function renderRate(){
       ${outlookHtml()}
       <p class="ck-body" style="margin:0">Il voto e la nota restano attaccati ${r?`alla versione ${state.link.v+1} di “${esc(r.name)}”`:`alla ricetta, se la salvi`}: la prossima volta saprai cosa cambiare.</p>
       <div class="rate" role="group" aria-label="Voto da 1 a 5">${[1,2,3,4,5].map(i=>`<button type="button" data-rate="${i}" class="${i<=cook.rating?`on`:``}" aria-label="${i} su 5">★</button>`).join(``)}</div>
-      <label class="sub" for="bake-note">Cosa ha funzionato e cosa no?</label>
-      <textarea id="bake-note" style="width:100%;min-height:110px;border:1.5px solid var(--line);border-radius:8px;padding:10px;background:var(--surface)" placeholder="${isBread()?`Es. crosta ottima, ma la mollica era un po' densa: la prossima volta appretto più lungo`:`Es. cornicione ottimo, ma il fondo era un po' crudo: la prossima volta acciaio più in basso`}"></textarea>
+      <div class="sub">Cosa non ti ha convinto? <small style="font-weight:400;color:var(--muted)">Tocca tutto quello che vale, anche niente</small></div>
+      <div class="faults" role="group" aria-label="Difetti">${(FAULTS[catOf(state.style)]||FAULTS.pizza).map(f=>`<button type="button" class="ck-opt ${rateUi.sel.includes(f.id)?`on`:``}" data-fault="${f.id}" aria-pressed="${rateUi.sel.includes(f.id)}"><span><b>${f.label}</b>${f.sub?`<small>${f.sub}</small>`:``}</span></button>`).join(``)}</div>
+      <div id="fix-box">${fixHtml()}</div>
+      <label class="sub" for="bake-note">Altro da ricordare?</label>
+      <textarea id="bake-note" style="width:100%;min-height:90px;border:1.5px solid var(--line);border-radius:8px;padding:10px;background:var(--surface)" placeholder="${isBread()?`Es. crosta ottima, ma la mollica era un po' densa`:`Es. cornicione ottimo, ma il fondo era un po' crudo`}"></textarea>
     </div></div>
-    <div class="ck-nav"><button type="button" class="btn" id="ck-skip">Salta</button><button type="button" class="btn primary" id="ck-rate">${r?`Salva il voto`:`Salva ricetta e voto`}</button></div>`;
+    <div class="ck-nav"><button type="button" class="btn" id="ck-skip">Salta</button><button type="button" class="btn primary" id="ck-rate">${rateLabel(r)}</button></div>`;
   c.querySelectorAll(`[data-rate]`).forEach(b=>b.onclick=()=>{ cook.rating=Number(b.dataset.rate); c.querySelectorAll(`[data-rate]`).forEach(x=>x.classList.toggle(`on`,Number(x.dataset.rate)<=cook.rating)); });
-  $(`#ck-close`).onclick=closeCook; $(`#ck-skip`).onclick=closeCook;
+  const refresh=()=>{ $(`#fix-box`).innerHTML=fixHtml(); $(`#ck-rate`).textContent=rateLabel(r); };
+  c.querySelectorAll(`[data-fault]`).forEach(b=>b.onclick=()=>{ const id=b.dataset.fault, on=!rateUi.sel.includes(id);
+    rateUi.sel=on?[...rateUi.sel,id]:rateUi.sel.filter(x=>x!==id); rateUi.off=fixDefaultOff(faultCtx());
+    b.classList.toggle(`on`,on); b.setAttribute(`aria-pressed`,on); refresh(); });
+  $(`#fix-box`).onchange=e=>{ const i=e.target.dataset.fix; if(i==null) return; if(e.target.checked) rateUi.off.delete(Number(i)); else rateUi.off.add(Number(i)); $(`#ck-rate`).textContent=rateLabel(r); };
+  const done=()=>{ rateUi={sel:[],off:new Set()}; closeCook(); };
+  $(`#ck-close`).onclick=done; $(`#ck-skip`).onclick=done;
   $(`#ck-rate`).onclick=()=>{
+    const x=faultCtx(), changes=rateChanges(x);
     const bake={date:Date.now(),rating:cook.rating,note:$(`#bake-note`).value.trim(),room:state.room,plan:R.pk};
-    if(r){ r.versions[state.link.v].bakes.push(bake); persist(); closeCook(); }
-    else { pendingBake=bake; closeCook(); openSave(); }
+    if(rateUi.sel.length){ bake.faults=rateUi.sel.slice(); bake.checks=x.checks; }
+    fixQueue=changes.length?{changes,note:fixNote(bake)}:null;
+    if(r){ r.versions[state.link.v].bakes.push(bake); persist(); done(); if(fixQueue) startFix(); }
+    else { pendingBake=bake; done(); openSave(); }
   };
+}
+/* ---------- dopo la cottura: difetti e prossima versione ---------- */
+let rateUi={sel:[],off:new Set()}, fixQueue=null, pendingFix=null;
+/* ultima risposta a ogni tipo di controllo della modalità cucina (rise, frigo, proof, impasto, pieghe, pref) */
+function cookChecks(){
+  const out={};
+  cook.steps.forEach((s,i)=>[`before`,`after`].forEach(m=>{ const G=cook.gates[i]&&cook.gates[i][m], rec=cook.ck[ckKey(i,m)];
+    if(G&&rec&&rec.hist.length) out[G.id]=rec.hist[rec.hist.length-1].opt; }));
+  return out;
+}
+function faultCtx(){
+  const P=params(state), pl=R&&R.pl||{};
+  return {cat:catOf(state.style),style:state.style,oven:state.oven,home:state.oven.startsWith(`casa`),teglia:!!P.S.teglia,shape:P.S.shape||null,
+    direct:!pl.pref,pk:R&&R.pk,hyd:P.hyd,maxHyd:P.S.bun?80:P.F.maxHyd,oil:P.oil,tz:P.tz,tzOk:tzAllowed(P.S),level:P.F.level,
+    room:state.room,fridge:state.fridge,fridgeH:pl.fridgeH||0,yk:P.yk,checks:cookChecks(),steps:(R&&R.steps||[]).map(s=>s.key)};
+}
+/* le note vanno solo su passaggi che esistono in questo piano */
+function fixAll(x){ const adv=diagnose(rateUi.sel,x); return {adv,ch:fixChanges(adv,x).filter(c=>c.k!==`note`||x.steps.includes(c.step))}; }
+/* una sola modifica alle dosi spuntata di base (la prima, la più legata ai difetti scelti): le note sì, tutte */
+function fixDefaultOff(x){ const off=new Set(); let n=0; fixAll(x).ch.forEach((c,i)=>{ if(c.k!==`note`&&n++) off.add(i); }); return off; }
+function rateChanges(x){ return fixAll(x).ch.filter((c,i)=>!rateUi.off.has(i)); }
+function fixLabel(c){
+  const S=STYLES[state.style];
+  if(c.k===`yk`) return `Lievito: <b>${ykLbl(c.to)}</b> rispetto al calcolo${c.from!==1?` (ora ${ykLbl(c.from)})`:``}`;
+  if(c.k===`hyd`||c.k===`oil`){ const L=overLbl(c.k,S); return `${L[1]}: ${num(c.from,2)}${L[2]} → <b>${num(c.to,2)}${L[2]}</b>`; }
+  if(c.k===`tz`) return `Tangzhong: <b>sì</b>`;
+  return `Nota su “${STEP_NAMES[c.k===`note`?c.step:``]||c.step}”: ${esc(c.txt)}`;
+}
+function fixHtml(){
+  if(!rateUi.sel.length) return ``;
+  const x=faultCtx(), {adv,ch}=fixAll(x), r=state.link&&mem.recipes.find(y=>y.id===state.link.id);
+  return `<div class="ck-res warn fix"><b class="ck-rh">La prossima volta</b>
+    <ol>${adv.map(a=>`<li><b>${a.t}</b><p>${a.p}</p></li>`).join(``)}</ol>
+    ${ch.length?`<div class="sub" style="margin:0">Cosa cambio nella ricetta</div><ul class="fix-ch">${ch.map((c,i)=>`<li><label><input type="checkbox" data-fix="${i}" ${rateUi.off.has(i)?``:`checked`}><span>${fixLabel(c)}</span></label></li>`).join(``)}</ul>
+    <p class="ck-tip" style="margin:0">${r?`Salvo il voto sulla versione ${state.link.v+1} e preparo la versione ${r.versions.length+1} con queste modifiche: prima di salvarla vedi le differenze.`:`Prima salvi la ricetta con questo voto, poi ti preparo la versione 2 con queste modifiche.`} ${ch.filter(c=>c.k!==`note`).length>1?`Ho spuntato una sola modifica alle dosi: cambiandone una alla volta capisci cosa funziona. `:``}Sono consigli scritti da noi, da provare in cucina.</p>`:``}
+  </div>`;
+}
+function rateLabel(r){ return rateChanges(faultCtx()).length?`Salva e correggi`:r?`Salva il voto`:`Salva ricetta e voto`; }
+function faultNames(cat,ids){ const L=FAULTS[cat]||FAULTS.pizza; return (ids||[]).map(id=>(L.find(f=>f.id===id)||{label:id}).label.toLowerCase()); }
+function fixNote(b){ return `Dopo la cottura del ${dShort(b.date)}${b.rating?` (${b.rating} su 5)`:``}: ${faultNames(catOf(state.style),b.faults).join(`, `)}.`; }
+/* applica le modifiche e apre la nuova versione; se l'utente annulla, la ricetta torna com'era */
+function startFix(){
+  const q=fixQueue; fixQueue=null; if(!q) return;
+  const keep={over:clone(state.over),notes:clone(state.notes)}, f=applyFix(state.over,state.notes,q.changes);
+  state.over=f.over; state.notes=f.notes; pendingFix={keep,note:q.note};
+  renderAll(); openSave();
 }
 
 /* ---------- le mie ricette ---------- */
@@ -4648,7 +4890,7 @@ function renderRecipes(){
         <div class="vhead"><span>Versione ${i+1} · ${dShort(x.date)}</span><button type="button" class="btn small ${i===r.versions.length-1?`primary`:``}" data-use="${r.id}" data-v="${i}">Usa</button></div>
         ${x.note?`<div>${esc(x.note)}</div>`:``}
         ${x.diff&&x.diff.length?`<ul class="diff">${x.diff.map(d=>`<li>${esc(d)}</li>`).join(``)}</ul>`:``}
-        ${x.bakes.map(b=>`<div>${b.rating?stars(b.rating):``} ${dShort(b.date)}${b.note?` · ${esc(b.note)}`:``}</div>`).join(``)}
+        ${x.bakes.map(b=>`<div>${b.rating?stars(b.rating):``} ${dShort(b.date)}${b.faults&&b.faults.length?` · ${esc(faultNames(catOf(x.cfg.style),b.faults).join(`, `))}`:``}${b.note?` · ${esc(b.note)}`:``}</div>`).join(``)}
       </li>`).join(``)}</ol>
       <div><button type="button" class="btn small ghost danger" data-del="${r.id}">${confirmDel===r.id?`Conferma: elimina per sempre`:`Elimina ricetta`}</button></div>
     </article>`;
