@@ -24,6 +24,7 @@ Esistono già molte app che calcolano dosi e orari partendo dall'ora di cena. So
 
 - Fornata, Crustly, Doughminator, PizzaCoach Pro, PizzaPlan, Pizzaiolo (Pizzateig Rechner), Impasto, Doughmate, MyPizzaTool, Kneady Pizza;
 - l'app Ooni;
+- DoughMetry (Vita da Pizzachef), con un catalogo di oltre mille farine e i forni per modello; analisi e confronto delle dosi in `docs/ricerca/doughmetry-2026-12-03.md`;
 - in Italia PizzApp+ e Lievitati Lab. Lievitati Lab copre già pizza, pane e focaccia con una timeline personalizzata.
 
 Ricette personali, diario delle cotture e versioni esistono, ma sparse tra app diverse e soprattutto in app inglesi per il pane (Rise, DoughBuddy+, BreadAdvisor, MyDoughDiary, Homebaker). Non abbiamo trovato un'app che metta insieme tutto questo:
@@ -187,6 +188,27 @@ Calcolato, da provare in cucina. Modello e limiti in `docs/farine.md`, test in `
 
 Euristiche da provare in cucina; modello in `docs/dopo-cottura.md`, test in `test/dopo-cottura.test.js`.
 
+**Farine e forni per marca (3 dicembre 2026).** Idee prese dall'analisi di DoughMetry, con dati nostri:
+
+- **Farine per marca.** Nella pagina Ingredienti, sopra i tipi, c'è “Cerca la tua farina”. `FLOUR_PRODUCTS` contiene 21 farine (Caputo, Barilla, Molino Grassi, Petra, Polselli, Molino Rossetto), ognuna con W o proteine e il link alla scheda del mulino. Si salva in `flourProd`, accanto alla categoria in `flour`.
+  - Con la W dichiarata (00, 0, Manitoba), forza, acqua e ore vengono dalla W con le tabelle del mix (`prodFlour`). Le ore indicate dal mulino fanno da tetto.
+  - Senza W, e per tipo 1, integrale e semola, valgono i numeri della categoria.
+  - Etichetta per lo stile: adatta, con meno acqua, troppo debole.
+- **Proteine del pacco.** Se la farina non c'è, i grammi di proteine (`flourProt`) scelgono la categoria con `wFromProt` e `kFromW`, e se ne usano i numeri.
+- **Forni per modello.** Nella pagina Forno, solo per la pizza, si sceglie marca e modello (`OVEN_MODELS`, `ovenModel`): 25 modelli Ooni, Gozney, G3 Ferrari, Ariete, Necchi ed Effeuno. Gli elettrici da 450 °C in su (Effeuno, Ooni Volt, Necchi Pizza Genio) usano i tempi del forno a gas, senza fiamma (`hotElectric`); le impostazioni del produttore per stile, dove ci sono (`set`, Necchi), vanno nel testo del preriscaldo. Il modello porta nome, temperatura massima, pizza massima (`ballMaxFor` per l'avviso sul panetto), combustibile e testi di cottura; tempi e preriscaldo restano quelli del tipo.
+- **Niente foto** di confezioni e forni: sono dei produttori (vedi “Diritto d'autore”).
+
+`choicePatch` tiene insieme categoria, nome, proteine e modello: scegliendo un tipo il nome si toglie. Dettagli in `docs/farine.md` e `docs/forni.md`.
+
+Nello stesso giorno:
+
+- **Ghiaccio:** quando l'acqua dovrebbe stare sotto i 4 °C, una parte (al massimo il 30%) diventa ghiaccio tritato (`ICE`, `I.ice`). Si vede negli ingredienti, nella pesata, nell'autolisi e nella lista “Prima di partire”. Non vale per il latte dei bun.
+- **Temperatura della farina,** facoltativa, nella pagina Casa (`flourT`).
+- **“Parti dalla farina che hai”** nella pagina Quando: dai kg di farina calcola quanti panetti o pani escono con il peso scelto, oppure tutti uguali usando tutta la farina (`byFlourOpts`).
+- **“Segnala un problema o un'idea”** nel piè di pagina. “Apri su GitHub” apre il modulo delle issue del repository (`.github/ISSUE_TEMPLATE/segnalazione.yml`) già compilato con messaggio, scelte e punto dell'app (`feedbackIssueUrl`): serve un account GitHub e l'issue è pubblica. Niente token nella pagina: chiunque potrebbe leggerlo. In alternativa WhatsApp, mail se `FEEDBACK.mail` è impostato, o testo da copiare. Le scelte dell'impasto si allegano solo con la spunta.
+
+Test in `test/marche.test.js`.
+
 **Tema.** Il pulsante rotondo nella testata apre un menu Automatico (segue il telefono), Chiaro, Scuro. La scelta si salva in localStorage (`lievita.theme`) e uno script nel `<head>` la applica prima del disegno, per evitare il lampo di colore. Colori solo come variabili su `:root`: la palette scura è ripetuta in `@media (prefers-color-scheme: dark)` e in `:root[data-theme="dark"]`, da tenere uguali.
 
 ### Il modello di calcolo
@@ -197,10 +219,10 @@ Euristiche da provare in cucina; modello in `docs/dopo-cottura.md`, test in `tes
 - **Ore equivalenti (`heqOf`):** `heq = Σ durata_fase × fT(temperatura_fase)`. Le prime ore in frigo (2 per i panetti, 4 per la massa unica della teglia) contano alla temperatura media tra casa e frigo, perché l'impasto si raffredda lentamente.
 - **Lievito di birra fresco in % sulla farina:** `0.55 · exp(1.53·x + 0.18·x²)` con `x = ln(6/heq)`. Oltre heq ≈ 27 prosegue in linea retta per non risalire. Limitato tra 0,02% e 3%. Per la teglia si moltiplica per 2 (`STYLES.teglia.yeastK`), una scelta prudente su 7 ricette verificate: è "calcolata, da testare" e l'app lo dice. Il lievito secco è un terzo del fresco.
 - **Taratura (novembre 2026):** congiunta sulla tabella completa di Craig (`docs/craig-2014.json`) e su 18 riferimenti tra disciplinare AVPN, mulini, tabelle italiane e video di pizzaioli (`docs/riferimenti-lievito.json`). Per la temperatura ambiente pesa Craig; per il frigo le ricette italiane (la dose più bassa). Esempio: 24 ore a 20 °C, di cui circa 17 in frigo, danno 0,25% di lievito fresco. Le fonti tra loro differiscono anche del doppio: è una stima centrale, non una certezza. Dettagli e limiti in `docs/lievito.md`.
-- **Temperatura dell'acqua:** `3 × DDT − 2 × temperatura_ambiente − attrito`.
+- **Temperatura dell'acqua:** `3 × DDT − temperatura_ambiente − temperatura_farina − attrito`. Senza temperatura della farina vale quella di casa, cioè `3 × DDT − 2 × temperatura_ambiente − attrito`.
   - DDT (temperatura finale dell'impasto voluta) è 23 °C in giornata e 22 °C con il frigo (con 24 °C a 20 °C di casa servirebbe acqua a 30 °C).
   - L'attrito vale 2 a mano e 8 con l'impastatrice.
-  - Il risultato è limitato tra 4 e 30 °C.
+  - Il risultato è limitato tra 4 e 30 °C. Sotto i 4 °C una parte dell'acqua diventa ghiaccio tritato: fondendo assorbe circa 80 calorie per grammo, quindi conta come acqua a −80 °C (al massimo il 30% dell'acqua).
 - **Fasi previste:**
   - **Prima dell'impasto:** la pesata, 10 minuti (15 per i bun), poi nella pizza e nel pane diretti l'autolisi, 30 minuti; entrambe fuori dal calcolo del lievito. Con le patate dei bun si parte un'ora e mezza prima.
   - **Durante l'appretto della pizza:** il condimento, circa 2 ore prima di stendere.
@@ -262,7 +284,7 @@ Dal 12 novembre 2026 sono presenti anche biga e poolish, come **percorsi calcola
 
 ```
 { recipes: [ { id, name, created,
-    versions: [ { date, note, diff:[testo], cfg:{style,flour,oven,plan,yeast,mixer,over,notes}, bakes:[{date,rating,note,room,plan,faults?,checks?}] } ] } ],
+    versions: [ { date, note, diff:[testo], cfg:{style,flour,flourProd?,flourProt?,oven,ovenModel?,plan,yeast,mixer,over,notes}, bakes:[{date,rating,note,room,plan,faults?,checks?}] } ] } ],
   last: { ultime scelte del modulo } }
 ```
 
@@ -282,4 +304,4 @@ Le note sono legate a chiavi fisse dei passaggi (`patate`, `pesata`, `autolisi`,
 - **Interfaccia e testi:** solo in italiano. Tono semplice e diretto, rivolto a chi è alle prime armi.
 - **Niente librerie** finché non servono davvero.
 - **Nessun dato personale** viene inviato altrove. Tutto resta nel browser finché non si introduce un backend.
-- **Ogni modifica al motore va controllata** con `node --test test/engine.test.js`, che copre: 16, 20 e 26 °C; contemporanea e teglia; in giornata e 24 ore; spostamento notturno; confronto con le fonti di `docs/lievito.md`. Con `node --test test/pane.test.js` si controlla il pane: tutti i tipi a 16, 20 e 26 °C, in giornata e 24 ore, orari dal pane pronto all'indietro, infornate, pentola, cambio tra pizza e pane e disegno delle pagine. Con `node --test test/bun.test.js` si controllano i bun e il tangzhong: tutti i tipi a 16, 20 e 26 °C con e senza tangzhong, la ricetta di Malati di Pizza, patate, infornate, salvataggio e pagine. Con `node --test test/come-si-fa.test.js` si controlla che ogni passaggio di ogni stile, forno e metodo abbia la sua animazione. Con `node --test test/cucina.test.js` si controllano i controlli della modalità cucina: punti in cui compaiono, ogni risposta di ogni controllo, frigo come cuscinetto, cena ferma o spostata, salvataggio. Con `node --test test/prima-di-partire.test.js` si controlla la lista “Prima di partire” per ogni stile, forno e lievitazione. Con `node --test test/correzioni.test.js` si controllano le correzioni dell'audit del 27 novembre 2026: ripresa, orari, bilanci, bun, forni. Con `node --test test/quando.test.js` si controlla la pagina Quando: ore più vicine da un orario d'inizio, pani più piccoli, scorciatoie. Con `node --test test/caldo.test.js` si controlla il pane con poco tempo e la prima lievitazione al caldo. Con `node --test test/ripresa.test.js` si controlla che una preparazione in corso sopravviva al ricaricamento, timer compresi, e finisca solo per scelta dell'utente. Con `node --test test/pesata.test.js` si controllano pesata, patate e condimento: posizione e durata per ogni stile, inizio, giornata con poco tempo, notte, prefermenti, lista “Prima di partire” e calendario. Con `node --test test/dopo-cottura.test.js` si controllano difetti, consigli, correzione del lievito e nuova versione dopo il voto. Con `node --test test/farine.test.js` si controlla il mix di farine: regole di calcolo, limiti, mix consigliati, dosi di ogni farina, pagina Ingredienti e salvataggi. Tutti insieme: `node --test test/*.test.js`.
+- **Ogni modifica al motore va controllata** con `node --test test/engine.test.js`, che copre: 16, 20 e 26 °C; contemporanea e teglia; in giornata e 24 ore; spostamento notturno; confronto con le fonti di `docs/lievito.md`. Con `node --test test/pane.test.js` si controlla il pane: tutti i tipi a 16, 20 e 26 °C, in giornata e 24 ore, orari dal pane pronto all'indietro, infornate, pentola, cambio tra pizza e pane e disegno delle pagine. Con `node --test test/bun.test.js` si controllano i bun e il tangzhong: tutti i tipi a 16, 20 e 26 °C con e senza tangzhong, la ricetta di Malati di Pizza, patate, infornate, salvataggio e pagine. Con `node --test test/come-si-fa.test.js` si controlla che ogni passaggio di ogni stile, forno e metodo abbia la sua animazione. Con `node --test test/cucina.test.js` si controllano i controlli della modalità cucina: punti in cui compaiono, ogni risposta di ogni controllo, frigo come cuscinetto, cena ferma o spostata, salvataggio. Con `node --test test/prima-di-partire.test.js` si controlla la lista “Prima di partire” per ogni stile, forno e lievitazione. Con `node --test test/correzioni.test.js` si controllano le correzioni dell'audit del 27 novembre 2026: ripresa, orari, bilanci, bun, forni. Con `node --test test/quando.test.js` si controlla la pagina Quando: ore più vicine da un orario d'inizio, pani più piccoli, scorciatoie. Con `node --test test/caldo.test.js` si controlla il pane con poco tempo e la prima lievitazione al caldo. Con `node --test test/ripresa.test.js` si controlla che una preparazione in corso sopravviva al ricaricamento, timer compresi, e finisca solo per scelta dell'utente. Con `node --test test/pesata.test.js` si controllano pesata, patate e condimento: posizione e durata per ogni stile, inizio, giornata con poco tempo, notte, prefermenti, lista “Prima di partire” e calendario. Con `node --test test/dopo-cottura.test.js` si controllano difetti, consigli, correzione del lievito e nuova versione dopo il voto. Con `node --test test/farine.test.js` si controlla il mix di farine: regole di calcolo, limiti, mix consigliati, dosi di ogni farina, pagina Ingredienti e salvataggi. Con `node --test test/marche.test.js` si controllano farine e forni per marca, proteine del pacco, ghiaccio, temperatura della farina, quantità dalla farina e segnalazioni. Tutti insieme: `node --test test/*.test.js`.

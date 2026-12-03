@@ -1,0 +1,25 @@
+name: Segnalazione dall'app
+description: Un problema, un'idea o dosi e tempi che non tornano. Il pulsante “Segnala” di Lievita compila già questo modulo.
+title: "[Segnalazione] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Grazie! Scrivi cosa è successo o cosa vorresti. Le issue di questo repository sono pubbliche: non scrivere dati personali.
+  - type: textarea
+    id: messaggio
+    attributes:
+      label: Cosa è successo, o cosa vorresti
+      placeholder: Es. al passaggio della stesura l'impasto era troppo appiccicoso
+    validations:
+      required: true
+  - type: textarea
+    id: scelte
+    attributes:
+      label: Le scelte dell'impasto
+      description: Stile, quantità, farina, forno, lievitazione e temperature. Le aggiunge l'app, se lasci la spunta.
+  - type: input
+    id: dove
+    attributes:
+      label: Dove eri nell'app
+      placeholder: Es. modalità cucina, passaggio 5

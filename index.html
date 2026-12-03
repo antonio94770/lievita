@@ -170,6 +170,7 @@ table.cmp-t{width:100%;border-collapse:collapse;font-size:.88rem;min-width:620px
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:14px}
 .fld{display:flex;flex-direction:column;gap:6px;font-size:.92rem;font-weight:700;color:var(--muted);position:relative}
 .fld input{font-weight:400;color:var(--ink);background:var(--surface-2);border:1.5px solid var(--line);border-radius:10px;padding:11px 12px;width:100%;font-variant-numeric:tabular-nums;font-size:1rem}
+.fld select{font-weight:400;color:var(--ink);background:var(--surface-2);border:1.5px solid var(--line);border-radius:10px;padding:11px 12px;width:100%;min-width:0;font-size:1rem}
 .fld input[type=range]{padding:0;border:0;background:transparent;accent-color:var(--accent);height:28px}
 .fld i{position:absolute;right:12px;bottom:12px;font-style:normal;font-weight:400;color:var(--muted);pointer-events:none}
 .fld output{color:var(--ink);font-variant-numeric:tabular-nums}
@@ -183,6 +184,28 @@ table.cmp-t{width:100%;border-collapse:collapse;font-size:.88rem;min-width:620px
 .dchip:hover{border-color:var(--accent)}
 .dchip.on{border-color:var(--accent);background:var(--accent-soft)}
 .dchip.on b{color:var(--accent)}
+.fprods{display:grid;grid-template-columns:1fr;gap:8px;max-height:340px;overflow:auto;padding:2px}
+@media (min-width:640px){.fprods{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.fprod{display:flex;align-items:center;gap:10px;text-align:left;border:1.5px solid var(--line);background:var(--surface);border-radius:14px;padding:9px 11px;color:var(--ink);min-width:0}
+.fprod:hover{border-color:var(--accent)}
+.fprod.on{border-color:var(--accent);background:var(--accent-soft)}
+.fprod.on b{color:var(--accent)}
+.fp-type{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);font-weight:800;font-size:.8rem;color:var(--ink)}
+.fp-b{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
+.fp-b b{font-size:.95rem;overflow-wrap:anywhere}
+.fp-b span{font-size:.78rem;color:var(--muted);line-height:1.3}
+.fprod .tag{flex:none}
+.fsel{border:1.5px solid var(--accent);border-radius:14px;padding:12px 14px;background:var(--accent-soft);display:flex;flex-direction:column;gap:6px}
+.fsel:empty{display:none}
+.fsel-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fsel ul{margin:0;padding-left:18px;font-size:.9rem}
+.fsel li.warn{color:var(--warn)}
+.ext{font-size:.88rem;font-weight:700;color:var(--accent)}
+#fsel:empty{display:none}
+.fprot summary,.byflour summary{cursor:pointer;font-weight:700;color:var(--accent);padding:4px 0}
+.prot-row{align-items:flex-end}
+.prot-row .btn{flex:none}
+.byflour{border-top:1px solid var(--line);padding-top:10px}
 /* pagina Quando: una scelta in alto, una scheda sotto */
 .seg{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .seg.three{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -778,7 +801,7 @@ table.chg{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numer
     <div id="pnav" class="pnav"></div>
   </main>
   <main id="view-rec" hidden></main>
-  <footer>Le dosi di lievito sono stime calcolate da tempo e temperatura: guarda sempre l'impasto, non solo l'orologio. Le ricette restano salvate in questo browser; esportale per tenerne una copia.</footer>
+  <footer>Le dosi di lievito sono stime calcolate da tempo e temperatura: guarda sempre l'impasto, non solo l'orologio. Le ricette restano salvate in questo browser; esportale per tenerne una copia.<br><button type="button" class="linkbtn" id="feedback">Segnala un problema o un'idea</button></footer>
 </div>
 <div id="modal" hidden></div>
 <div id="cook" hidden></div>
@@ -926,8 +949,79 @@ function mixFlour(list,cat){
     level, w:Math.round(w), maxHyd:Math.round(interp(HYD_L,level)+absorb), maxH:Math.max(12,Math.round((interp(HOURS_L,level)-lost)/6)*6),
     ...(ferm>1?{ferm}:{}), parts, mix:true};
 }
-/* la farina della configurazione: quella scelta oppure il mix calcolato */
-function flourOf(cfg){ return cfg.flour===`mix`?mixFlour(cfg.flourMix,catOf(cfg.style)):FLOURS[cfg.flour]; }
+/* ---------- farine per marca (dal 3 dicembre 2026, vedi docs/farine.md) ----------
+   Dati letti il 3 dicembre 2026 sulle schede dei mulini (src): w è la W dichiarata [min,max] (max null = “oltre”),
+   prot le proteine per 100 g dichiarate, h le ore massime di lievitazione se il mulino le indica. k è la categoria
+   di FLOURS da cui la farina prende le regole. Per le farine bianche di grano tenero (00, 0, Manitoba) forza, acqua
+   e ore si ricavano dalla W dichiarata con le stesse tabelle del mix (LEVEL_W, HYD_L, HOURS_L); senza W (solo proteine)
+   valgono i numeri della categoria. Tipo 1, integrale e semola
+   restano quelle della loro categoria, perché la loro W non si legge allo stesso modo.
+   Solo farine con W o proteine dichiarate dal mulino: niente valori stimati da altri. */
+const FLOUR_PRODUCTS=[
+  {id:`caputo-pizzeria`,brand:`Caputo`,name:`Pizzeria`,type:`00`,k:`media`,w:[260,280],prot:12.5,src:`https://www.mulinocaputo.it/prodotti/pizzeria-5kg/`},
+  {id:`caputo-classica`,brand:`Caputo`,name:`Classica`,type:`00`,k:`media`,w:[220,240],prot:12,src:`https://www.mulinocaputo.it/prodotti/classica-5kg/`},
+  {id:`caputo-alba`,brand:`Caputo`,name:`Alba`,type:`00`,k:`media`,w:[260,280],prot:12.75,src:`https://www.mulinocaputo.it/prodotti/farina-alba-1kg/`},
+  {id:`caputo-nuvola`,brand:`Caputo`,name:`Nuvola`,type:`0`,k:`media`,w:[270,290],prot:12.5,src:`https://www.mulinocaputo.it/prodotti/nuvola-5kg/`},
+  {id:`caputo-aria`,brand:`Caputo`,name:`Aria`,type:`0`,k:`media`,w:[300,320],prot:13,src:`https://www.mulinocaputo.it/prodotti/aria-5kg/`},
+  {id:`caputo-saccorosso`,brand:`Caputo`,name:`Saccorosso`,type:`00`,k:`media`,w:[300,320],prot:13,src:`https://www.mulinocaputo.it/prodotti/saccorosso-5kg/`},
+  {id:`caputo-nuvola-super`,brand:`Caputo`,name:`Nuvola Super`,type:`0`,k:`forte`,w:[320,340],prot:13.5,src:`https://www.mulinocaputo.it/prodotti/nuvola-super-5kg/`},
+  {id:`caputo-manitoba-oro`,brand:`Caputo`,name:`Manitoba Oro`,type:`0`,k:`forte`,w:[360,380],prot:14,src:`https://www.mulinocaputo.it/prodotti/manitoba-oro-5kg/`},
+  {id:`caputo-tipo1`,brand:`Caputo`,name:`Tipo 1`,type:`1`,k:`tipo1`,w:[250,270],prot:14,src:`https://www.mulinocaputo.it/prodotti/tipo-1-5kg/`},
+  {id:`caputo-integrale`,brand:`Caputo`,name:`Integrale`,type:`integrale`,k:`integrale`,w:[170,190],prot:13,src:`https://www.mulinocaputo.it/prodotti/integrale-5kg/`},
+  {id:`barilla-00`,brand:`Barilla`,name:`Farina 00`,type:`00`,k:`debole`,w:null,prot:11,src:`https://www.barilla.com/it-it/prodotti/farine-e-cereali/farine/farina-di-grano-tenero-tipo-00`},
+  {id:`barilla-manitoba`,brand:`Barilla`,name:`Tipo 0 Manitoba`,type:`0`,k:`forte`,w:[350,null],prot:13.5,src:`https://www.barilla.com/it-it/prodotti/farine-e-cereali/farine/farina-di-grano-tenero-tipo-0`},
+  {id:`barilla-integrale`,brand:`Barilla`,name:`Integrale`,type:`integrale`,k:`integrale`,w:null,prot:12.5,src:`https://www.barilla.com/it-it/prodotti/farine-e-cereali/farine/farina-integrale-di-grano-tenero`},
+  {id:`barilla-semola`,brand:`Barilla`,name:`Semola rimacinata`,type:`semola`,k:`semola`,w:null,prot:12.4,src:`https://www.barilla.com/it-it/prodotti/farine-e-cereali/farine/semola-rimacinata-di-grano-duro`},
+  {id:`grassi-pizza-focaccia`,brand:`Molino Grassi`,name:`00 Pizza e Focaccia`,type:`00`,k:`media`,w:[290,290],prot:null,src:`https://www.molinograssi.it/product/farina-00-pizza-e-focaccia/`},
+  {id:`grassi-semola`,brand:`Molino Grassi`,name:`Semola rimacinata per pane`,type:`semola`,k:`semola`,w:null,prot:12.5,src:`https://www.molinograssi.it/product/semola-rimacinata-per-pane/`},
+  {id:`petra-5063`,brand:`Petra`,name:`5063`,type:`0`,k:`media`,w:[260,280],prot:12.7,h:48,src:`https://www.farinapetra.it/pg23/?bn=farinapetra&ct=card&dfbg=catalogopetra&mt=no&nosh=1&nmm=1&urlplk=farine-pizzeria&permalink=petra-5063&codice=10555`},
+  {id:`petra-0102hp`,brand:`Petra`,name:`0102 HP`,type:`1`,k:`tipo1`,w:[320,340],prot:13.5,h:48,src:`https://www.farinapetra.it/pg23/?bn=farinapetra&ct=card&dfbg=catalogopetra&mt=no&nosh=1&nmm=1&urlplk=farine-linea-hp&permalink=petra-0102hp&codice=10555`},
+  {id:`polselli-ideale`,brand:`Polselli`,name:`Ideale per Pizza`,type:`00`,k:`media`,w:[240,240],prot:null,src:`https://www.polselli.it/it/farina/nome/Ideale+per+Pizza/linea/retail`},
+  {id:`polselli-vivace`,brand:`Polselli`,name:`Vivace`,type:`00`,k:`media`,w:[290,290],prot:null,src:`https://www.polselli.it/it/farina/nome/Vivace/linea/convenzionale`},
+  {id:`rossetto-w330`,brand:`Molino Rossetto`,name:`Farina W330`,type:`00`,k:`forte`,w:[320,360],prot:13,src:`https://www.molinorossetto.com/it/le-farine-di-forza/1907-farina-w330-1-kg.html`}
+];
+const WHITE=[`debole`,`media`,`forte`];
+const PROT_MIN=8, PROT_MAX=16;
+/* W stimata dalle proteine della confezione, solo per le farine bianche di grano tenero. Sulle farine dell'elenco con W
+   e proteine dichiarate vale circa W = 60 × proteine − 480; togliamo 20 punti per stare dalla parte della prudenza.
+   Le proteine da sole non bastano a dire la forza: è una stima. */
+function wFromProt(p){ return clamp(Math.round((60*p-500)/10)*10,150,380); }
+function kFromW(w){ return w<215?`debole`:w<320?`media`:`forte`; }
+function prodById(id){ return FLOUR_PRODUCTS.find(p=>p.id===id)||null; }
+function prodW(p){ return p.w?(p.w[1]?(p.w[0]+p.w[1])/2:p.w[0]):p.prot&&WHITE.includes(p.k)?wFromProt(p.prot):null; }
+/* la farina con il nome: un prodotto dell'elenco, oppure una farina bianca descritta dalle proteine del pacco.
+   Vale solo se la categoria scelta è ancora la sua (scegliendo una categoria il nome si perde). */
+function prodOf(cfg){
+  if(!cfg||cfg.flour===`mix`) return null;
+  if(cfg.flourProd){ const p=prodById(cfg.flourProd); return p&&p.k===cfg.flour?p:null; }
+  const pr=Number(cfg.flourProt);
+  if(cfg.flourProt!=null&&Number.isFinite(pr)&&pr>=PROT_MIN&&pr<=PROT_MAX&&WHITE.includes(cfg.flour)){
+    const w=wFromProt(pr); if(kFromW(w)===cfg.flour) return {id:null,est:true,prot:pr,k:cfg.flour,w:null,type:``};
+  }
+  return null;
+}
+function prodName(p){ return p.est?`Farina con ${num(p.prot,1)} g di proteine`:`${p.brand} ${p.name}`; }
+function wText(p){ if(p.w) return `W ${p.w[1]?(p.w[0]===p.w[1]?p.w[0]:`${p.w[0]}–${p.w[1]}`):`oltre ${p.w[0]}`}`; return p.est?`stima dalle proteine`:`W non dichiarata`; }
+function prodFlour(p,cat){
+  const F=flourInfo(p.k,cat), name=prodName(p);
+  const out={...F,name,short:p.est?`una farina con ${num(p.prot,1)} g di proteine`:`la ${name}`,prod:p};
+  // solo con la W dichiarata dal mulino: con le sole proteine la farina prende i numeri della sua categoria
+  const w=p.w?prodW(p):null;
+  if(w&&WHITE.includes(p.k)){
+    const level=Math.round(interp(LEVEL_W,w)*100)/100;
+    Object.assign(out,{w:Math.round(w),level,maxHyd:Math.round(interp(HYD_L,level)),maxH:Math.max(12,Math.round(interp(HOURS_L,level)/6)*6)});
+  }
+  if(p.h) out.maxH=Math.min(out.maxH,p.h);
+  out.sub=[strengthLabel(out.level),wText(p),p.prot&&!p.est?`proteine ${num(p.prot,2)}%`:``].filter(Boolean).join(` · `);
+  return out;
+}
+/* la farina della configurazione: quella scelta (con il nome, se c'è) oppure il mix calcolato */
+function flourOf(cfg){
+  if(cfg.flour===`mix`) return mixFlour(cfg.flourMix,catOf(cfg.style));
+  const p=prodOf(cfg); return p?prodFlour(p,catOf(cfg.style)):FLOURS[cfg.flour];
+}
+/* il nome della farina come lo legge l'utente */
+function flourLabel(cfg){ const p=prodOf(cfg); return p?prodName(p):flourInfo(cfg.flour,catOf(cfg.style),cfg.flourMix).name; }
 /* grammi di ogni farina del mix per una dose di farina: a 5 g, la prima prende il resto così il totale torna */
 function mixGrams(x,list,cat){
   const parts=mixParts(list,cat), out=parts.map(p=>({k:p.k,pct:p.pct,g:roundG(x*p.pct/100)}));
@@ -965,6 +1059,49 @@ const OVENS = {
   portatile:    {name:`Forno per pizza a gas`, sub:`tipo Ooni, Gozney`, maxT:450, preheat:30, cats:[`pizza`]},
   legna:        {name:`Forno a legna`, sub:``, maxT:480, preheat:120, cats:[`pizza`,`pane`,`bun`]}
 };
+/* Forni per marca e modello (dal 3 dicembre 2026, vedi docs/forni.md). Dati letti il 3 dicembre 2026 sulle pagine
+   dei produttori (src). k: il tipo di OVENS da cui il modello prende tempi e testi; maxT: temperatura massima
+   dichiarata; pizza: diametro massimo della pizza in cm, dalla pietra o dal nome (12" = 30 cm); fuel: combustibili;
+   sep: resistenza sopra e sotto regolabili a parte. Il preriscaldo resta quello del tipo: i produttori danno il tempo
+   in cui l'aria arriva in temperatura, ma la pietra ci mette di più. */
+const OVEN_MODELS=[
+  {id:`ooni-koda-12`,brand:`Ooni`,name:`Koda 12`,k:`portatile`,fuel:[`gas`],maxT:500,pizza:30,src:null},
+  {id:`ooni-koda-2`,brand:`Ooni`,name:`Koda 2`,k:`portatile`,fuel:[`gas`],maxT:500,pizza:35,src:`https://ooni.com/products/ooni-koda-2`},
+  {id:`ooni-koda-16`,brand:`Ooni`,name:`Koda 16`,k:`portatile`,fuel:[`gas`],maxT:500,pizza:40,src:`https://ooni.com/products/ooni-koda`},
+  {id:`ooni-karu-12`,brand:`Ooni`,name:`Karu 12`,k:`portatile`,fuel:[`legna`,`carbonella`,`gas`],maxT:500,pizza:30,src:`https://ooni.com/products/ooni-karu-12`},
+  {id:`ooni-karu-2`,brand:`Ooni`,name:`Karu 2`,k:`portatile`,fuel:[`legna`,`carbonella`,`gas`],maxT:500,pizza:30,src:`https://ooni.com/products/ooni-karu-2`},
+  {id:`ooni-karu-16`,brand:`Ooni`,name:`Karu 16`,k:`portatile`,fuel:[`legna`,`carbonella`,`gas`],maxT:500,pizza:40,src:`https://ooni.com/products/ooni-karu-16`},
+  {id:`ooni-volt-2`,brand:`Ooni`,name:`Volt 2`,k:`portatile`,fuel:[`elettrico`],maxT:450,pizza:30,src:`https://ooni.com/products/ooni-volt-2`},
+  {id:`gozney-roccbox`,brand:`Gozney`,name:`Roccbox`,k:`portatile`,fuel:[`gas`,`legna`],maxT:500,pizza:30,src:`https://www.gozney.com/products/roccbox`},
+  {id:`gozney-tread`,brand:`Gozney`,name:`Tread`,k:`portatile`,fuel:[`gas`],maxT:500,pizza:30,src:`https://www.gozney.com/products/tread`},
+  {id:`gozney-arc`,brand:`Gozney`,name:`Arc`,k:`portatile`,fuel:[`gas`],maxT:500,pizza:35,src:`https://www.gozney.com/products/arc`},
+  {id:`gozney-arc-xl`,brand:`Gozney`,name:`Arc XL`,k:`portatile`,fuel:[`gas`],maxT:500,pizza:40,src:`https://www.gozney.com/products/arc-xl`},
+  {id:`gozney-dome`,brand:`Gozney`,name:`Dome`,k:`portatile`,fuel:[`gas`,`legna`],maxT:500,pizza:40,src:`https://www.gozney.com/products/dome-gen-2`},
+  {id:`g3-delizia`,brand:`G3 Ferrari`,name:`Delizia`,k:`fornetto`,fuel:[`elettrico`],maxT:400,pizza:31,sep:false,src:`https://www.g3ferrari.net/elettrodomestici-per-la-cottura/forni-pizza/delizia-red/`},
+  {id:`g3-snack-napoletana`,brand:`G3 Ferrari`,name:`Pizzeria Snack Napoletana`,k:`fornetto`,fuel:[`elettrico`],maxT:400,pizza:31,sep:false,src:`https://www.g3ferrari.net/elettrodomestici-per-la-cottura/forni-pizza/pizzeria-snack-napoletana-red/`},
+  {id:`ariete-da-gennaro`,brand:`Ariete`,name:`Da Gennaro`,k:`fornetto`,fuel:[`elettrico`],maxT:430,pizza:32,sep:true,src:`https://www.ariete.net/product/ariete-forno-pizza-professionale-da-gennaro`},
+  {id:`ariete-gourmet`,brand:`Ariete`,name:`Pizzeria Gourmet`,k:`fornetto`,fuel:[`elettrico`],maxT:400,pizza:31,sep:true,src:`https://www.ariete.net/catalog/forni-pizza`},
+  {id:`ariete-927`,brand:`Ariete`,name:`Pizzeria 927 (doppio)`,k:`fornetto`,fuel:[`elettrico`],maxT:400,pizza:32,src:`https://www.ariete.net/catalog/forni-pizza`},
+  /* Necchi: il Pizza Genio arriva a 450 °C con sopra e sotto separati, come un forno a gas: ne prende i tempi.
+     set: impostazioni del produttore per stile [sopra, sotto, tempo], dal manuale (docs/ricerca/manuale-necchi-genio.md, p. 22). */
+  {id:`necchi-genio`,brand:`Necchi`,name:`Pizza Genio`,k:`portatile`,fuel:[`elettrico`],maxT:450,pizza:37,sep:true,set:{tonda:[450,400,`circa 2 minuti`],romana:[300,300,`circa 6 minuti`],teglia:[280,300,`circa 7 minuti`]},src:`https://www.necchishop.com/prodotto/necchi-pizza-genio/`},
+  {id:`necchi-nk9022`,brand:`Necchi`,name:`Forno per Pizza NK9022`,k:`fornetto`,fuel:[`elettrico`],maxT:400,pizza:34,sep:true,src:`https://www.necchishop.com/prodotto/necchi-forno-per-pizza/`},
+  /* Effeuno: elettrici fino a 500–509 °C, napoletana in 90 secondi: i tempi sono quelli del forno a gas. */
+  {id:`effeuno-p134h`,brand:`Effeuno`,name:`P134H 509 PRO`,k:`portatile`,fuel:[`elettrico`],maxT:509,pizza:34,sep:true,src:`https://www.effeuno.biz/products/p134h-509-pro-forno-elettrico-per-pizza-fino-a-509c`},
+  {id:`effeuno-p134ha`,brand:`Effeuno`,name:`P134HA 509 PRO`,k:`portatile`,fuel:[`elettrico`],maxT:509,pizza:34,sep:true,src:`https://www.effeuno.biz/products/p134ha-509-pro-forno-elettrico-per-pizza-e-pane-fino-a-509c`},
+  {id:`effeuno-p234h`,brand:`Effeuno`,name:`P234H 509 PRO (2 pizze)`,k:`portatile`,fuel:[`elettrico`],maxT:509,pizza:34,src:`https://www.effeuno.biz/products/p234h-509-pro-forno-elettrico-per-2-pizze-fino-a-509c`},
+  {id:`effeuno-n3`,brand:`Effeuno`,name:`N3`,k:`portatile`,fuel:[`elettrico`],maxT:500,pizza:34,sep:false,src:`https://www.effeuno.biz/products/n3-forno-elettrico-per-pizza-fino-a-500c`},
+  {id:`effeuno-n4`,brand:`Effeuno`,name:`N4`,k:`portatile`,fuel:[`elettrico`],maxT:500,pizza:42,src:`https://www.effeuno.biz/products/n4-forno-elettrico-per-pizza-42cm-fino-a-500c`},
+  {id:`effeuno-n5`,brand:`Effeuno`,name:`N5`,k:`portatile`,fuel:[`elettrico`],maxT:500,pizza:50,src:`https://www.effeuno.biz/products/n5-forno-elettrico-per-pizza-50cm-fino-a-500c`}
+];
+/* forno elettrico che arriva alle temperature di un forno a gas (Effeuno, Ooni Volt, Necchi Pizza Genio) */
+const hotElectric=m=>!!m&&m.k===`portatile`&&m.fuel.length===1&&m.fuel[0]===`elettrico`;
+const FUEL_LBL={gas:`gas`,legna:`legna`,carbonella:`carbonella`,elettrico:`elettrico`};
+/* il modello scelto, se è ancora del tipo di forno scelto */
+function modelOf(cfg){ const m=cfg&&cfg.ovenModel?OVEN_MODELS.find(x=>x.id===cfg.ovenModel):null; return m&&m.k===cfg.oven?m:null; }
+function ovenOf(cfg){ const O=OVENS[cfg.oven], m=modelOf(cfg); return m?{...O,name:`${m.brand} ${m.name}`,type:O.name,maxT:m.maxT,model:m}:O; }
+/* panetto più grande che dà una pizza comoda da infornare su quella pietra: 240 g su 31 cm, in proporzione all'area */
+function ballMaxFor(m){ return Math.round(240*Math.pow((m?m.pizza:31)/31,2)/10)*10; }
 
 const PLANS = {
   prefermento: {name:`Con prefermento`, short:`Prefermento, poi impasto finale con tempi personalizzati`, h:0},
@@ -979,7 +1116,7 @@ const STEP_NAMES = {tangzhong:`Prepara il tangzhong`,patate:`Lessa le patate`,pe
 const state = {
   method:`diretto`, prefPct:50, prefTemp:18, prefHours:18, prefFridge:0, prefOut:0, prefAdd:false, prefKind:`corta`,
   prepMode:`plan`, prepClock:`08:00`, prepFrom:0, nightOk:false, warm:false, batch:{flour:0,water:0,yeast:0,started:0,cold:0},
-  style:`contemporanea`, flour:`media`, flourMix:null, oven:`casa_acciaio`, plan:null, yeast:`fresco`, mixer:false,
+  style:`contemporanea`, flour:`media`, flourMix:null, flourProd:null, flourProt:null, flourT:null, oven:`casa_acciaio`, ovenModel:null, plan:null, yeast:`fresco`, mixer:false,
   over:{}, notes:{},
   n:4, tw:30, th:40, tn:1, room:20, fridge:4,
   dinner:(()=>{const d=new Date(); d.setDate(d.getDate()+1); d.setHours(20,0,0,0); return d;})(),
@@ -1035,7 +1172,7 @@ function g(x){ return Math.round(x)+` g`; }
 function gy(x){ return x<10 ? num(x,x<1?2:1)+` g` : Math.round(x)+` g`; }
 
 function params(cfg){
-  const S=STYLES[cfg.style], F=flourOf(cfg), O=OVENS[cfg.oven], adapt=[];
+  const S=STYLES[cfg.style], F=flourOf(cfg), O=ovenOf(cfg), adapt=[];
   let hyd=S.hyd, salt=S.salt, oil=S.oil;
   const o=cfg.over||{};
   // gli adattamenti automatici valgono solo dove l'utente non ha scelto un valore suo: i messaggi descrivono la dose finale
@@ -1055,7 +1192,14 @@ function params(cfg){
   return {S,F,O,hyd,salt,oil,sugar,ball,gcm2,egg,potato,tz,yk,adapt};
 }
 
-function bakeInfo(ok,sk){
+/* cottura: quella del tipo di forno; con un modello che ha le impostazioni del produttore (set) si aggiungono quelle */
+function bakeInfo(ok,sk,m){
+  const out=bakeBase(ok,sk,m);
+  if(m&&m.set){ const k=sk===`teglia`?`teglia`:sk===`romana`?`romana`:`tonda`, v=m.set[k];
+    if(v) return {...out,pre:`${out.pre} Il produttore consiglia per ${k===`tonda`?`la pizza tonda`:k===`romana`?`la romana`:`la teglia`}: resistenza superiore a ${v[0]} °C e inferiore a ${v[1]} °C, cottura ${v[2]}.`}; }
+  return out;
+}
+function bakeBase(ok,sk,m){
   const r=sk===`romana`, t=sk===`teglia`;
   if(t){
     if(ok.startsWith(`casa`)){
@@ -1064,16 +1208,19 @@ function bakeInfo(ok,sk){
         how:`<p>Condisci solo con pomodoro, sale e un filo d'olio. Cuoci la teglia ${on} per 10–12 minuti, finché il fondo è ben dorato (sollevala con una spatola per controllare).</p><p>Poi aggiungi la mozzarella e sposta la teglia sul ripiano centrale per altri 5–8 minuti.</p>`};
     }
     if(ok===`legna`) return {per:15, timer:10, pre:`Accendi il forno a legna e lascialo scendere a 280–320 °C, con la brace spostata di lato.`, how:`<p>Cuoci la teglia lontano dalla fiamma per 10–12 minuti, girandola a metà cottura. La mozzarella va aggiunta negli ultimi minuti.</p>`, warn:`Nel forno a legna la pizza in teglia va cotta a temperature più basse del solito: tieni d'occhio il fondo.`};
-    const big=Math.max(state.tw,state.th)>(ok===`fornetto`?28:30);
-    return {per:15, timer:9, pre:`Porta il forno alla temperatura più bassa che riesce a tenere stabile (280–300 °C).`, how:`<p>Se la teglia entra, cuoci 8–10 minuti girandola spesso. La mozzarella va aggiunta alla fine.</p>`, warn:`La pizza in teglia rende meglio nel forno di casa: un ${OVENS[ok].name.toLowerCase()} di solito è troppo caldo e piccolo per una teglia.${big?` Una teglia da ${state.tw} × ${state.th} cm non entra: ${ok===`fornetto`?`la pietra di un fornetto tipo G3 Ferrari misura circa 31 cm`:`molti forni a gas hanno una pietra da 30–33 cm`}. Usa una teglia che stia sulla pietra con almeno 2 cm di margine (indica le sue misure) oppure il forno di casa.`:``}`};
+    const big=Math.max(state.tw,state.th)>(m?m.pizza-2:ok===`fornetto`?28:30);
+    return {per:15, timer:9, pre:`Porta il forno alla temperatura più bassa che riesce a tenere stabile (280–300 °C).`, how:`<p>Se la teglia entra, cuoci 8–10 minuti girandola spesso. La mozzarella va aggiunta alla fine.</p>`, warn:`La pizza in teglia rende meglio nel forno di casa: ${m?`un forno come il tuo ${m.brand} ${m.name}`:`un ${OVENS[ok].name.toLowerCase()}`} di solito è troppo caldo e piccolo per una teglia.${big?` Una teglia da ${state.tw} × ${state.th} cm non entra: ${m?`nel tuo ${m.brand} ${m.name} la pizza più grande è di circa ${m.pizza} cm`:ok===`fornetto`?`la pietra di un fornetto tipo G3 Ferrari misura circa 31 cm`:`molti forni a gas hanno una pietra da 30–33 cm`}. Usa una teglia che stia sulla pietra con almeno 2 cm di margine (indica le sue misure) oppure il forno di casa.`:``}`};
   }
   if(ok===`legna`||ok===`portatile`){
-    if(r) return {per:3, timer:2.5, pre: ok===`legna`?`Accendi il forno con anticipo: la platea deve arrivare a circa 330–380 °C.`:`Accendi il forno e porta la pietra a circa 330–380 °C, con la fiamma media.`, how:`<p>Inforna e cuoci 2–3 minuti, girando la pizza ogni 30–40 secondi. La romana vuole meno calore e più tempo della napoletana, così diventa croccante.</p>`};
-    return {per:2, timer:1.5, pre: ok===`legna`?`Accendi il forno con anticipo: la platea deve arrivare a circa 430 °C, mentre la volta è più calda (intorno ai 480 °C). Con un termometro a infrarossi misura la platea dove appoggerai la pizza.`:`Accendi il forno e porta la pietra a 400–450 °C. Se hai un termometro a infrarossi, controlla il centro della pietra.`, how:`<p>Inforna e cuoci 60–90 secondi, girando la pizza ogni 20–30 secondi perché cuocia in modo uniforme. ${ok===`portatile`?`Prima della pizza successiva lascia che la pietra torni in temperatura (1–2 minuti con la fiamma alta, controlla con il termometro): una pietra fredda lascia il fondo crudo. `:``}È pronta quando il cornicione è gonfio e maculato.</p>`};
+    // forno elettrico ad alta temperatura (tipo Ooni Volt): stessi tempi del forno a gas, senza fiamma
+    const el=hotElectric(m), on=m?`Accendi il tuo ${m.brand} ${m.name}`:`Accendi il forno`;
+    if(r) return {per:3, timer:2.5, pre: ok===`legna`?`Accendi il forno con anticipo: la platea deve arrivare a circa 330–380 °C.`:`${on} e porta la pietra a circa 330–380 °C${el?``:`, con la fiamma media`}.`, how:`<p>Inforna e cuoci 2–3 minuti, girando la pizza ogni 30–40 secondi. La romana vuole meno calore e più tempo della napoletana, così diventa croccante.</p>`};
+    return {per:2, timer:1.5, pre: ok===`legna`?`Accendi il forno con anticipo: la platea deve arrivare a circa 430 °C, mentre la volta è più calda (intorno ai 480 °C). Con un termometro a infrarossi misura la platea dove appoggerai la pizza.`:`${on} e porta la pietra a 400–450 °C${el?` (al massimo)`:``}. Se hai un termometro a infrarossi, controlla il centro della pietra.`, how:`<p>Inforna e cuoci 60–90 secondi, girando la pizza ogni 20–30 secondi perché cuocia in modo uniforme. ${ok===`portatile`?`Prima della pizza successiva lascia che la pietra torni in temperatura (1–2 minuti${el?``:` con la fiamma alta`}, controlla con il termometro): una pietra fredda lascia il fondo crudo. `:``}È pronta quando il cornicione è gonfio e maculato.</p>`};
   }
   if(ok===`fornetto`){
-    if(r) return {per:6, timer:5, pre:`Accendi il fornetto al massimo per circa 15 minuti, poi abbassa un po' la temperatura (se il tuo fornetto ha due manopole, abbassa solo quella della resistenza superiore).`, how:`<p>Inforna e cuoci 4–6 minuti: la romana vuole una cottura più lunga per diventare croccante.</p>`};
-    return {per:5, timer:4, pre:`Accendi il fornetto al massimo per circa 15 minuti, finché la pietra è ben calda.`, how:`<p>Inforna e cuoci 3–5 minuti, finché il cornicione è gonfio e dorato. Condisci con leggerezza: troppa mozzarella rallenta la cottura e bagna il centro.</p>`};
+    const fn=m?`il tuo ${m.brand} ${m.name}`:`il fornetto`;
+    if(r) return {per:6, timer:5, pre:`Accendi ${fn} al massimo per circa 15 minuti, poi abbassa un po' la temperatura${!m?` (se il tuo fornetto ha due manopole, abbassa solo quella della resistenza superiore)`:m.sep?`: abbassa solo la resistenza superiore`:` (ha un solo termostato: abbassalo di poco)`}.`, how:`<p>Inforna e cuoci 4–6 minuti: la romana vuole una cottura più lunga per diventare croccante.</p>`};
+    return {per:5, timer:4, pre:`Accendi ${fn} al massimo per circa 15 minuti, finché la pietra è ben calda.${m&&m.sep?` Se il cornicione colora prima del fondo, abbassa solo la resistenza superiore.`:``}`, how:`<p>Inforna e cuoci 3–5 minuti, finché il cornicione è gonfio e dorato. Condisci con leggerezza: troppa mozzarella rallenta la cottura e bagna il centro.</p>`};
   }
   const base = {
     casa_acciaio:{per:7, timer:6, pre:`Forno statico al massimo con la piastra d'acciaio sul ripiano alto, a circa 10–15 cm dalla resistenza superiore. Lascialo scaldare almeno 50 minuti.`, how:`<p>Inforna sulla piastra e cuoci 5–6 minuti. Se il forno ha il grill, accendilo nell'ultimo minuto per colorire il cornicione.</p>`},
@@ -1392,7 +1539,7 @@ function buildPlan(pk,P,cfg,now){
   if((cfg.method||`diretto`)!==`diretto`) return buildPrefermentPlan(pk,P,cfg,now);
   if(pk===`prefermento`) return {ok:false,pk,reason:`Scegli biga o poolish per questo percorso.`};
   const S=P.S, room=state.room, fr=state.fridge, teglia=!!S.teglia;
-  const bk=bakeInfo(cfg.oven,cfg.style);
+  const bk=bakeInfo(cfg.oven,cfg.style,modelOf(cfg));
   const tFirst=state.dinner.getTime();
   const cottStart=tFirst-bk.per*MIN;
   const stesDur=teglia?30:15;
@@ -1446,6 +1593,8 @@ function buildPlan(pk,P,cfg,now){
 /* Dosi facili da pesare: farina, acqua o latte, uova, patate e olio a 5 g (10 g da un chilo in su, 1 g sotto i 10 g).
    Il sale e lo zucchero restano al grammo, il lievito al decimo di grammo: lì 5 g di scarto peserebbero troppo.
    Le altre dosi si calcolano dalla farina già arrotondata, così le percentuali restano quasi quelle della ricetta. */
+/* Ghiaccio tritato al posto di una parte dell'acqua, quando l'acqua dovrebbe essere sotto i 4 °C (al massimo il 30%). */
+const ICE={melt:80,max:.3};
 function roundG(x){ if(!(x>0)) return 0; return x<10?Math.round(x):x<1000?Math.round(x/5)*5:Math.round(x/10)*10; }
 function ingredients(P,pl,cfg){
   const teglia=!!P.S.teglia;
@@ -1463,10 +1612,17 @@ function ingredients(P,pl,cfg){
   // Tangzhong: l'8% della farina con 5 volte il suo peso di liquido, preso dal totale (resta libero almeno un quarto del liquido).
   if(P.tz){ const tf=Math.floor(flour*tzPct(P.hyd)/100); /* al grammo, per difetto: non supera mai la sua parte */ I.tz={flour:tf,liquid:tf*TZ.ratio}; }
   if(!pl.pref){
-    const Tl=3*ddt-2*state.room-friction, room=state.room;
+    // la farina può essere più fredda o più calda della casa (state.flourT); se non la indichi, è come la casa
+    const room=state.room, fT0=state.flourT==null||!Number.isFinite(Number(state.flourT))?room:Number(state.flourT);
+    const Tl=3*ddt-room-fT0-friction;
     const tzL=I.tz?I.tz.liquid:0, others=I.egg+I.potato, free=I.water-tzL;
     I.tzT=null; I.coldExtras=false;
-    if(!tzL&&!others) I.waterT=Math.round(clamp(Tl,4,pl.warm?35:30));
+    if(!tzL&&!others){
+      I.waterT=Math.round(clamp(Tl,4,pl.warm?35:30));
+      // casa molto calda: sotto i 4 °C l'acqua di frigo non basta e una parte diventa ghiaccio tritato (ICE).
+      // Fondendo, il ghiaccio assorbe circa 80 calorie per grammo: conta come acqua a −80 °C.
+      if(Tl<4&&!P.S.bun){ const ice=roundG(I.water*Math.min(ICE.max,(4-Tl)/(4+ICE.melt))); if(ice>=5) I.ice=ice; }
+    }
     else {
       // Tl è la temperatura media che serve a tutta la parte liquida (latte libero, tangzhong, uova, patate),
       // pesata sulle masse. Se il latte libero è poco non basta a correggerla da solo (resta tra 4 e 35 °C):
@@ -1669,7 +1825,7 @@ function buildPrefermentPlan(pk,P,cfg,now){
   if(state.room<16||state.room>26) return fail(`L'impasto finale con prefermento è supportato solo tra 16 e 26 °C in casa.`);
   const hyd=biga?45:100;
   if(P.hyd-p.pct*hyd/100<5) return fail(`Resta troppo poca acqua per l'impasto finale: riduci la percentuale di prefermento o aumenta l'idratazione.`);
-  const bk=bakeInfo(cfg.oven,cfg.style), teglia=!!P.S.teglia, room=state.room;
+  const bk=bakeInfo(cfg.oven,cfg.style,modelOf(cfg)), teglia=!!P.S.teglia, room=state.room;
   const tFirst=state.dinner.getTime(), cottStart=tFirst-bk.per*MIN, stesDur=teglia?30:15, stesStart=cottStart-stesDur*MIN;
   // Stima iniziale da validare: più farina prefermentata accorcia l'appretto.
   const B=biga?q(1/fT(room)):q(clamp(1/fT(room),.75,2)), suggestedOut=prefermentRest(P,p,room,actual?actual.yp:undefined), A=p.out||suggestedOut;
@@ -2012,9 +2168,11 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 
 /* il mix si salva solo quando è la farina scelta, già sistemato per la categoria */
 function mixCfg(c){ return c.flour===`mix`?mixParts(c.flourMix,catOf(c.style)):null; }
+/* farina con il nome e modello di forno: si salvano nella ricetta solo se valgono ancora (vedi prodOf, modelOf) */
+function namedCfg(c){ const p=prodOf(c), m=modelOf(c), o={}; if(p&&p.id) o.flourProd=p.id; else if(p) o.flourProt=p.prot; if(m) o.ovenModel=m.id; return o; }
 function prefConfig(c){ const p=prefermentSettings(c); return {method:p.method,prefPct:p.pct,prefTemp:p.temp,prefHours:p.setHours,prefFridge:p.fridge,prefOut:p.out,prefAdd:p.add,prefKind:p.kind,prepMode:c.prepMode||`plan`,prepClock:c.prepClock||`08:00`,prepFrom:Number(c.prepFrom)||0,batch:clone(c.batch||{flour:0,water:0,yeast:0,started:0,cold:0})}; }
 function rememberForm(){
-  mem.last={...prefConfig(state),style:state.style,flour:state.flour,flourMix:clone(state.flourMix),oven:state.oven,yeast:state.yeast,mixer:state.mixer,n:state.n,tw:state.tw,th:state.th,tn:state.tn,room:state.room,fridge:state.fridge,plan:state.plan,nightOk:!!state.nightOk,warm:!!state.warm,dinner:+state.dinner};
+  mem.last={...prefConfig(state),style:state.style,flour:state.flour,flourMix:clone(state.flourMix),flourProd:state.flourProd||null,flourProt:state.flourProt??null,flourT:state.flourT??null,oven:state.oven,ovenModel:state.ovenModel||null,yeast:state.yeast,mixer:state.mixer,n:state.n,tw:state.tw,th:state.th,tn:state.tn,room:state.room,fridge:state.fridge,plan:state.plan,nightOk:!!state.nightOk,warm:!!state.warm,dinner:+state.dinner};
   persist();
 }
 /* le ultime scelte all'avvio: l'ora della cena solo se è ancora nel futuro */
@@ -2029,7 +2187,7 @@ function restoreForm(last){
    Vale solo se le impostazioni sono ancora quelle: cambiandole si prepara un piano nuovo.
    La preparazione non scade da sola: finisce con "Ho finito" o quando l'utente la interrompe. */
 const COOK_STORE=`lievita.cook`;
-function cookCfg(){ return {...prefConfig(state),style:state.style,flour:state.flour,flourMix:mixCfg(state),oven:state.oven,plan:state.plan,yeast:state.yeast,mixer:state.mixer,n:state.n,tw:state.tw,th:state.th,tn:state.tn,room:state.room,fridge:state.fridge,over:clone(state.over),dinner:+state.dinner,nightOk:!!state.nightOk,warm:!!state.warm}; }
+function cookCfg(){ return {...prefConfig(state),style:state.style,flour:state.flour,flourMix:mixCfg(state),flourProd:state.flourProd||null,flourProt:state.flourProt??null,flourT:state.flourT??null,oven:state.oven,ovenModel:state.ovenModel||null,plan:state.plan,yeast:state.yeast,mixer:state.mixer,n:state.n,tw:state.tw,th:state.th,tn:state.tn,room:state.room,fridge:state.fridge,over:clone(state.over),dinner:+state.dinner,nightOk:!!state.nightOk,warm:!!state.warm}; }
 function savedCook(){
   let s=null; try{ s=JSON.parse(localStorage.getItem(COOK_STORE)||`null`); }catch(e){}
   return s&&s.cfg&&Number.isFinite(s.t0)?s:null;
@@ -2038,7 +2196,7 @@ function savedCook(){
    quando il primo passaggio era già da fare. Aprirla prima solo per guardare non blocca il piano. */
 function cookBusy(s){ return !!s&&(Array.isArray(s.done)&&s.done.some(Boolean)||Number.isFinite(s.started)); }
 // le preparazioni salvate prima di nuove opzioni non le contengono
-function sameCookCfg(s){ const c=cookCfg(); for(const k of [`nightOk`,`warm`,`prepFrom`,`flourMix`]) if(!(k in s.cfg)) delete c[k]; return JSON.stringify(s.cfg)===JSON.stringify(c); }
+function sameCookCfg(s){ const c=cookCfg(); for(const k of [`nightOk`,`warm`,`prepFrom`,`flourMix`,`flourProd`,`flourProt`,`flourT`,`ovenModel`]) if(!(k in s.cfg)) delete c[k]; return JSON.stringify(s.cfg)===JSON.stringify(c); }
 function activeCook(){ const s=savedCook(); return cookBusy(s)&&sameCookCfg(s)?s:null; }
 function planNow(){ const s=activeCook(); return s?s.t0:Date.now(); }
 function resumeCook(){
@@ -2052,7 +2210,7 @@ function toLocalInput(d){ return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pa
 
 /* ---------- calcolo completo ---------- */
 let R=null;
-function snap(){ return {...prefConfig(state),style:state.style,flour:state.flour,flourMix:mixCfg(state),oven:state.oven,plan:R&&R.pk?R.pk:state.plan,yeast:state.yeast,mixer:state.mixer,over:clone(state.over),notes:clone(state.notes)}; }
+function snap(){ return {...prefConfig(state),style:state.style,flour:state.flour,flourMix:mixCfg(state),...namedCfg(state),oven:state.oven,plan:R&&R.pk?R.pk:state.plan,yeast:state.yeast,mixer:state.mixer,over:clone(state.over),notes:clone(state.notes)}; }
 
 function compute(){
   const now=planNow();
@@ -2083,8 +2241,13 @@ function compute(){
   if(!P.S.bun&&state.over.hyd!=null&&state.over.hyd>P.F.maxHyd) W.push({w:1,t:`Hai impostato il ${state.over.hyd}% di idratazione: con ${P.F.short} di solito si sta sotto il ${P.F.maxHyd}%. Si può fare, ma l'impasto sarà difficile da ${bread?`formare`:`stendere`}.`});
   if(P.O.maxT<350&&[`classica`,`contemporanea`,`canotto`].includes(state.style)) W.push({w:0,t:`Nel forno di casa non si arriva ai 430 °C della pizzeria: la pizza verrà buona ma diversa dall'originale.${state.oven!==`casa_acciaio`?` Con una piastra d'acciaio ti avvicini molto.`:``}`});
   if(pl.bk.warn) W.push({w:1,t:pl.bk.warn});
+  const om=modelOf(state);
+  if(!bread&&!P.S.teglia&&(state.oven===`fornetto`||om)){
+    // la pietra limita la pizza: 240 g su 31 cm, in proporzione all'area (ballMaxFor)
+    const bm=ballMaxFor(om), where=om?`Nel tuo ${om.brand} ${om.name} la pizza più grande è di circa ${om.pizza} cm`:`Nel fornetto la pietra è piccola (circa 31 cm)`;
+    if(P.ball>bm) W.push({w:0,t:`${where}: panetti da ${num(P.ball)} g danno pizze difficili da infornare. Meglio ${bm-40}–${bm} g.`});
+  }
   if(!bread&&state.oven===`fornetto`&&!P.S.teglia){
-    if(P.ball>240) W.push({w:0,t:`Nel fornetto la pietra è piccola (circa 31 cm): panetti da ${num(P.ball)} g danno pizze difficili da infornare. Meglio 200–240 g.`});
     if(P.hyd>65) W.push({w:0,t:`Nel fornetto un impasto oltre il 65% di idratazione tende ad attaccarsi alla pietra: usa poca semola sotto la pizza e infornala con decisione.`});
   }
   const night=steps.filter(s=>s.hands&&s.key!==`preriscaldo`&&nightAt(s.start));
@@ -2118,7 +2281,7 @@ function readyList(r){
   const step=k=>steps.find(s=>s.key===k), at=t=>`${dayLabel(t)} alle ${hm(t)}`;
   const actual=pl.pref&&pl.pref.actual;
   // farina: con un prefermento già fatto si pesa solo quella del rimpasto
-  const fl=actual?I.final.flour:I.flour, fname=flourInfo(state.flour,catOf(state.style)).name;
+  const fl=actual?I.final.flour:I.flour, fname=flourLabel(state);
   const pack=x=>{ const k=Math.ceil(x/1000); return k<=1?`un pacco da 1 kg basta`:`${k} pacchi da 1 kg`; };
   if(state.flour===`mix`){
     const cat=catOf(state.style);
@@ -2126,7 +2289,8 @@ function readyList(r){
   } else add(buy,`farina`,fname,g(fl),`${pack(fl+(bread?100:50))}, contando lo spolvero`);
   const liq=actual?I.final.water:I.water;
   if(bun) add(buy,`latte`,S.fat===`olio`?`Latte (anche vegetale, o metà acqua)`:`Latte intero`,g(liq),`un litro basta${liq>900?` appena: prendine due`:``}${I.tz?`; comprende quello del tangzhong`:``}`);
-  else add(buy,`acqua`,`Acqua`,g(liq),`del rubinetto va bene`);
+  else add(buy,`acqua`,`Acqua`,g(liq),I.ice?`fredda di frigo, di cui ${g(I.ice)} di ghiaccio tritato`:`del rubinetto va bene`);
+  if(I.ice) add(checks,`ghiaccio`,`Ghiaccio tritato pronto in freezer`,g(I.ice),`fa caldo: sostituisce una parte dell'acqua, così l'impasto non parte troppo caldo. Tritalo nel frullatore o in un sacchetto con il batticarne`);
   add(buy,`sale`,`Sale fino`,g(I.salt));
   const yTot=actual?I.final.yeast:I.yeast;
   if(yTot>0){
@@ -2181,7 +2345,12 @@ function readyList(r){
     if(oven===`casa_teglia`) add(tools,`teglia`,`Teglia da forno e carta forno`,``,`una pizza per teglia`);
     else add(tools,`pala`,`Pala per pizza`,``,oven===`casa_pietra`||oven===`casa_acciaio`?`o una teglia capovolta senza bordi`:``);
   }
-  if(oven===`portatile`) add(tools,`gas`,`Bombola del gas carica`,``,`controlla che basti per preriscaldo e cotture`);
+  if(oven===`portatile`){
+    // con il modello: il combustibile giusto (Karu e Roccbox vanno anche a legna, il Volt è elettrico)
+    const om=modelOf(state), fu=om?om.fuel:[`gas`];
+    if(fu[0]===`gas`) add(tools,`gas`,`Bombola del gas carica`,``,`controlla che basti per preriscaldo e cotture`);
+    else if(fu[0]===`legna`) add(tools,`legna`,`Legna secca in pezzi piccoli${fu.includes(`carbonella`)?` (o carbonella)`:``}`,``,`tanta da tenere la fiamma alta per tutta la cottura${fu.includes(`gas`)?`; oppure il bruciatore a gas`:``}`);
+  }
   if(oven===`legna`) add(tools,`legna`,`Legna secca`,``,`faggio, quercia o ulivo, per almeno 2 ore di fuoco`);
   if(oven===`legna`&&!bread) add(tools,`palino`,`Palino per girare la pizza`,``,`facoltativo`);
   if([`portatile`,`legna`].includes(oven)) add(tools,`infrarossi`,`Termometro a infrarossi`,``,`facoltativo, per misurare la platea`);
@@ -2280,7 +2449,7 @@ function autSplit(I){
 }
 function autolysisStep(pl,I){
   const sp=autSplit(I), s=pl.mixStart-pl.autLead*H;
-  const body=`<p>Solo farina e acqua, senza lievito né sale. Riposando, la farina beve l'acqua da sola e dopo impasti in metà tempo (si chiama autolisi).</p><ol><li>Tieni da parte <b>${g(sp.keep)}</b> d'acqua in un bicchiere: servirà per il lievito.</li><li>Versa il resto, <b>${g(sp.aut)}</b>, nella ciotola${state.mixer?` dell'impastatrice`:``} e aggiungi tutta la farina, <b>${g(I.flour)}</b>.</li><li>Mescola ${state.mixer?`con il gancio a velocità bassa`:`con una mano`} per 1–2 minuti, finché non resta farina asciutta. Non deve essere liscio.</li><li>Copri e lascia riposare <b>${AUTOLYSIS.rest} minuti</b>.</li></ol>`;
+  const body=`<p>Solo farina e acqua, senza lievito né sale. Riposando, la farina beve l'acqua da sola e dopo impasti in metà tempo (si chiama autolisi).</p><ol><li>Tieni da parte <b>${g(sp.keep)}</b> d'acqua in un bicchiere: servirà per il lievito.</li><li>Versa il resto, <b>${g(sp.aut)}</b>, nella ciotola${state.mixer?` dell'impastatrice`:``} e aggiungi tutta la farina, <b>${g(I.flour)}</b>.${I.ice?` Il ghiaccio va in questa parte: mescola finché si è sciolto.`:``}</li><li>Mescola ${state.mixer?`con il gancio a velocità bassa`:`con una mano`} per 1–2 minuti, finché non resta farina asciutta. Non deve essere liscio.</li><li>Copri e lascia riposare <b>${AUTOLYSIS.rest} minuti</b>.</li></ol>`;
   return {key:`autolisi`,title:`Mescola farina e acqua`,start:s,end:pl.mixStart,hands:true,timer:AUTOLYSIS.rest,body};
 }
 /* Impasto di pizza e pane diretti, in passi brevi. Con l'autolisi si parte dalla massa di farina e acqua,
@@ -2299,7 +2468,7 @@ function kneadHtml(P,I,o){
   } else {
     const free=I.water-(I.tz?I.tz.liquid:0), ys=yeastSol(I.yeast,free);
     if(ys) li.push(`Il lievito è troppo poco da pesare. Sciogli ${ys.G} g di lievito in ${ys.L} g d'acqua e usa <b>${ys.X} g</b> di questa soluzione (il resto non serve): l'acqua da aggiungere scende così a <b>${g(roundG(free-ys.W))}</b>.`);
-    li.push(`Nella ciotola${state.mixer?` dell'impastatrice`:``} versa l'acqua${sug} ${ys?`e la soluzione di lievito`:yeastIn(I)}${I.tz?`, poi ${tzTxt(I)} (dentro ci sono già ${g(I.tz.flour)} di farina e ${g(I.tz.liquid)} di liquido: sono nel tangzhong, non vanno aggiunti)`:``}.`);
+    li.push(`Nella ciotola${state.mixer?` dell'impastatrice`:``} versa l'acqua${I.ice?` con il ghiaccio`:``}${sug} ${ys?`e la soluzione di lievito`:yeastIn(I)}${I.tz?`, poi ${tzTxt(I)} (dentro ci sono già ${g(I.tz.flour)} di farina e ${g(I.tz.liquid)} di liquido: sono nel tangzhong, non vanno aggiunti)`:``}.`);
     li.push(state.mixer?`Aggiungi la farina e impasta con il gancio a velocità bassa per 4–5 minuti.`:`Aggiungi la farina e mescola con la mano finché non resta farina asciutta.`);
     li.push(`Aggiungi ${salt}.`);
   }
@@ -2444,7 +2613,8 @@ function weighStep(pl,P,I,mix){
     liq=I.water-(tz?tz.liquid:0); temp=I.waterT; ys=yeastSol(I.yeast,liq);
     const fw=I.flour-(tz?tz.flour:0), mn=mixNote(fw);
     it(g(fw),`di farina`,[tz?`quella che resta dopo il tangzhong`:``,mn?`${mn}: mescolale bene`:``].filter(Boolean).join(`; `));
-    it(g(liq),liqName,S.soft&&!bun?`se vuoi, metà può essere latte`:``);
+    if(I.ice){ it(g(liq-I.ice),`d'acqua fredda di frigo`); it(g(I.ice),`di ghiaccio tritato`,`pesalo per ultimo, appena tolto dal freezer`); }
+    else it(g(liq),liqName,S.soft&&!bun?`se vuoi, metà può essere latte`:``);
     if(I.egg>0){ const ne=I.egg/55; it(g(I.egg),`di uova sbattute`,ne<.8?`sbatti 1 uovo e pesane solo questa parte: il resto serve per spennellare`:`${ne<1.3?`circa 1 uovo`:ne<1.7?`1 uovo e 1 tuorlo`:`circa ${Math.round(ne)} uova`}: sbattile e pesa solo questa parte`); }
     if(I.potato>0) it(g(I.potato),`di patate lesse schiacciate`,I.coldExtras?`fredde di frigo`:`a temperatura di casa`);
     it(g(I.sugar),`di zucchero`,S.bread&&!bun?`o miele`:``);
@@ -3320,7 +3490,7 @@ const PAGES=[
   [`Casa`,`Che temperature hai?`,`La temperatura di casa e del frigo decide quanto lievito serve e quanto durano le attese.`],
   [`Forno`,`Con che forno cuoci?`,`Il forno cambia temperatura, tempi di cottura e come stendi la pizza.`],
   [`Impasto`,`Come impasti?`,`A mano o con l'impastatrice: cambiano la temperatura dell'acqua e i gesti da fare.`],
-  [`Ingredienti`,`Che ingredienti hai?`,`Non serve conoscere la “W”: basta scegliere la categoria più vicina a quello che hai in dispensa.`],
+  [`Ingredienti`,`Che ingredienti hai?`,`Cerca la tua farina per marca, oppure scegli il tipo più vicino a quella che hai in dispensa: non serve conoscere la “W”.`],
   [`Lievitazione`,`Quanta lievitazione?`,`Più tempo vuol dire più sapore, ma serve una farina che regga.`],
   [`Piano`,`Il tuo piano`,``]
 ];
@@ -3397,17 +3567,17 @@ function qtyHtml(){
     const P=params(state), fl=P.ball/(1+(P.hyd+P.salt+P.oil+P.sugar+P.egg+P.potato)/100);
     return `<div class="card"><div class="count-big"><span class="lbl">Quanti panini?</span><div class="stepper"><button type="button" data-step="-1" aria-label="Un panino in meno">−</button><output id="n-out">${state.n}</output><button type="button" data-step="1" aria-label="Un panino in più">+</button></div></div><div class="pizzas" id="pizzas">${ART.miniBun().repeat(Math.min(state.n,16))}</div>
       <div class="row"><label class="fld" for="bw">Peso di ogni panino, da crudo<input id="bw" type="number" inputmode="numeric" min="50" max="200" step="5" value="${P.ball}"><i>g</i></label></div>
-      <p class="hint">Ogni panino da ${g(P.ball)} richiede circa ${g(fl)} di farina e in forno diventa di circa ${S.diam}. ${S.flat?`Per lo smash burger bastano 70–90 g.`:`Per un burger da 150–180 g vanno bene 100–120 g; per lo smash 70–90 g.`}</p></div>`;
+      <p class="hint">Ogni panino da ${g(P.ball)} richiede circa ${g(fl)} di farina e in forno diventa di circa ${S.diam}. ${S.flat?`Per lo smash burger bastano 70–90 g.`:`Per un burger da 150–180 g vanno bene 100–120 g; per lo smash 70–90 g.`}</p>${byFlourBox()}</div>`;
   }
   if(S.bread){
     const P=params(state), fl=P.ball/(1+(P.hyd+P.salt+P.oil+P.sugar)/100);
     return `<div class="card"><div class="count-big"><span class="lbl">Quanti pani?</span><div class="stepper"><button type="button" data-step="-1" aria-label="Un pane in meno">−</button><output id="n-out">${state.n}</output><button type="button" data-step="1" aria-label="Un pane in più">+</button></div></div><div class="pizzas" id="pizzas">${ART.miniBread().repeat(Math.min(state.n,16))}</div>
       <div class="row"><label class="fld" for="bw">Peso di ogni pane, da crudo<input id="bw" type="number" inputmode="numeric" min="150" max="1500" step="50" value="${P.ball}"><i>g</i></label></div>
-      <p class="hint">Ogni ${breadUnit(S,1)} da ${g(P.ball)} richiede circa ${g(fl)} di farina. In cottura perde circa il 10–15% del peso.${S.shape===`stampo`?` Uno stampo da plumcake di 25–30 cm contiene 700–800 g di impasto.`:S.shape===`boule`?` In una pentola di ghisa da 24–26 cm sta bene un pane fino a circa 1 kg.`:``}</p></div>`;
+      <p class="hint">Ogni ${breadUnit(S,1)} da ${g(P.ball)} richiede circa ${g(fl)} di farina. In cottura perde circa il 10–15% del peso.${S.shape===`stampo`?` Uno stampo da plumcake di 25–30 cm contiene 700–800 g di impasto.`:S.shape===`boule`?` In una pentola di ghisa da 24–26 cm sta bene un pane fino a circa 1 kg.`:``}</p>${byFlourBox()}</div>`;
   }
   return S.teglia
     ?`<div class="card"><div class="row"><label class="fld" for="tw">Larghezza teglia<input id="tw" type="number" inputmode="numeric" min="15" max="60" value="${state.tw}"><i>cm</i></label><label class="fld" for="th">Lunghezza teglia<input id="th" type="number" inputmode="numeric" min="15" max="80" value="${state.th}"><i>cm</i></label><label class="fld" for="tn">Quante teglie<input id="tn" type="number" inputmode="numeric" min="1" max="6" value="${state.tn}"></label></div><p class="hint">Misura il fondo della teglia, non il bordo esterno. Una teglia da forno di casa è di solito circa 30×40 cm.</p></div>`
-    :`<div class="card"><div class="count-big"><span class="lbl">Quante pizze?</span><div class="stepper"><button type="button" data-step="-1" aria-label="Una pizza in meno">−</button><output id="n-out">${state.n}</output><button type="button" data-step="1" aria-label="Una pizza in più">+</button></div></div><div class="pizzas" id="pizzas">${ART.mini().repeat(Math.min(state.n,16))}</div><p class="hint">Calcola una pizza a persona: i panetti sono da circa ${S.ball} g.</p></div>`;
+    :`<div class="card"><div class="count-big"><span class="lbl">Quante pizze?</span><div class="stepper"><button type="button" data-step="-1" aria-label="Una pizza in meno">−</button><output id="n-out">${state.n}</output><button type="button" data-step="1" aria-label="Una pizza in più">+</button></div></div><div class="pizzas" id="pizzas">${ART.mini().repeat(Math.min(state.n,16))}</div><p class="hint">Calcola una pizza a persona: i panetti sono da circa ${params(state).ball} g.</p>${byFlourBox()}</div>`;
 }
 /* Come si organizza l'utente: dall'ora in cui è pronto (plan, day), da quando può iniziare (now, from)
    o da un prefermento già fatto (existing). Una sola scelta in alto, poi una sola scheda con i dettagli. */
@@ -3507,12 +3677,14 @@ function pgRoom(){
     <p class="temp-say" id="room-say">${tempSay(state.room)}</p>
     <div class="row"><label class="fld" for="fridge">Temperatura del frigo<input id="fridge" type="number" inputmode="numeric" min="1" max="10" value="${state.fridge}"><i>°C</i></label></div>
     <p class="hint">Non lo sai? La maggior parte dei frigoriferi sta tra 4 e 6 °C nel ripiano centrale.</p>
+    <div class="row"><label class="fld" for="flour-t">Temperatura della farina, se è diversa dalla casa<input id="flour-t" type="number" inputmode="numeric" min="0" max="35" placeholder="come la casa" value="${state.flourT??``}"><i>°C</i></label></div>
+    <p class="hint">Serve solo se la farina sta in un posto più freddo o più caldo della casa, come una cantina o un mobile vicino al forno: cambia la temperatura dell'acqua. Con il caldo, se l'acqua di frigo non basta, ti dico quanta sostituirne con ghiaccio tritato.</p>
   </div>`;
 }
 function pgOven(){
   return `  ${isBun()?`<p class="hint">I bun si cuociono su una teglia nel forno di casa, senza vapore: pietra e acciaio non servono.</p>`:isBread()?`<p class="hint">Per il pane serve vapore nei primi minuti di cottura: ti spiego come farlo con una teglia d'acqua sul fondo. Con la pentola di ghisa il vapore lo fa il pane da solo.</p>`:``}
   ${STYLES[state.style].ovens?`<p class="hint">Per ${STYLES[state.style].name.toLowerCase()} mostro solo i forni adatti: la forma non entra nella pentola di ghisa${state.style===`pugliese`?`, e il forno a legna è quello tradizionale`:``}.</p>`:``}
-  <div class="opts small">${Object.entries(OVENS).filter(([k,o])=>o.cats.includes(catOf(state.style))&&(!STYLES[state.style].ovens||STYLES[state.style].ovens.includes(k))).map(([k,o])=>opt(`oven`,k,k===state.oven,ART.oven(k),`<b>${o.name}</b>${o.sub?`<span class="ox">${o.sub}</span>`:``}<span class="ox">fino a ${o.maxT} °C</span>`)).join(``)}</div>`;
+  ${ovenModelHtml()}<div class="opts small">${Object.entries(OVENS).filter(([k,o])=>o.cats.includes(catOf(state.style))&&(!STYLES[state.style].ovens||STYLES[state.style].ovens.includes(k))).map(([k,o])=>opt(`oven`,k,k===state.oven,ART.oven(k),`<b>${o.name}</b>${o.sub?`<span class="ox">${o.sub}</span>`:``}<span class="ox">fino a ${o.maxT} °C</span>`)).join(``)}</div>`;
 }
 function pgMixer(){
   return `<div class="opts two">${opt(`mixer`,`false`,!state.mixer,ART.mixer(false),`<b>A mano</b><span class="od">Bastano una ciotola e 10 minuti di pazienza.</span>`)}${opt(`mixer`,`true`,state.mixer,ART.mixer(true),`<b>Con l'impastatrice</b><span class="od">Più comodo con gli impasti molto idratati.</span>`)}</div>`;
@@ -3577,13 +3749,95 @@ function mixEditorHtml(){
     <div class="sub">Mix consigliati</div><div class="mix-presets">${presets}</div>
     <p class="hint">Mescola bene le farine prima di usarle. I numeri del mix sono stimati dalle farine che lo compongono: guarda sempre l'impasto.</p>`;
 }
+/* ---------- farina per marca (pagina Ingredienti, dal 3 dicembre 2026) ----------
+   Si cerca la farina per marca o nome tra quelle dell'elenco (FLOUR_PRODUCTS), oppure si inseriscono le proteine del
+   pacco. Senza nome resta la scelta per tipo (le schede sotto). */
+const normTxt=x=>String(x).toLowerCase().normalize(`NFD`).replace(/[̀-ͯ]/g,``);
+const prodsFor=cat=>FLOUR_PRODUCTS.filter(p=>FLOURS[p.k].cats.includes(cat));
+const TYPE_BADGE={'00':`00`,'0':`0`,'1':`1`,integrale:`Int.`,semola:`Sem.`};
+/* va bene per lo stile scelto? troppo debole, oppure va bene ma con meno acqua */
+function prodVerdict(F,S){
+  if(S.minLevel&&F.level<S.minLevel) return [`warn`,`troppo debole`,`Per ${S.name.toLowerCase()} serve una farina più forte.`];
+  if(!S.bun&&S.hyd>F.maxHyd) return [`warn`,`con meno acqua`,`${S.name} vuole il ${S.hyd}% d'acqua: con questa farina scendo al ${F.maxHyd}%.`];
+  return [``,`adatta`,`Va bene per ${S.name.toLowerCase()}.`];
+}
+function prodListHtml(){
+  const cat=catOf(state.style), S=STYLES[state.style], cur=prodOf(state);
+  const q=normTxt(ui.fq||``).split(/\s+/).filter(Boolean);
+  const L=prodsFor(cat).filter(p=>{ const t=normTxt(`${p.brand} ${p.name} ${p.type} tipo ${p.type} ${p.k===`forte`?`manitoba forte`:``}`); return q.every(w=>t.includes(w)); });
+  if(!L.length) return `<p class="hint">Nessuna farina trovata. Prova con la sola marca, oppure usa le proteine scritte sul pacco qui sotto.</p>`;
+  return `<div class="fprods">${L.map(p=>{ const F=prodFlour(p,cat), [w,v]=prodVerdict(F,S), on=!!cur&&cur.id===p.id;
+    return `<button type="button" class="fprod${on?` on`:``}" data-fprod="${p.id}" aria-pressed="${on}"><span class="fp-type" aria-hidden="true">${TYPE_BADGE[p.type]||``}</span><span class="fp-b"><b>${esc(p.brand)} ${esc(p.name)}</b><span>${esc(F.sub)}</span></span><em class="tag${w?` warn`:``}">${v}</em></button>`; }).join(``)}</div>`;
+}
+function prodCardHtml(){
+  const p=prodOf(state); if(!p) return ``;
+  const cat=catOf(state.style), F=prodFlour(p,cat), S=STYLES[state.style], [w,,say]=prodVerdict(F,S);
+  return `<div class="fsel"><div class="fsel-h"><b>${esc(prodName(p))}</b>${p.est?`<em class="tag">stima</em>`:``}</div>
+    <ul><li>Forza: <b>${esc(F.sub)}</b></li>${S.bun?``:`<li>Acqua: fino al <b>${F.maxHyd}%</b> circa</li>`}${S.bread?``:`<li>Lievitazione: fino a <b>${F.maxH} ore</b>${p.h?` (lo dice il mulino)`:``}</li>`}<li${w?` class="warn"`:``}>${esc(say)}</li></ul>
+    ${p.est?`<p class="hint">Dalle proteine si stima la forza, non si misura: per stare tranquilli la stima è prudente. Guarda sempre l'impasto.</p>`:p.src?`<a class="ext" href="${esc(p.src)}" target="_blank" rel="noopener">Scheda del mulino ↗</a>`:``}</div>`;
+}
+/* proteine del pacco: che farina sarebbe */
+function protSay(v){
+  if(!(v>=PROT_MIN&&v<=PROT_MAX)) return `Scrivi un numero tra ${PROT_MIN} e ${PROT_MAX}.`;
+  const k=kFromW(wFromProt(v)), F=FLOURS[k];
+  return `Con ${num(v,1)} g di proteine la tratto come ${({debole:`una farina debole`,media:`una farina media, da pizza`,forte:`una farina forte, tipo Manitoba`})[k]}: regge fino al ${F.maxHyd}% d'acqua e ${F.maxH} ore di lievitazione.`;
+}
+function flourPickHtml(){
+  const cat=catOf(state.style), pv=state.flourProt;
+  return `<div class="card fpick"><h4 class="card-t">Cerca la tua farina</h4>
+    <label class="fld" for="fsearch">Marca o nome<input id="fsearch" type="search" autocomplete="off" placeholder="Es. Caputo, Manitoba, Petra" value="${esc(ui.fq||``)}"></label>
+    <div id="fresults">${prodListHtml()}</div>
+    <div id="fsel">${prodCardHtml()}</div>
+    <details class="fprot"${pv!=null?` open`:``}><summary>Non la trovi? Usa le proteine scritte sul pacco</summary>
+      <p class="hint">Nella tabella dei valori nutrizionali cerca “Proteine”, in grammi per 100 g. Vale per le farine bianche (00, 0, Manitoba)${cat===`pizza`?``:`: per tipo 1, integrale e semola scegli il tipo qui sotto`}.</p>
+      <div class="row prot-row"><label class="fld" for="fprot">Proteine per 100 g<input id="fprot" type="number" inputmode="decimal" min="${PROT_MIN}" max="${PROT_MAX}" step="0.1" placeholder="Es. 12,5" value="${pv??``}"><i>g</i></label><button type="button" class="btn" id="fprot-ok">Usa questo valore</button></div>
+      <p class="hint" id="fprot-say">${pv!=null?esc(protSay(pv)):`Più proteine di solito vuol dire una farina più forte, ma non sempre: è una stima.`}</p>
+    </details>
+    <p class="hint">Mancano marche importanti? Per ora ci sono solo farine con W o proteine dichiarate dal mulino; le altre arriveranno.</p></div>`;
+}
+/* ---------- forno per marca e modello (pagina Forno) ---------- */
+function ovenModelHtml(){
+  if(catOf(state.style)!==`pizza`) return ``;
+  const S=STYLES[state.style], ok=k=>OVENS[k].cats.includes(`pizza`)&&(!S.ovens||S.ovens.includes(k));
+  const L=OVEN_MODELS.filter(m=>ok(m.k)), m=modelOf(state), brands=[...new Set(L.map(x=>x.brand))];
+  const fuels=x=>x.fuel.map(f=>FUEL_LBL[f]).join(`, `);
+  const sel=`<label class="fld" for="oven-model">Marca e modello, se lo sai<select id="oven-model"><option value="">Non è tra questi, o non lo so</option>${brands.map(b=>`<optgroup label="${esc(b)}">${L.filter(x=>x.brand===b).map(x=>`<option value="${x.id}"${m&&m.id===x.id?` selected`:``}>${esc(b)} ${esc(x.name)} (${fuels(x)})</option>`).join(``)}</optgroup>`).join(``)}</select></label>`;
+  const info=m?`<div class="fsel"><div class="fsel-h"><b>${esc(m.brand)} ${esc(m.name)}</b><em class="tag">${hotElectric(m)?`elettrico ad alta temperatura`:esc(OVENS[m.k].name)}</em></div><ul><li>Combustibile: <b>${fuels(m)}</b></li><li>Fino a <b>${m.maxT} °C</b></li><li>Pizza fino a circa <b>${m.pizza} cm</b>: panetti fino a ${ballMaxFor(m)} g</li>${m.sep!=null?`<li>${m.sep?`Resistenza sopra e sotto regolabili a parte`:`Un solo termostato per sopra e sotto`}</li>`:``}${m.set&&m.set.tonda?`<li>Il produttore consiglia per la tonda: sopra ${m.set.tonda[0]} °C, sotto ${m.set.tonda[1]} °C</li>`:``}${hotElectric(m)?`<li>Arriva alle temperature di un forno a gas: uso i suoi tempi di cottura, senza fiamma</li>`:``}</ul>${m.src?`<a class="ext" href="${esc(m.src)}" target="_blank" rel="noopener">Pagina del produttore ↗</a>`:``}</div>`
+    :`<p class="hint">Se il tuo forno per pizza è in elenco, adatto temperatura, grandezza della pizza e consigli di cottura. Altrimenti scegli il tipo qui sotto.</p>`;
+  return `<div class="card">${sel}${info}</div><h3 class="sect">${m?`Il tipo di forno`:`Oppure scegli il tipo di forno`}</h3>`;
+}
+/* ---------- quantità dalla farina che hai (pagina Quando) ----------
+   Dai kg di farina: quanti panetti (o pani) escono con il peso scelto, oppure tutti uguali usando tutta la farina. */
+function byFlourOpts(kg){
+  const S=STYLES[state.style], P=params(state);
+  const fac=1+(P.hyd+P.salt+P.oil+P.sugar+P.egg+P.potato)/100, dough=kg*1000*fac/1.02, ball=P.ball;
+  const lo=S.bun?50:S.bread?150:Math.round(S.ball*.8), hi=S.bun?200:S.bread?1500:Math.round(S.ball*1.2);
+  const out=[], n1=Math.floor(dough/ball);
+  if(n1>=1&&n1<=30) out.push({n:n1,ball,left:Math.round((dough-n1*ball)*1.02/fac)});
+  const n2=Math.max(1,Math.round(dough/ball)), b2=Math.floor(dough/n2/5)*5;
+  if(n2<=30&&b2>=lo&&b2<=hi&&!(n2===n1&&b2===ball)) out.push({n:n2,ball:b2,left:0});
+  return out;
+}
+function byFlourHtml(){
+  const kg=ui.flourKg||1, S=STYLES[state.style], u=S.bun?[`panino`,`panini`]:S.bread?[breadUnit(S,1),breadUnit(S,2)]:[`panetto`,`panetti`];
+  const L=byFlourOpts(kg);
+  if(!L.length) return `<p class="hint">Con ${num(kg,2)} kg di farina non si arriva al peso scelto: aumenta la farina.</p>`;
+  return `<div class="dchips">${L.map(o=>`<button type="button" class="dchip" data-byflour-n="${o.n}" data-byflour-ball="${o.ball}"><b>${o.n} ${o.n>1?u[1]:u[0]} da ${o.ball} g</b><span>${o.left>20?`Avanzano circa ${g(o.left)} di farina`:`Usi tutta la farina`}</span></button>`).join(``)}</div><p class="hint">Tocca una scelta per usarla. Nel peso c'è già un 2% in più per l'impasto che resta sulle mani e nella ciotola.</p>`;
+}
+function byFlourBox(){
+  if(STYLES[state.style].teglia) return ``;
+  return `<details class="byflour"${ui.byFlourOpen?` open`:``}><summary>Parti dalla farina che hai</summary>
+    <label class="fld fld-inline" for="flour-kg">Farina da usare<input id="flour-kg" type="number" inputmode="decimal" min="0.25" max="10" step="0.25" value="${ui.flourKg||1}"><i>kg</i></label>
+    <div id="byflour-out">${byFlourHtml()}</div></details>`;
+}
 function pgIngr(){
   const cat=catOf(state.style), info=cat===`bun`?INFO.bunFlour:cat===`pane`?INFO.breadFlour:INFO.flour;
-  return `<div class="opts">${Object.keys(FLOURS).filter(k=>FLOURS[k].cats.includes(cat)).map(k=>{
+  const named=prodOf(state);
+  return `${flourPickHtml()}<h3 class="sect">${named?`Il tipo di farina`:`Oppure scegli il tipo di farina`}</h3><div class="opts">${Object.keys(FLOURS).filter(k=>FLOURS[k].cats.includes(cat)).map(k=>{
     if(k===`mix`){ const M=mixFlour(state.flourMix,cat); return opt(`flour`,k,k===state.flour,ART.flour(k,cat,M.level),`<span class="ot"><b>Mix di farine</b><em class="tag">lo componi tu</em></span><span class="ox" id="mix-label">${M.label}</span><span class="od">${cat===`pizza`?`Due farine insieme`:`Due o tre farine insieme`}: unisci forza, sapore e colore. Ci sono anche mix consigliati.</span>${pc(info[k])}`); }
-    const f=flourInfo(k,cat); return opt(`flour`,k,k===state.flour,ART.flour(k,cat),`<span class="ot"><b>${f.name}</b>${cat!==`pizza`&&STYLES[state.style].flour===k?`<em class="tag">consigliata</em>`:``}</span><span class="ox">${f.sub}</span><span class="od">${f.ex}</span>${pc(info[k])}`);}).join(``)}</div>
+    const f=flourInfo(k,cat); return opt(`flour`,k,k===state.flour&&!named,ART.flour(k,cat),`<span class="ot"><b>${f.name}</b>${cat!==`pizza`&&STYLES[state.style].flour===k?`<em class="tag">consigliata</em>`:``}</span><span class="ox">${f.sub}</span><span class="od">${f.ex}</span>${pc(info[k])}`);}).join(``)}</div>
   ${state.flour===`mix`?`<div class="card mixbox" id="mixbox">${mixEditorHtml()}</div>`:``}
-  <p class="hint">Sul pacco trovi la “W” o le ore di lievitazione consigliate: scegli la categoria più vicina.</p>
+  <p class="hint">Sul pacco trovi la “W” o le ore di lievitazione consigliate: scegli la categoria più vicina.${named?` Scegliendo un tipo, il nome della farina si toglie.`:``}</p>
   <h3 class="sect">Che lievito hai?</h3>
   <div class="opts two">${opt(`yeast`,`fresco`,state.yeast===`fresco`,ART.yeast(`fresco`),`<b>Lievito di birra fresco</b><span class="od">Il cubetto da 25 g del banco frigo.</span>`)}${opt(`yeast`,`secco`,state.yeast===`secco`,ART.yeast(`secco`),`<b>Lievito secco</b><span class="od">La bustina da 7 g. Ne serve circa un terzo del fresco.</span>`)}</div>`;
 }
@@ -3821,7 +4075,7 @@ function renderOut(){
   if(state.link){ const r=mem.recipes.find(x=>x.id===state.link.id); if(r){ linked=`<div class="linked"><span>Stai usando <b>${esc(r.name)}</b> · versione ${state.link.v+1}</span>${isDirty()?`<span class="dirty">modifiche non salvate</span>`:``}<button type="button" class="linkbtn" id="unlink">Scollega</button></div>`; } else state.link=null; }
   const ylbl=state.yeast===`secco`?`Lievito secco`:`Lievito di birra fresco`;
   const bun=!!S.bun, bunOil=S.fat===`olio`;
-  const rows=[[`Farina`,g(I.flour),`100%`],[`${bun?(bunOil?`Latte (o metà acqua)`:`Latte intero`):`Acqua`}${pl.pref?``:` <small>a circa ${I.waterT} °C${I.tz?`, tangzhong a parte`:``}</small>`}`,g(I.water),num(P.hyd)+`%`],[`Sale`,g(I.salt),num(P.salt)+`%`],[ylbl,gy(I.yeast),num(I.ypct,2)+`%`]];
+  const rows=[[`Farina${prodOf(state)?` <small>${esc(flourLabel(state))}</small>`:``}`,g(I.flour),`100%`],[`${bun?(bunOil?`Latte (o metà acqua)`:`Latte intero`):`Acqua`}${pl.pref?``:I.ice?` <small>fredda di frigo, di cui ${g(I.ice)} di ghiaccio tritato</small>`:` <small>a circa ${I.waterT} °C${I.tz?`, tangzhong a parte`:``}</small>`}`,g(I.water),num(P.hyd)+`%`],[`Sale`,g(I.salt),num(P.salt)+`%`],[ylbl,gy(I.yeast),num(I.ypct,2)+`%`]];
   if(I.egg>0) rows.push([`Uova intere sbattute <small>${I.egg<44?`da un uovo sbattuto, pesato`:`circa ${num(I.egg/55,1)} uova da 55 g`}</small>`,g(I.egg),num(P.egg)+`%`]);
   if(I.potato>0) rows.push([`Patate lesse schiacciate`,g(I.potato),num(P.potato)+`%`]);
   if(I.oil>0) rows.push([bun?(bunOil?`Olio`:`Burro morbido`):S.soft?`Olio o burro morbido`:`Olio extravergine`,g(I.oil),num(P.oil)+`%`]);
@@ -3851,7 +4105,7 @@ function renderOut(){
       <div class="hero">
         <div class="times"><div><span class="lbl">Inizi</span><span class="big">${hm(pl.begin??pl.mixStart)}</span><div class="meta">${dayLabel(pl.begin??pl.mixStart)}</div></div><div><span class="lbl">${bread?readyLbl():`Prima pizza`}</span><span class="big">${hm(pl.tFirst)}</span><div class="meta">${dayLabel(pl.tFirst)}</div></div></div>
         <div class="art-h">${ART.style(state.style,state.oven)}</div>
-        <div class="meta">${qty} · ${OVENS[state.oven].name}</div>
+        <div class="meta">${qty} · ${ovenOf(state).name}</div>
       </div>
       ${runBanner()}
       <div class="actions">
@@ -3868,7 +4122,7 @@ function renderOut(){
       <div class="panel"><h3>Cosa aspettarti</h3><p class="why" style="margin-top:0">${outlook()}</p>${pc(exp)}</div>
       ${W.length?`<ul class="alerts">${W.map(w=>`<li class="${w.w?`warn`:``}">${w.t}</li>`).join(``)}</ul>`:``}
       <div class="panel"><h3>Le tue scelte</h3><ul class="choices">
-        ${choice(bun?`Bun`:bread?`Pane`:`Pizza`,S.name,PG.cosa)}${choice(`Quantità`,qty,PG.quando)}${choice(`In casa`,state.room+` °C`,PG.casa)}${choice(`Forno`,OVENS[state.oven].name,PG.forno)}${choice(`Impasto`,state.mixer?`con l'impastatrice`:`a mano`,PG.impasto)}${choice(`Farina`,flourInfo(state.flour,catOf(state.style)).name,PG.ingr)}${choice(`Lievitazione`,PLANS[R.pk].name,PG.lievit)}${bread?``:choice(`Metodo`,METHODS[state.method]+(pl.pref?` · ${num(pl.pref.pct)}% della farina`:``),PG.lievit)}
+        ${choice(bun?`Bun`:bread?`Pane`:`Pizza`,S.name,PG.cosa)}${choice(`Quantità`,qty,PG.quando)}${choice(`In casa`,state.room+` °C`,PG.casa)}${choice(`Forno`,ovenOf(state).name,PG.forno)}${choice(`Impasto`,state.mixer?`con l'impastatrice`:`a mano`,PG.impasto)}${choice(`Farina`,flourLabel(state),PG.ingr)}${choice(`Lievitazione`,PLANS[R.pk].name,PG.lievit)}${bread?``:choice(`Metodo`,METHODS[state.method]+(pl.pref?` · ${num(pl.pref.pct)}% della farina`:``),PG.lievit)}
       </ul></div>
     </div>
     <div class="col"><div class="panel"><h3>Passaggi</h3><ol class="timeline">${tl}</ol></div>${bun?bunSecretsHtml(S,P):bread?breadSecretsHtml(S):``}</div>
@@ -3885,8 +4139,8 @@ function overLbl(o,S){
   return OVER_LBL[o];
 }
 const OVER_LBL={tz:[`il tangzhong`,`Tangzhong`,``],egg:[`le uova`,`Uova`,`%`],potato:[`le patate`,`Patate lesse`,`%`],sugar:[`lo zucchero`,`Zucchero`,`%`],hyd:[`l'idratazione`,`Idratazione`,`%`],salt:[`il sale`,`Sale`,`%`],oil:[`l'olio`,`Olio`,`%`],ball:[`il peso del panetto`,`Peso panetto`,` g`],gcm2:[`l'impasto per cm²`,`Impasto per cm²`,` g`]};
-const KEY_LBL={style:`lo stile`,flour:`la farina`,flourMix:`il mix di farine`,plan:`la lievitazione`,oven:`il forno`,yeast:`il lievito`,mixer:`il modo di impastare`,method:`il metodo`,prefPct:`la percentuale di prefermento`,prefTemp:`la temperatura del prefermento`,prefHours:`le ore del prefermento`,prefFridge:`le ore in frigo`,prefOut:`le ore finali fuori frigo`,prefAdd:`il lievito al rimpasto della biga`,prefKind:`il tipo di biga`,prepMode:`quando prepari`,prepClock:`l’ora da cui puoi iniziare`,batch:`il prefermento già fatto`,reset:`le percentuali`};
-function cfgNow(){ return {...prefConfig(state),style:state.style,flour:state.flour,flourMix:clone(state.flourMix),oven:state.oven,plan:state.plan,yeast:state.yeast,mixer:state.mixer,over:clone(state.over),n:state.n}; }
+const KEY_LBL={style:`lo stile`,flour:`la farina`,flourProd:`la farina`,flourProt:`la farina`,ovenModel:`il forno`,flourMix:`il mix di farine`,plan:`la lievitazione`,oven:`il forno`,yeast:`il lievito`,mixer:`il modo di impastare`,method:`il metodo`,prefPct:`la percentuale di prefermento`,prefTemp:`la temperatura del prefermento`,prefHours:`le ore del prefermento`,prefFridge:`le ore in frigo`,prefOut:`le ore finali fuori frigo`,prefAdd:`il lievito al rimpasto della biga`,prefKind:`il tipo di biga`,prepMode:`quando prepari`,prepClock:`l’ora da cui puoi iniziare`,batch:`il prefermento già fatto`,reset:`le percentuali`};
+function cfgNow(){ return {...prefConfig(state),style:state.style,flour:state.flour,flourMix:clone(state.flourMix),flourProd:state.flourProd||null,flourProt:state.flourProt??null,oven:state.oven,ovenModel:state.ovenModel||null,plan:state.plan,yeast:state.yeast,mixer:state.mixer,over:clone(state.over),n:state.n}; }
 /* Cambiando stile si può passare dalla pizza al pane e viceversa: farina, forno, metodo e quantità
    si adattano alla nuova categoria. Tra due pani si passa alla farina consigliata per quel pane. */
 function switchStyle(v){
@@ -3902,8 +4156,20 @@ function switchStyle(v){
     if(!OVENS[state.oven].cats.includes(`pizza`)) state.oven=`casa_acciaio`;
     state.plan=null; state.n=CAT_DEF.pizza.n;
   }
+  // farina con il nome e modello di forno restano solo se valgono ancora per la nuova categoria
+  const st={...state,style:v}; if(!prodOf(st)){ state.flourProd=null; state.flourProt=null; } if(!modelOf(st)) state.ovenModel=null;
+}
+/* le scelte di farina e forno toccano più campi insieme: la categoria, il nome, le proteine, il modello */
+function choicePatch(c,from){
+  if(c.k===`flour`) return {flour:c.v,flourProd:null,flourProt:null};
+  if(c.k===`flourProd`){ const p=prodById(c.v); return p?{flour:p.k,flourProd:p.id,flourProt:null}:{flourProd:null}; }
+  if(c.k===`flourProt`) return c.v==null?{flourProt:null}:{flour:kFromW(wFromProt(c.v)),flourProd:null,flourProt:c.v};
+  if(c.k===`oven`){ const m=modelOf({...from,oven:c.v}); return {oven:c.v,ovenModel:m?m.id:null}; }
+  if(c.k===`ovenModel`){ const m=OVEN_MODELS.find(x=>x.id===c.v); return m?{oven:m.k,ovenModel:m.id}:{ovenModel:null}; }
+  return null;
 }
 function applyChange(c){
+  const cp=choicePatch(c,state); if(cp){ Object.assign(state,cp); return; }
   if(c.k===`prepMode`&&c.v===`from`&&!(state.prepFrom>Date.now())) state.prepFrom=nextQuarter(Date.now());
   if(c.k===`batch`){ state.batch={...state.batch,[c.o]:c.v}; }
   else if(c.k===`over`){ if(c.v==null) delete state.over[c.o]; else state.over[c.o]=c.v; }
@@ -3926,18 +4192,21 @@ function explain(c,P0,P1,keep){
     else t.push(`${cross?`Torni alla pizza. `:``}Idratazione, sale, olio e peso dei panetti passano ai valori consigliati per la ${B.name.toLowerCase()}${reset}.`);
     return {t,pc:INFO.style[b]}; }
   const cat=catOf(state.style);
-  if(c.k===`flour`||c.k===`flourMix`){ const F0=flourOf(keep),F1=flourOf({...keep,[c.k]:c.v});
+  if([`flour`,`flourMix`,`flourProd`,`flourProt`].includes(c.k)){ const cp=choicePatch(c,keep), nk=cp&&cp.flour||c.v, F0=flourOf(keep),F1=flourOf({...keep,...(cp||{[c.k]:c.v})});
+    if(F1.prod) t.push(F1.prod.est?`Dalle proteine la tratto come una farina ${strengthLabel(F1.level).toLowerCase()}, con i numeri di quella categoria. È una stima: le proteine da sole non bastano a dire quanto è forte una farina.`:`${F1.name}: ${F1.sub}. Uso questi dati del mulino per idratazione massima e ore di lievitazione.`);
     if(c.k===`flourMix`){ const L=F1.parts.map(p=>`${partName(p.k,cat)}: ${FLOURS[p.k].why.charAt(0).toLowerCase()+FLOURS[p.k].why.slice(1)}`); t.push(`Nel nuovo mix: ${L.join(`; `)}.`); }
     if(cat===`bun`){
       t.push(F1.level<F0.level?`${c.k===`flourMix`?`Un mix più debole`:`Una farina più debole`} regge meno burro e uova: i panini crescono meno e si allargano. Il latte resta lo stesso, quindi l'impasto sarà più appiccicoso.`:`${c.k===`flourMix`?`Un mix più forte`:`Una farina più forte`} regge meglio burro e uova: i panini crescono più alti e la mollica è più filante, ma l'impasto va lavorato più a lungo.`);
-      return {t,pc:c.k===`flourMix`?null:INFO.bunFlour[b]}; }
+      return {t,pc:c.k===`flourMix`?null:INFO.bunFlour[nk]}; }
     t.push(`${c.k===`flourMix`?`Il nuovo mix`:`La nuova farina`} regge fino a ${F1.maxH} ore di lievitazione e al ${F1.maxHyd}% di acqua (${c.k===`flourMix`?`quello`:`quella`} di prima: ${F0.maxH} ore e ${F0.maxHyd}%).`);
     if(cat===`pane`) t.push(F1.level<F0.level?`${c.k===`flourMix`?`Un mix più debole`:`Una farina più debole`} rende rischiose le lievitazioni lunghe e gli impasti molto bagnati: il pane si allarga invece di crescere. Se serve, abbasso l'idratazione.`:`${c.k===`flourMix`?`Un mix più forte`:`Una farina più forte`} regge lievitazioni più lunghe e impasti più bagnati: il pane cresce di più, con una mollica più aperta.`);
     else t.push(F1.level<F0.level?`${c.k===`flourMix`?`Un mix più debole`:`Una farina più debole`} rende rischiose le lievitazioni lunghe: l'impasto può cedere e diventare appiccicoso. Se serve, abbasso l'idratazione.`:`${c.k===`flourMix`?`Un mix più forte`:`Una farina più forte`} regge impasti più lunghi e più idratati, ma con lievitazioni brevi dà una pizza più gommosa.`);
-    return {t,pc:c.k===`flourMix`?null:(cat===`pane`?INFO.breadFlour:INFO.flour)[b]}; }
+    return {t,pc:c.k===`flourMix`?null:(cat===`pane`?INFO.breadFlour:INFO.flour)[nk]}; }
   if(c.k===`plan`){ t.push(`Cambiano l'ora di inizio e la dose di lievito: con più ore ne serve meno, con meno ore ne serve di più.`); return {t,pc:(cat===`bun`?INFO.bunPlan:cat===`pane`?INFO.breadPlan:INFO.plan)[b]}; }
-  if(c.k===`oven`){ const O0=OVENS[a],O1=OVENS[b];
-    t.push(`Cambiano accensione (${O1.preheat} minuti invece di ${O0.preheat}) e tempi di cottura: il nuovo forno arriva a circa ${O1.maxT} °C.`);
+  if(c.k===`oven`||c.k===`ovenModel`){ const O0=ovenOf(keep),O1=ovenOf({...keep,...choicePatch(c,keep)});
+    if(O1.model) t.push(`Uso i dati del tuo ${O1.name}: fino a ${O1.maxT} °C, pizza fino a circa ${O1.model.pizza} cm, ${O1.model.fuel.map(f=>FUEL_LBL[f]).join(` o `)}.`);
+    if(choicePatch(c,keep).oven!==keep.oven) t.push(`Cambiano accensione (${O1.preheat} minuti invece di ${O0.preheat}) e tempi di cottura: il nuovo forno arriva a circa ${O1.maxT} °C.`);
+    else if(!O1.model) t.push(`Tempi e temperature tornano quelli generali per ${OVENS[keep.oven].name.toLowerCase()}.`);
     if((O0.maxT<350)!==(O1.maxT<350)&&P0.oil!==P1.oil) t.push(O1.maxT<350?`Nel forno di casa la cottura è più lunga: aggiungo un po' d'olio perché il cornicione non si secchi.`:`Con un forno così caldo l'olio non serve più e può bruciare: lo tolgo.`);
     return {t}; }
   if(c.k===`yeast`){ t.push(b===`secco`?`Il lievito secco è circa un terzo del fresco: la dose si divide per 3. Scioglilo nell'acqua prima di aggiungere la farina.`:`Il lievito fresco è circa tre volte il secco: la dose si moltiplica per 3. Sbriciolalo nell'acqua e mescola finché si scioglie.`); return {t}; }
@@ -3959,7 +4228,8 @@ function explain(c,P0,P1,keep){
   return {t};
 }
 function requestChange(c){
-  const same=c.k===`flourMix`?sameMix(mixParts(state.flourMix,catOf(state.style)),mixParts(c.v,catOf(state.style))):c.k===`batch`?state.batch[c.o]===c.v:c.k===`over`?(c.v==null?state.over[c.o]==null:state.over[c.o]===c.v):c.k===`reset`?!Object.keys(state.over).length:state[c.k]===c.v;
+  const cpS=choicePatch(c,state);
+  const same=cpS?Object.keys(cpS).every(k=>(state[k]??null)===(cpS[k]??null)):c.k===`flourMix`?sameMix(mixParts(state.flourMix,catOf(state.style)),mixParts(c.v,catOf(state.style))):c.k===`batch`?state.batch[c.o]===c.v:c.k===`over`?(c.v==null?state.over[c.o]==null:state.over[c.o]===c.v):c.k===`reset`?!Object.keys(state.over).length:state[c.k]===c.v;
   if(same) return;
   if(c.k===`plan`&&R&&!R.none&&R.pk===c.v){ state.plan=c.v; renderAll(); return; }
   const ask=[`batch`,`prefPct`,`prefTemp`,`prefHours`,`prefFridge`,`prefOut`,`prefAdd`,`prefKind`].includes(c.k)||c.k===`over`||c.k===`reset`||ui.reviewed||!!state.link;
@@ -3974,7 +4244,8 @@ function requestChange(c){
   else if(c.k===`over`){ const L=overLbl(c.o,STYLES[state.style]); title=`Vuoi cambiare ${L[0]}?`; from=num(P0[c.o],2)+L[2]; to=num(P1[c.o],2)+L[2]; }
   else if(c.k===`reset`){ title=`Tornare ai valori dello stile?`; }
   else if(c.k===`flourMix`){ const cat=catOf(state.style); title=`Vuoi cambiare il mix di farine?`; from=mixFlour(keep.flourMix,cat).label; to=mixFlour(c.v,cat).label; }
-  else if(c.k===`flour`){ const cat=catOf(state.style); title=`Vuoi cambiare la farina?`; from=flourInfo(keep.flour,cat,keep.flourMix).name; to=flourInfo(c.v,cat,keep.flourMix).name; }
+  else if([`flour`,`flourProd`,`flourProt`].includes(c.k)){ title=`Vuoi cambiare la farina?`; from=flourLabel(keep); to=flourLabel({...keep,...choicePatch(c,keep)}); }
+  else if(c.k===`oven`||c.k===`ovenModel`){ title=`Vuoi cambiare il forno?`; from=ovenOf(keep).name; to=ovenOf({...keep,...choicePatch(c,keep)}).name; }
   else { title=`Vuoi cambiare ${KEY_LBL[c.k]}?`; const d=DLABEL[c.k][1]; from=d(keep[c.k]); to=d(c.v); }
   let nums=``;
   if(after.none) nums=`<ul class="alerts"><li class="warn">Con questa modifica il percorso non è disponibile. ${esc(after.reason||`Controlla l’orario e le impostazioni.`)}</li></ul>`;
@@ -4030,6 +4301,12 @@ document.addEventListener(`click`,e=>{
     if(e.target.id===`mix-undo`){ ui.mixDraft=null; refreshMix(); return; }
     if(e.target.id===`mix-apply`&&ui.mixDraft){ const v=ui.mixDraft; ui.mixDraft=null; requestChange({k:`flourMix`,v}); return; }
   }
+  // farina per marca, proteine del pacco, quantità dalla farina
+  const fp=e.target.closest(`[data-fprod]`); if(fp&&fp.closest(`#page`)){ requestChange({k:`flourProd`,v:fp.dataset.fprod}); return; }
+  if(e.target.id===`fprot-ok`){ const v=Number(String($(`#fprot`).value).replace(`,`,`.`)); if(v>=PROT_MIN&&v<=PROT_MAX) requestChange({k:`flourProt`,v:Math.round(v*10)/10}); else $(`#fprot-say`).textContent=protSay(v); return; }
+  const bf=e.target.closest(`[data-byflour-n]`);
+  if(bf){ state.n=clamp(Number(bf.dataset.byflourN),1,30); const bb=Number(bf.dataset.byflourBall); if(bb===STYLES[state.style].ball) delete state.over.ball; else state.over.ball=bb; ui.byFlourOpen=true; renderAll(); rememberForm(); return; }
+  const bfs=e.target.closest(`.byflour>summary`); if(bfs) ui.byFlourOpen=!bfs.parentElement.open;
   const b=e.target.closest(`[data-set]`);
   if(b&&!b.disabled&&b.closest(`#page`)){
     const k=b.dataset.set; let v=b.dataset.val;
@@ -4059,6 +4336,9 @@ document.addEventListener(`click`,e=>{
   if(e.target.id===`go-cal`){ openCal(); return; }
 });
 $(`#page`).addEventListener(`input`,e=>{
+  if(e.target.id===`fsearch`){ ui.fq=e.target.value; $(`#fresults`).innerHTML=prodListHtml(); return; }
+  if(e.target.id===`fprot`){ const v=Number(String(e.target.value).replace(`,`,`.`)); $(`#fprot-say`).textContent=e.target.value===``?``:protSay(v); return; }
+  if(e.target.id===`flour-kg`){ const v=Number(String(e.target.value).replace(`,`,`.`)); if(v>0){ ui.flourKg=clamp(v,.25,10); $(`#byflour-out`).innerHTML=byFlourHtml(); } return; }
   if(e.target.id===`room`){ state.room=Number(e.target.value); $(`#room-out`).textContent=state.room+` °C`; $(`#room-say`).textContent=tempSay(state.room); renderResults(); }
 });
 /* spunte di "Prima di partire", nel piano e in modalità cucina */
@@ -4072,6 +4352,9 @@ $(`#page`).addEventListener(`change`,e=>{
   const el=e.target, id=el.id, v=Number(el.value);
   if(el.dataset.ready) return;
   if(id===`room`){ rememberForm(); return; }
+  if(id===`fsearch`||id===`fprot`||id===`flour-kg`) return;
+  if(id===`oven-model`){ requestChange({k:`ovenModel`,v:el.value||null}); return; }
+  if(id===`flour-t`){ state.flourT=el.value===``||!Number.isFinite(v)?null:clamp(v,0,35); renderResults(); rememberForm(); return; }
   if(el.dataset.mixK!=null){ const parts=mixNow(), i=Number(el.dataset.mixK); parts[i]={...parts[i],k:el.value}; mixSet(parts); return; }
   if(el.dataset.batch){ const value=el.dataset.batch===`started`?new Date(el.value).getTime():v; if(!Number.isFinite(value)){ renderAll(); return; } requestChange({k:`batch`,o:el.dataset.batch,v:value}); return; }
   if(id===`prep-clock`){ requestChange({k:`prepClock`,v:el.value}); return; }
@@ -4091,6 +4374,54 @@ $(`#page`).addEventListener(`change`,e=>{
 
 
 /* ---------- finestre di dialogo ---------- */
+/* ---------- segnalazioni (dal 3 dicembre 2026) ----------
+   Non c'è un server: la segnalazione si scrive qui e parte da un'app dell'utente, oppure si copia.
+   - GitHub: apre il modulo delle issue del repository (.github/ISSUE_TEMPLATE/segnalazione.yml) già compilato.
+     Serve un account GitHub, e l'issue è pubblica. Un token nella pagina permetterebbe di crearla da sola, ma
+     chiunque potrebbe leggerlo e usarlo: per questo l'issue la invia l'utente.
+   - WhatsApp, oppure mail se FEEDBACK.mail è impostato.
+   Si allegano solo le scelte dell'impasto, e solo se la spunta resta attiva: nessun dato personale. */
+const FEEDBACK={mail:``,repo:`antonio94770/lievita`,template:`segnalazione.yml`};
+function feedbackWhere(){
+  const ck=$(`#cook`);
+  if(ck&&!ck.hidden) return `modalità cucina, passaggio ${cook.i+1}${cook.steps[cook.i]?` (${cook.steps[cook.i].title})`:``}`;
+  if(!$(`#view-rec`).hidden) return `Le mie ricette`;
+  const pi=pageInfo(ui.page); return pi?`pagina ${pi[0]}`:`piano`;
+}
+function feedbackParts(){
+  const kind=$(`#fb-kind`).value, msg=$(`#fb-msg`).value.trim(), S=STYLES[state.style], P=params(state);
+  if(!$(`#fb-cfg`).checked) return {kind,msg,cfg:``,where:``};
+  const qty=S.teglia?`${state.tn} ${state.tn>1?`teglie`:`teglia`} ${state.tw}×${state.th} cm`:`${state.n} ${S.bun?`panini`:S.bread?breadUnit(S,state.n):state.n>1?`panetti`:`panetto`} da ${P.ball} g`;
+  const cfg=`${S.name}, ${qty}; farina: ${flourLabel(state)}; forno: ${ovenOf(state).name}; ${state.mixer?`con l'impastatrice`:`a mano`}; ${R&&!R.none?PLANS[R.pk].name:`lievitazione non calcolata`}${state.method!==`diretto`?` (${METHODS[state.method]})`:``}; casa ${state.room} °C, frigo ${state.fridge} °C.`;
+  return {kind,msg,cfg,where:`${feedbackWhere()}, il ${new Date().toLocaleString(`it-IT`,{dateStyle:`short`,timeStyle:`short`})}`};
+}
+/* il modulo delle issue su GitHub, già compilato: i campi si riempiono con il loro id (messaggio, scelte, dove) */
+function feedbackIssueUrl(){
+  const f=feedbackParts(), short=f.msg.split(`\n`)[0].slice(0,70);
+  const q=new URLSearchParams({template:FEEDBACK.template,title:`[${f.kind}] ${short||`segnalazione dall'app`}`,messaggio:f.msg});
+  if(f.cfg){ q.set(`scelte`,f.cfg); q.set(`dove`,f.where); }
+  return `https://github.com/${FEEDBACK.repo}/issues/new?${q}`;
+}
+function feedbackText(){
+  const f=feedbackParts(), lines=[`Lievita · ${f.kind}`,f.msg||`(scrivi qui cosa è successo)`];
+  if(f.cfg) lines.push(``,`Le mie scelte: ${f.cfg}`,`Dove: ${f.where}.`);
+  return lines.join(`\n`);
+}
+function openFeedback(){
+  modal(`<h3>Segnala un problema o un'idea</h3>
+    <p class="hint">Scrivi cosa è successo o cosa vorresti, poi scegli come mandarla. Dall'app non parte niente da sola.</p>
+    <label class="fld" for="fb-kind">Di cosa si tratta?<select id="fb-kind"><option>Problema</option><option>Idea</option><option>Dosi o tempi che non tornano</option></select></label>
+    <label class="fld" for="fb-msg">Il tuo messaggio<textarea id="fb-msg" placeholder="Es. al passaggio della stesura l'impasto era troppo appiccicoso"></textarea></label>
+    <label class="check" for="fb-cfg"><input type="checkbox" id="fb-cfg" checked><span><b>Aggiungi le mie scelte</b><small>Stile, quantità, farina, forno, lievitazione e temperature: aiutano a capire il problema. Nessun dato personale.</small></span></label>
+    <div class="actions"><button type="button" class="btn ghost" data-close>Chiudi</button><button type="button" class="btn" id="fb-copy">Copia il testo</button><button type="button" class="btn" id="fb-wa">WhatsApp</button>${FEEDBACK.mail?`<button type="button" class="btn" id="fb-mail">Scrivi la mail</button>`:``}${FEEDBACK.repo?`<button type="button" class="btn primary" id="fb-gh">Apri su GitHub</button>`:``}</div>
+    ${FEEDBACK.repo?`<p class="hint">Su GitHub la segnalazione diventa una issue pubblica del progetto: serve un account GitHub gratuito. Senza account usa WhatsApp o copia il testo.</p>`:``}`);
+  $(`#fb-copy`).onclick=async()=>{ const t=feedbackText(), b=$(`#fb-copy`); try{ await navigator.clipboard.writeText(t); b.textContent=`Copiato`; }catch(e){ $(`#fb-msg`).value=t; $(`#fb-msg`).select(); b.textContent=`Selezionato: copialo tu`; } };
+  $(`#fb-wa`).onclick=()=>{ window.open(`https://wa.me/?text=${encodeURIComponent(feedbackText())}`,`_blank`,`noopener`); };
+  const gh=$(`#fb-gh`); if(gh) gh.onclick=()=>{ window.open(feedbackIssueUrl(),`_blank`,`noopener`); };
+  const m=$(`#fb-mail`); if(m) m.onclick=()=>{ location.href=`mailto:${FEEDBACK.mail}?subject=${encodeURIComponent(`Lievita · ${$(`#fb-kind`).value}`)}&body=${encodeURIComponent(feedbackText())}`; };
+}
+$(`#feedback`).addEventListener(`click`,openFeedback);
+
 function modal(html){ const m=$(`#modal`); m.innerHTML=`<div class="dlg" role="dialog" aria-modal="true">${html}</div>`; m.hidden=false; const f=m.querySelector(`input,textarea,button`); if(f) f.focus(); }
 function closeModal(){ const m=$(`#modal`); m.hidden=true; m.innerHTML=``; if(onModalClose){ const f=onModalClose; onModalClose=null; f(); } }
 $(`#modal`).addEventListener(`click`,e=>{ if(e.target.id===`modal`||e.target.closest(`[data-close]`)) closeModal(); });
@@ -4102,7 +4433,9 @@ function diffCfg(a,b){
   const aBatch=prefConfig(a).batch, bBatch=prefConfig(b).batch;
   if(JSON.stringify(aBatch)!==JSON.stringify(bBatch)) out.push(`Dati del prefermento già preparato aggiornati (quantità, ora o passaggio in frigo).`);
   const nv=(c,k)=>k===`method`?(c[k]||`diretto`):k===`prefAdd`?!!c[k]:k===`prefKind`?((c.method||`diretto`)===`biga`?prefermentSettings(c).kind:`corta`):c[k];
-  for(const k in DLABEL) if(nv(a,k)!==nv(b,k)&&(!k.startsWith(`pref`)||((a.method||`diretto`)!==`diretto`||(b.method||`diretto`)!==`diretto`))) out.push(`${DLABEL[k][0]}: ${DLABEL[k][1](a[k])} → ${DLABEL[k][1](b[k])}`);
+  if(flourLabel(a)!==flourLabel(b)&&!(a.flour===`mix`&&b.flour===`mix`)) out.push(`Farina: ${flourLabel(a)} → ${flourLabel(b)}`);
+  if(ovenOf(a).name!==ovenOf(b).name) out.push(`Forno: ${ovenOf(a).name} → ${ovenOf(b).name}`);
+  for(const k in DLABEL) if(k!==`flour`&&k!==`oven`&&nv(a,k)!==nv(b,k)&&(!k.startsWith(`pref`)||((a.method||`diretto`)!==`diretto`||(b.method||`diretto`)!==`diretto`))) out.push(`${DLABEL[k][0]}: ${DLABEL[k][1](a[k])} → ${DLABEL[k][1](b[k])}`);
   if(a.flour===`mix`&&b.flour===`mix`&&!sameMix(mixCfg(a),mixCfg(b))) out.push(`Mix di farine: ${mixFlour(a.flourMix,catOf(a.style)).label} → ${mixFlour(b.flourMix,catOf(b.style)).label}`);
   const pa=params(a), pb=params(b);
   if(pa.tz!==pb.tz) out.push(`Tangzhong: ${pa.tz?`sì`:`no`} → ${pb.tz?`sì`:`no`}`);
@@ -4902,7 +5235,7 @@ document.addEventListener(`click`,e=>{
   const u=e.target.closest(`[data-use]`);
   if(u){ const r=mem.recipes.find(x=>x.id===u.dataset.use), i=Number(u.dataset.v), c=clone(r.versions[i].cfg);
     if(STYLES[c.style]&&catOf(c.style)!==catOf(state.style)) state.n=CAT_DEF[catOf(c.style)].n;
-    Object.assign(state,{...prefConfig(c),style:c.style,flour:c.flour,flourMix:c.flourMix||null,oven:c.oven,plan:c.plan,yeast:c.yeast,mixer:c.mixer,over:c.over||{},notes:c.notes||{}});
+    Object.assign(state,{...prefConfig(c),style:c.style,flour:c.flour,flourMix:c.flourMix||null,flourProd:c.flourProd||null,flourProt:c.flourProt??null,oven:c.oven,ovenModel:c.ovenModel||null,plan:c.plan,yeast:c.yeast,mixer:c.mixer,over:c.over||{},notes:c.notes||{}});
     state.link={id:r.id,v:i}; ui.page=LAST; ui.reached=LAST; ui.reviewed=true; showTab(`new`); renderAll(); window.scrollTo(0,0); return; }
   const d=e.target.closest(`[data-del]`);
   if(d){ if(confirmDel===d.dataset.del){ mem.recipes=mem.recipes.filter(x=>x.id!==d.dataset.del); if(state.link&&state.link.id===d.dataset.del) state.link=null; confirmDel=null; persist(); renderRecCount(); } else confirmDel=d.dataset.del; renderRecipes(); return; }

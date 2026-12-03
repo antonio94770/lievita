@@ -62,3 +62,53 @@ Con le farine singole queste regole restituiscono esattamente `level`, `maxHyd` 
 - **Conferma:** prima di aver visto il piano il mix cambia subito. Dopo, o con una ricetta aperta, resta in bozza (`ui.mixDraft`) finché non si preme “Usa questo mix”, che apre la solita finestra di conferma (`flourMix`).
 - **Dosi:** `mixGrams` divide la farina a 5 g; la prima farina prende il resto, così il totale torna. Le dosi compaiono nella tabella degli ingredienti (“di cui…”), nella pesata (“mescolale bene”), nella biga o nel poolish e nella lista “Prima di partire”, con una voce per farina (`farina`, `farina-<chiave>`).
 - **Avvisi:** canotto, ciabatta e brioche bun dicono di alzare la Manitoba. Il pane di semola non avvisa se il mix ha almeno metà semola, e il pane integrale se ha almeno il 30% di integrale.
+
+# Farine per marca (3 dicembre 2026)
+
+Nella pagina Ingredienti, sopra le schede dei tipi, c'è “Cerca la tua farina”: un elenco di farine vere da cercare per marca o nome (`FLOUR_PRODUCTS`). Sotto resta la scelta per tipo, come prima. L'idea viene dall'analisi di DoughMetry (`docs/ricerca/doughmetry-2026-12-03.md`), ma i dati sono nostri: presi uno per uno dalle schede dei mulini, non dal loro catalogo.
+
+## Da dove vengono i dati
+
+Ogni farina ha la sua fonte (`src`), letta il 3 dicembre 2026:
+
+| Marca | Farine | Dati sulla scheda |
+|---|---|---|
+| Caputo | Pizzeria, Classica, Alba, Nuvola, Aria, Saccorosso, Nuvola Super, Manitoba Oro, Tipo 1, Integrale | W, P/L, proteine |
+| Barilla | 00, Tipo 0 Manitoba, Integrale, Semola rimacinata | proteine; W solo per la Manitoba (“oltre 350”) |
+| Molino Grassi | 00 Pizza e Focaccia, Semola rimacinata per pane | W o proteine |
+| Petra | 5063, 0102 HP | W, proteine, ore di lievitazione (48 ore in frigo) |
+| Polselli | Ideale per Pizza, Vivace | W |
+| Molino Rossetto | Farina W330 | W, proteine |
+
+Sono rimaste fuori le farine senza W né proteine sulla scheda del mulino, e quelle con dati non confrontabili:
+
+- **Le 5 Stagioni**: niente W, proteine solo “sulla sostanza secca”, che sono più alte di quelle scritte sul pacco;
+- **Molino Spadoni**: valori solo nelle immagini;
+- **Divella**: W non dichiarata.
+
+Per queste si usano le proteine del pacco (sotto). Le farine si aggiungono a `FLOUR_PRODUCTS` con la fonte, e il test `test/marche.test.js` controlla che la categoria sia coerente con la W.
+
+## Come si usano nel calcolo
+
+- `k` è la categoria di `FLOURS` da cui la farina prende le regole (per i mix, per i nomi del pane, per i consigli).
+- **Con la W dichiarata** (00, 0, Manitoba) forza, acqua massima e ore si ricavano dalla W media con le tabelle del mix (`LEVEL_W`, `HYD_L`, `HOURS_L`). Caputo Pizzeria (W 260–280): forza media, 72% d'acqua, 54 ore. Caputo Classica (W 220–240) regge meno acqua della categoria “per pizza”.
+- **Ore del mulino** (`h`): se il mulino le indica sono un tetto (Petra 5063: 48 ore).
+- **Senza W** (Barilla 00, integrali, semole): valgono i numeri della categoria. Anche tipo 1, integrale e semola restano con i numeri della loro categoria, perché la loro W non si legge come quella delle farine bianche.
+- La scelta si salva in `flourProd` (id) insieme a `flour` (la categoria). `prodOf` la considera solo se la categoria è ancora quella del prodotto: scegliendo un tipo il nome si toglie (`choicePatch`).
+
+## Le proteine del pacco
+
+Il pacco del supermercato riporta quasi sempre le proteine, quasi mai la W. Con “Non la trovi? Usa le proteine scritte sul pacco” l'utente scrive i grammi per 100 g (tra 8 e 16) e l'app sceglie la categoria (`flourProt`):
+
+- sulle farine dell'elenco con W e proteine dichiarate vale circa **W = 60 × proteine − 480**;
+- per prudenza togliamo 20 punti: `wFromProt(p) = 60·p − 500`, tra 150 e 380;
+- sotto W 215 è debole, fino a 320 media, oltre forte. In pratica: fino a 11,5 g debole, da 12 a 13,5 g media, da 14 g forte.
+
+Dalle proteine si sceglie **solo la categoria**, con i suoi numeri: le proteine da sole non bastano a dire la forza, e una stima più fine darebbe numeri più severi della categoria stessa. Vale solo per le farine bianche; per tipo 1, integrale e semola si sceglie il tipo.
+
+## Nell'app
+
+- Ogni farina dell'elenco ha un'etichetta per lo stile scelto: “adatta”, “con meno acqua” (lo stile vuole più acqua di quanta ne regge) o “troppo debole” (sotto il `minLevel` dello stile, per esempio la canotto).
+- La scheda della farina scelta mostra forza, acqua, ore e il link alla scheda del mulino.
+- Il nome della farina compare nel piano (ingredienti, “Le tue scelte”), nella lista “Prima di partire”, nelle differenze tra versioni e nelle segnalazioni.
+- Niente foto delle confezioni: sono dei mulini e non si copiano. Solo il tipo (00, 0, 1…) in un riquadro.
