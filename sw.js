@@ -5,7 +5,7 @@
 // - file dell'app (icone, manifest): prima la copia salvata;
 // - font Google: copia salvata subito, aggiornata in background.
 // Quando cambia l'elenco dei file da salvare, aumentare VERSION.
-const VERSION = 'lievita-v1';
+const VERSION = 'lievita-v2';
 const APP_FILES = [
   './',
   './index.html',

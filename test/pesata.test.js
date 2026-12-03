@@ -155,7 +155,7 @@ test(`smash con patate: le patate si lessano un'ora e mezza prima di impastare, 
     const pt = R.steps.find(s => s.key === `patate`), im = R.steps.find(s => s.key === `impasto`), ps = R.steps.find(s => s.key === `pesata`);
     assert.ok(pt && pt.hands, tag);
     assert.equal(im.start - pt.start, 1.5 * H, tag);
-    assert.equal(pt.end - pt.start, 35 * MIN, tag);
+    assert.equal(pt.end - pt.start, 30 * MIN, tag);
     assert.ok(pt.end <= ps.start, `${tag}: si raffreddano prima della pesata`);
     assert.equal(R.begin, pt.start, tag);
     assert.match(pt.body, /schiacciapatate/, tag);

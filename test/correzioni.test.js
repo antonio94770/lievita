@@ -195,9 +195,11 @@ test(`forni: platea del forno a legna, teglia troppo grande per fornetto e forno
   for (const o of [`fornetto`, `portatile`]) {
     const r = setup(a, `teglia`, `state.oven='${o}'; state.tw=30; state.th=40`);
     assert.match(r.pl.bk.warn, /non entra/, o);
-    const s = setup(a, `teglia`, `state.oven='${o}'; state.tw=24; state.th=24`);
+    const sz = o === `fornetto` ? 20 : 24; // su pietra tonda da 31 cm la diagonale di 20×20 è 28 cm (24×24 = 34 cm, non entra)
+    const s = setup(a, `teglia`, `state.oven='${o}'; state.tw=${sz}; state.th=${sz}`);
     assert.doesNotMatch(s.pl.bk.warn, /non entra/, o);
   }
+  assert.match(setup(a, `teglia`, `state.oven='fornetto'; state.tw=24; state.th=24`).pl.bk.warn, /non entra/, `24×24 diagonale 34 cm`);
 });
 
 test(`lievito secco con liquido freddo: si mescola alla farina`, () => {
