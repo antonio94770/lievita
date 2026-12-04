@@ -658,6 +658,12 @@ table.chg{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numer
 @keyframes la-f2{0%,62%{opacity:0;transform:scaleX(1)}64%{opacity:1;transform:scaleX(1)}78%,90%{opacity:1;transform:scaleX(-1)}96%,100%{opacity:0;transform:scaleX(-1)}}
 @keyframes la-h1{0%,8%{opacity:1;transform:translate(0,0)}44%{opacity:1;transform:translate(-30px,-14px)}50%,92%{opacity:0;transform:translate(-30px,-14px)}100%{opacity:1;transform:translate(0,0)}}
 @keyframes la-h2{0%,8%{opacity:1;transform:translate(0,0)}44%{opacity:1;transform:translate(30px,-14px)}50%,92%{opacity:0;transform:translate(30px,-14px)}100%{opacity:1;transform:translate(0,0)}}
+/* pieghe a bobina: le mani sollevano l'impasto dal centro, lui si allunga e ricade ripiegato sotto */
+.co-d,.co-h,.co-c{animation:4.6s ease-in-out infinite}
+.co-d{animation-name:co-d}.co-h{animation-name:co-h}.co-c{animation-name:co-c}
+@keyframes co-d{0%,10%{transform:translate(0,0) scale(1,1)}36%,42%{transform:translate(0,-30px) scale(.62,1.75)}58%{transform:translate(0,0) scale(1.08,.9)}66%,100%{transform:translate(0,0) scale(1,1)}}
+@keyframes co-h{0%,10%{opacity:1;transform:translate(0,0)}36%,42%{opacity:1;transform:translate(0,-46px)}52%{opacity:0;transform:translate(0,-46px)}86%{opacity:0;transform:translate(0,0)}96%,100%{opacity:1;transform:translate(0,0)}}
+@keyframes co-c{0%,66%{transform:rotate(0deg)}88%,100%{transform:rotate(90deg)}}
 .al-l,.al-h1,.al-h2{animation:4.6s ease-in-out infinite}
 .al-l{animation-name:al-l}.al-h1{animation-name:al-h1}.al-h2{animation-name:al-h2}
 @keyframes al-l{0%,6%{opacity:1;transform:scale(1,1)}78%,90%{opacity:1;transform:scale(1.95,.72)}96%{opacity:0;transform:scale(1.95,.72)}97%,100%{opacity:0;transform:scale(1,1)}}
@@ -2493,7 +2499,10 @@ function kneadHtml(P,I,o){
   else if(o.ciabatta) li.push(`Lavorala in ciotola 5 minuti con la mano bagnata, pizzicando e ripiegando: è troppo morbida per il piano, ed è giusto così.`);
   else if(soft) li.push(`Lavora <b>nella ciotola</b> 3–4 minuti con la mano bagnata: prendi l'impasto dal fondo, tiralo su e lascialo ricadere, girando la ciotola. Non aggiungere farina: le pieghe di dopo gli daranno forza.`);
   else li.push(`Sul piano, impasta ${o.aut?`6–8`:`10`} minuti: spingi con il palmo, ripiega verso di te e gira di un quarto. Se si attacca, bagnati le mani invece di aggiungere farina.`);
-  const check=!o.ciabatta&&!soft&&state.flour!==`integrale`?`<p><b>È pronto</b> quando è liscio e un pezzetto allargato tra le dita fa una pellicola sottile che lascia passare la luce.</p>`:``;
+  // con la laminazione dopo, l'impastatrice si ferma prima del velo: la forza la danno laminazione e pieghe,
+  // e un impasto meno lavorato tiene una mollica più aperta
+  const check=o.lam&&state.mixer?`<p><b>È pronto</b> quando è liscio e si stacca dalle pareti. Non serve arrivare al velo: la forza gliela danno laminazione e pieghe, e la mollica resta più aperta.</p>`
+    :!o.ciabatta&&!soft&&state.flour!==`integrale`?`<p><b>È pronto</b> quando è liscio e un pezzetto allargato tra le dita fa una pellicola sottile che lascia passare la luce.</p>`:``;
   return `<ol>${li.map(x=>`<li>${x}</li>`).join(``)}</ol>${check}`;
 }
 function proofOvenTip(s,preheatAt,lo){
@@ -2755,23 +2764,28 @@ function makeBreadSteps(pl,P,I){
     if(k===`impasto`){ steps.push(weighStep(pl,P,I,s)); if(pl.autLead) steps.push(autolysisStep(pl,I)); }
     if(k===`impasto`){
       const fat=S.soft?`l'olio o il burro morbido`:`l'olio extravergine`;
-      steps.push({key:k,title:`Impasta`,start:s,end:e,hands:true,timer:10,body:kneadHtml(P,I,{aut:pl.autLead>0,soft:P.hyd>=72,ciabatta:shape===`ciabatta`&&P.hyd>=70,fat})});
+      steps.push({key:k,title:`Impasta`,start:s,end:e,hands:true,timer:10,body:kneadHtml(P,I,{aut:pl.autLead>0,soft:P.hyd>=72,ciabatta:shape===`ciabatta`&&P.hyd>=70,lam:pl.pieghe&&P.hyd>=72&&shape!==`ciabatta`,fat})});
     }
     if(k===`puntata`){
-      const ogni=(e-s)>=70*MIN?20:(e-s)>=55*MIN?15:10;
-      const times=pl.pieghe?[1,2,3].map(i=>s+i*ogni*MIN).filter(ts=>ts<e-10*MIN):[];
-      steps.push({key:k,title:`Prima lievitazione (puntata)`,start:s,end:e,hands:false,body:`<p>In un contenitore unto e ben coperto (all'aria la superficie fa la crosta). Se è trasparente, segna il livello con un pennarello.</p>${pl.warm?`<p><b>Il tempo è poco, quindi lievita al caldo:</b> nel forno spento con <b>solo la luce accesa</b> (26–28 °C; sopra i 30 °C apri lo sportello qualche minuto). Senza luce, un pentolino d'acqua appena bollita sul ripiano basso. Toglilo alle <b>${tAt(e)}</b>, perché poi il forno serve: se non è quasi raddoppiato, finisce fuori, coperto, in un punto tiepido.</p>`:``}<p>${pl.warm?``:`A ${state.room} °C. `}${shapedNight?`Alla fine deve essere cresciuto di circa metà, con qualche bolla in superficie: finirà di lievitare in frigo, già formato.`:hasFridge?`Deve solo iniziare a gonfiarsi: il resto lo fa in frigo.`:`Alla fine deve essere circa raddoppiato, con qualche bolla in superficie.`}${times.length?` Intanto ${times.length} serie di pieghe, ogni ${ogni} minuti.`:``}</p>`});
       // impasti molto bagnati: la prima serie è una laminazione, che dà forza in un colpo solo senza impastare
       const lam=P.hyd>=72&&shape!==`ciabatta`;
+      // nel pane ogni serie parte dopo un riposo vero, contato dalla fine della precedente: 30 minuti quando la
+      // puntata lo permette (dopo la laminazione il glutine deve rilassarsi), al minimo 15. Le pieghe finiscono
+      // almeno 10 minuti prima della formatura.
+      const durs=[lam?10:5,5,5], ogni=clamp(Math.floor(((e-s)/MIN-10-durs[0]-10)/15)*5,15,30), times=[];
+      if(pl.pieghe){ let t0=s; for(const dm of durs){ const ts=t0+ogni*MIN; if(ts+dm*MIN>e-10*MIN) break; times.push(ts); t0=ts+dm*MIN; } }
+      steps.push({key:k,title:`Prima lievitazione (puntata)`,start:s,end:e,hands:false,body:`<p>In un contenitore unto e ben coperto (all'aria la superficie fa la crosta). Se è trasparente, segna il livello con un pennarello.</p>${pl.warm?`<p><b>Il tempo è poco, quindi lievita al caldo:</b> nel forno spento con <b>solo la luce accesa</b> (26–28 °C; sopra i 30 °C apri lo sportello qualche minuto). Senza luce, un pentolino d'acqua appena bollita sul ripiano basso. Toglilo alle <b>${tAt(e)}</b>, perché poi il forno serve: se non è quasi raddoppiato, finisce fuori, coperto, in un punto tiepido.</p>`:``}<p>${pl.warm?``:`A ${state.room} °C. `}${shapedNight?`Alla fine deve essere cresciuto di circa metà, con qualche bolla in superficie: finirà di lievitare in frigo, già formato.`:hasFridge?`Deve solo iniziare a gonfiarsi: il resto lo fa in frigo.`:`Alla fine deve essere circa raddoppiato, con qualche bolla in superficie.`}${times.length?` Intanto ${times.length} serie di pieghe, con ${ogni} minuti di riposo dopo ognuna.`:``}</p>`});
       times.forEach((ts,i)=>{
         if(lam&&i===0){
-          steps.push({key:`pieghe1`,title:`Laminazione (1ª serie di pieghe)`,start:ts,end:ts+(ogni>=15?10:5)*MIN,hands:true,timer:times.length>1?ogni:null,
+          steps.push({key:`pieghe1`,title:`Laminazione (1ª serie di pieghe)`,start:ts,end:ts+durs[0]*MIN,hands:true,timer:times.length>1?ogni:null,
             body:OL([`Bagna il piano con un velo d'acqua e bagnati le mani. Rovescia l'impasto al centro.`,`Infila le mani sotto e allargalo piano in tutte le direzioni, finché è un foglio grande e sottilissimo: è la <b>laminazione</b>. Se si strappa in un punto, continua altrove.`,`Richiudilo a pacchetto: piega i due lati verso il centro, poi arrotolalo verso di te.`,`Rimettilo nel contenitore con la chiusura sotto e copri.`])+`<p>In due minuti fa il lavoro di molte pieghe: dopo l'impasto è più forte e meno appiccicoso.</p>`});
           return;
         }
+        // dopo la laminazione, pieghe a bobina: delicate, non fanno uscire il gas (come nella ciabatta)
         const body=shape===`ciabatta`?`<p>Con le mani bagnate solleva l'impasto dal centro: i lembi si ripiegano sotto da soli. Gira la ciotola di un quarto e ripeti, 4 volte in tutto, poi copri. Fai piano: le bolle sono i buchi della ciabatta.</p>`
+          :lam?OL([`Bagnati le mani e infilale sotto il centro dell'impasto.`,`Sollevalo piano finché si stacca dal fondo: i lembi si ripiegano sotto da soli.`,`Gira il contenitore di un quarto e ripeti, 2–4 volte, finché l'impasto non si allunga più. Poi copri.`])+`<p>Sono le pieghe <b>a bobina</b>: danno forza senza schiacciare le bolle che si stanno formando.</p>`
           :`<p>Con la mano bagnata tira su un lembo senza strapparlo e ripiegalo sopra l'impasto. Gira la ciotola di un quarto e ripeti, 4 volte in tutto. Poi copri.</p>`;
-        steps.push({key:`pieghe`+(i+1),title:`Pieghe, ${i+1}ª serie`,start:ts,end:ts+5*MIN,hands:true,timer:i<times.length-1?ogni:null,body:body+(i===times.length-1?`<p>Ora dovrebbe essere più liscio, elastico e meno appiccicoso.</p>`:``)});
+        steps.push({key:`pieghe`+(i+1),title:lam?`Pieghe a bobina, ${i+1}ª serie`:`Pieghe, ${i+1}ª serie`,start:ts,end:ts+durs[i]*MIN,hands:true,timer:i<times.length-1?ogni:null,body:body+(i===times.length-1?`<p>Ora dovrebbe essere più liscio, elastico e meno appiccicoso.</p>`:``)});
       });
     }
     if(k===`frigo`){
@@ -2781,11 +2795,11 @@ function makeBreadSteps(pl,P,I){
       const out=`${hasFridge?`Togli l'impasto dal frigo e rovescialo`:`Rovescia l'impasto`}`, div=many?` e dividilo in <b>${n} pezzi da ${g(I.piece)}</b>, pesandoli`:``;
       let b;
       if(shape===`ciabatta`) b=OL([`${hasFridge?`Togli l'impasto dal frigo. `:``}Infarina bene il piano e rovesciaci l'impasto piano, senza sgonfiarlo. Infarina anche sopra.`,`Con un tarocco infarinato taglia ${many?`<b>${n} rettangoli da circa ${g(I.piece)}</b>`:`un rettangolo`}. Non impastare e non arrotolare: le bolle devono restare.`,`Solleva ${many?`ogni pezzo`:`il pezzo`}, allungandolo appena, e capovolgilo su carta forno con la parte infarinata sopra.`]);
-      else if(shape===`filone`) b=OL([`${out} sul piano appena infarinato${div}.`,`Per ogni pezzo: schiaccialo in un rettangolo, piega il terzo di sopra al centro e premi, poi piega fino al bordo di sotto e sigilla con il palmo.`,`Fallo rotolare sotto le mani dal centro verso le punte fino a 25–35 cm (quanto entra nella teglia).`,`Mettili su carta forno, chiusura sotto e distanziati, sotto un canovaccio infarinato piegato a fisarmonica tra uno e l'altro.`]);
-      else if(shape===`mafalda`) b=OL([`${out} sul piano spolverato di semola${div}. Prepara una ciotola d'acqua e un piatto di sesamo.`,`Per ogni pezzo: arrotolalo stretto e fallo rotolare fino a un cordone di circa 70 cm, spesso due dita.`,`Tieni da parte l'ultimo pezzo, lungo una mano. Con il resto fai una serpentina di 4–5 curve strette che si toccano, e appoggia sopra per lungo il pezzo tenuto da parte.`,`Bagna bene la superficie e coprila di sesamo, premendo appena.`,`Su una teglia con carta forno, distanziate, sotto un canovaccio.`]);
-      else if(shape===`accavallato`) b=OL([`${out} sul piano spolverato di semola${div}. Prepara un canovaccio coperto di semola.`,`Per ogni pezzo: forma una palla tesa e allungala in un ovale di circa 30 cm.`,`Ripiega la metà lontana da te su quella vicina, <b>lasciando sporgere il bordo di sotto di 3–4 cm</b>, e premi appena lungo la piega: in forno cresce “a cavallo”.`,`Appoggialo sul canovaccio con la piega in alto, spolvera di semola e copri.`]);
+      else if(shape===`filone`) b=OL([`${out} sul piano appena infarinato${div}.`,`${many?`Per ogni pezzo: s`:`S`}chiaccialo in un rettangolo, piega il terzo di sopra al centro e premi, poi piega fino al bordo di sotto e sigilla con il palmo.`,`Fallo rotolare sotto le mani dal centro verso le punte fino a 25–35 cm (quanto entra nella teglia).`,many?`Mettili su carta forno, chiusura sotto e distanziati, sotto un canovaccio infarinato piegato a fisarmonica tra uno e l'altro.`:`Mettilo su carta forno con la chiusura sotto e coprilo con un canovaccio infarinato.`]);
+      else if(shape===`mafalda`) b=OL([`${out} sul piano spolverato di semola${div}. Prepara una ciotola d'acqua e un piatto di sesamo.`,`${many?`Per ogni pezzo: a`:`A`}rrotolalo stretto e fallo rotolare fino a un cordone di circa 70 cm, spesso due dita.`,`Tieni da parte l'ultimo pezzo, lungo una mano. Con il resto fai una serpentina di 4–5 curve strette che si toccano, e appoggia sopra per lungo il pezzo tenuto da parte.`,`Bagna bene la superficie e coprila di sesamo, premendo appena.`,`Su una teglia con carta forno, distanziate, sotto un canovaccio.`]);
+      else if(shape===`accavallato`) b=OL([`${out} sul piano spolverato di semola${div}. Prepara un canovaccio coperto di semola.`,`${many?`Per ogni pezzo: f`:`F`}orma una palla tesa e allungala in un ovale di circa 30 cm.`,`Ripiega la metà lontana da te su quella vicina, <b>lasciando sporgere il bordo di sotto di 3–4 cm</b>, e premi appena lungo la piega: in forno cresce “a cavallo”.`,`Appoggialo sul canovaccio con la piega in alto, spolvera di semola e copri.`]);
       else if(shape===`stampo`) b=OL([`Ungi ${many?`gli stampi`:`lo stampo`} da plumcake (25–30 cm).`,`${out} sul piano${div}.`,S.soft?`Per il bauletto dividi l'impasto di ogni stampo in 3 parti, appiattiscile, arrotolale strette e mettile affiancate nello stampo, chiusura sotto.`:`Appiattiscilo in un rettangolo lungo quanto lo stampo, arrotolalo stretto e sigilla. Mettilo nello stampo con la chiusura sotto.`]);
-      else b=OL([`${out} sul piano appena infarinato${div}.`,`Per ogni pezzo: porta i lembi al centro uno dopo l'altro, come un pacchetto. Giralo con la chiusura sotto e tiralo verso di te con le mani a coppa finché è liscio e teso: così cresce in alto e non si allarga.`,`Mettilo in un cestino, o in una ciotola con un canovaccio ben infarinato (meglio farina di riso o semola), <b>con la chiusura verso l'alto</b>.${S.flour===`semola`?` Se ti piace, prima bagna la superficie e passala nel sesamo.`:``}`]);
+      else b=OL([`${out} sul piano appena infarinato${div}.`,`${many?`Per ogni pezzo: p`:`P`}orta i lembi al centro uno dopo l'altro, come un pacchetto. Giralo con la chiusura sotto e tiralo verso di te con le mani a coppa finché è liscio e teso: così cresce in alto e non si allarga.`,`Mettilo in un cestino, o in una ciotola con un canovaccio ben infarinato (meglio farina di riso o semola), <b>con la chiusura verso l'alto</b>.${S.flour===`semola`?` Se ti piace, prima bagna la superficie e passala nel sesamo.`:``}`]);
       steps.push({key:k,title:shape===`ciabatta`?`Taglia le ciabatte`:shape===`mafalda`?`Forma ${many?`le mafalde`:`la mafalda`} con il sesamo`:`Forma ${it}`,start:s,end:e,hands:true,body:b});
     }
     if(k===`appretto`){
@@ -3098,6 +3112,10 @@ const HOW={
   pieghe(){
     return hwSvg(`${HWP.boardTop}${hwG(`translate(100 66)`,`pf-c`,`<rect x="-48" y="-48" width="96" height="96" rx="16" class="hw-glass"/><circle r="34" class="hw-dough"/><g class="pf-f"><path class="hw-dough hw-flap" d="M-34 0 A34 34 0 0 0 34 0 Z"/></g>`)}${hwG(`translate(100 128)`,`pf-h`,HWP.hand)}`);
   },
+  /* pieghe a bobina: l'impasto, con il perno sul fondo, si allunga verso l'alto e ricade; poi il contenitore gira */
+  coil(){
+    return hwSvg(`${HWP.boardTop}${hwG(`translate(100 66)`,`co-c`,`<rect x="-48" y="-48" width="96" height="96" rx="16" class="hw-glass"/>`)}${hwG(`translate(100 96)`,`co-d`,`<ellipse cy="-20" rx="36" ry="20" class="hw-dough"/>`)}${hwG(`translate(100 128)`,`co-h`,`<g transform="scale(.8)">${HWP.hand}</g>`)}`);
+  },
   /* laminazione: il foglio si allarga sotto le mani, poi i due lati si ripiegano al centro (perni sulle pieghe) */
   laminate(){
     const flap=x=>`<rect x="${x}" y="-31" width="22" height="62" rx="6" class="hw-dough hw-flap"/>`;
@@ -3291,6 +3309,7 @@ function howScenes(key,c){
     case `puntata`: return [[HOW.rise(`dough`),`Ciotola coperta: l'impasto cresce piano. La linea rossa è il punto di partenza.`]];
     case `maturazione`: case `avvio`: case `acclimata`: return [[HOW.rise(c.method===`poolish`?`poolish`:`biga`),c.method===`poolish`?`Il poolish si riempie di bolle e cresce: è maturo quando la superficie inizia appena ad abbassarsi al centro.`:`La biga coperta matura lentamente: cresce poco e profuma di lievito.`]];
     case `pieghe`: if(key===`pieghe1`&&c.bread&&!c.bun&&c.hyd>=72&&c.shape!==`ciabatta`) return [[HOW.laminate(),`Sul piano bagnato allarga l'impasto in un foglio sottilissimo, poi richiudilo a pacchetto.`]];
+      if(coilFold(key,c)) return [[HOW.coil(),`Mani bagnate sotto il centro: solleva l'impasto, lascia che i lembi si ripieghino sotto, gira il contenitore e ripeti.`]];
       return [[HOW.pieghe(),`Mano bagnata: tira su un lembo e piegalo sopra l'impasto. Gira il contenitore e ripeti sui quattro lati.`]];
     case `bigainfrigo`: case `frigo`: return [[HOW.fridge(c,`in`),`Coperto, su un ripiano centrale del frigo: la porta è il punto più caldo.`]];
     case `frigobreve`: return [[HOW.fridge(c,`in`),`Il cestino chiuso in un sacchetto, in piano sul ripiano centrale: esce solo al momento di infornare.`]];
@@ -3346,6 +3365,7 @@ const HOW_VID={
   mat_poolish:{id:`mgiyd8eTAvE`,t:183,e:218,lbl:`Come riconoscere il poolish maturo`,who:`Vincenzo Capuano`},
   laminazione:{id:`CaxfymejP64`,t:445,e:492,lbl:`Laminazione dell'impasto del pane`,who:`Davide Zambelli`},
   pieghe:{id:`zSfYQcGLFTY`,t:498,e:615,lbl:`Pieghe di rinforzo in ciotola e sul piano`,who:`Malati di Pizza`},
+  pieghe_bobina:{id:`XX5XN1l3MJ4`,t:165,e:235,lbl:`Pieghe a bobina (coil fold) in ciotola`,who:`tu_valentina`},
   frigo:{id:`zSfYQcGLFTY`,t:685,e:762,lbl:`Mettere l'impasto in frigo e riconoscerlo al mattino`,who:`Malati di Pizza`},
   frigobreve:{id:`CaxfymejP64`,t:688,e:722,lbl:`Riposo breve in frigo del pane nel cestino`,who:`Davide Zambelli`},
   staglio_pizza:{id:`_6zL2pOJJBI`,t:667,e:740,lbl:`Staglio e pirlatura dei panetti di pizza`,who:`Malati di Pizza`},
@@ -3384,6 +3404,8 @@ const HOW_VID={
   raff_pane:{id:`CaxfymejP64`,t:822,e:852,lbl:`Raffreddamento del pane prima del taglio`,who:`Davide Zambelli`},
   raff_bun:{id:`Z2Sopox-U5Q`,t:265,e:292,lbl:`Raffreddamento dei burger bun sulla griglia`,who:`Ti racconto la mia cucina`}
 };
+/* pieghe a bobina: tutte quelle della ciabatta, e nel pane molto bagnato le serie dopo la laminazione */
+function coilFold(key,c){ return !!c.bread&&!c.bun&&/^pieghe/.test(key)&&(c.shape===`ciabatta`||(c.hyd>=72&&key!==`pieghe1`)); }
 function howVideo(key,c){
   const k=key.replace(/\d+$/,``), pz=c.cat===`pizza`;
   switch(k){
@@ -3401,7 +3423,7 @@ function howVideo(key,c){
     case `tangzhong`: return HOW_VID.tangzhong;
     case `puntata`: return HOW_VID.puntata;
     case `maturazione`: case `avvio`: case `acclimata`: return c.method===`poolish`?HOW_VID.mat_poolish:HOW_VID.mat_biga;
-    case `pieghe`: return key===`pieghe1`&&c.bread&&!c.bun&&c.hyd>=72&&c.shape!==`ciabatta`?HOW_VID.laminazione:HOW_VID.pieghe;
+    case `pieghe`: return key===`pieghe1`&&c.bread&&!c.bun&&c.hyd>=72&&c.shape!==`ciabatta`?HOW_VID.laminazione:coilFold(key,c)?HOW_VID.pieghe_bobina:HOW_VID.pieghe;
     case `frigobreve`: return HOW_VID.frigobreve;
     case `bigainfrigo`: case `frigo`: case `bigafrigo`: case `bigafuori`: return HOW_VID.frigo;
     case `staglio`: case `formatura`:

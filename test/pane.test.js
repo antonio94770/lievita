@@ -455,3 +455,44 @@ test(`setup: temperature, forno e impasto stanno in tre pagine separate`, () => 
   assert.match(out, new RegExp(`Forno</span><b>[^<]*<button type="button" class="linkbtn" data-page="${a.run(`PG.forno`)}"`));
   assert.match(out, new RegExp(`Impasto</span><b>a mano <button type="button" class="linkbtn" data-page="${a.run(`PG.impasto`)}"`));
 });
+
+test(`pane: pieghe con un riposo vero, a bobina dopo la laminazione, impastatrice prima del velo`, () => {
+  const a = app();
+  for (const [style, hyd, plan] of [[`pagnotta`, 76, `h24`], [`pagnotta`, 76, `giornata`], [`semola`, 72, `h24`], [`filoni`, 68, `h24`], [`ciabatta`, 78, `h24`]]) {
+    const flour = style === `semola` ? `semola` : `forte`;
+    const r = bread(a, style, `state.room=22; state.plan='${plan}'; state.flour='${flour}'; state.mixer=true; state.over={hyd:${hyd}};`);
+    const tag = `${style} ${hyd}% ${plan}`;
+    assert.ok(!r.none, tag);
+    const pun = r.steps.find(s => s.key === `puntata`), folds = r.steps.filter(s => /^pieghe/.test(s.key));
+    assert.ok(folds.length >= 2, tag);
+    const lam = hyd >= 72 && style !== `ciabatta`;
+    // riposo contato dalla fine della serie precedente: 30 minuti con una puntata di almeno 2 ore
+    const rest = (pun.end - pun.start) >= 2 * H ? 30 * MIN : 15 * MIN;
+    let prev = pun.start;
+    folds.forEach((f, i) => {
+      assert.ok(f.start - prev >= rest - 1, `${tag}: riposo prima di ${f.key}`);
+      prev = f.end;
+      if (i > 0) assert.equal(/a bobina/.test(f.body), lam, `${tag}: ${f.key} a bobina`);
+      if (i > 0) assert.equal(a.run(`howVideo('${f.key}',howCtx()).id`), lam || style === `ciabatta` ? `XX5XN1l3MJ4` : `zSfYQcGLFTY`, `${tag}: video ${f.key}`);
+    });
+    assert.ok(folds[folds.length - 1].end <= pun.end - 10 * MIN, `${tag}: pieghe finite prima della formatura`);
+    const imp = r.steps.find(s => s.key === `impasto`).body;
+    assert.equal(/Non serve arrivare al velo/.test(imp), lam, `${tag}: impastatrice prima del velo`);
+    assert.equal(/lascia passare la luce/.test(imp), !lam && style !== `ciabatta`, `${tag}: prova del velo`);
+  }
+  // a mano il pane bagnato si lavora in ciotola, senza prova del velo
+  const r = bread(a, `pagnotta`, `state.room=22; state.plan='h24'; state.flour='forte'; state.mixer=false; state.over={hyd:76};`);
+  assert.doesNotMatch(r.steps.find(s => s.key === `impasto`).body, /velo|lascia passare la luce/);
+});
+
+test(`pane: "Per ogni pezzo" solo con più pani`, () => {
+  const a = app();
+  for (const style of [`pagnotta`, `filoni`, `siciliano`, `pugliese`]) {
+    for (const n of [1, 2]) {
+      const r = bread(a, style, `state.room=20; state.plan='giornata'; state.n=${n};`);
+      if (r.none) continue;
+      const f = r.steps.find(s => s.key === `formatura`).body;
+      assert.equal(/Per ogni pezzo/.test(f), n > 1, `${style} ×${n}`);
+    }
+  }
+});
