@@ -78,8 +78,8 @@ test(`partendo tardi la puntata si accorcia al massimo di mezz'ora; dopo mezzano
   const b = app(); at(b, 22.5);
   setup(b, `pagnotta`, `state.oven='pentola'; state.prepMode='now';`);
   assert.equal(plan(b, `h24`, dinner).plans.h24.ok, false);
-  // alle 21:30 si accettano le pieghe tra le 23 e mezzanotte, con l'avviso
-  const c = app(); at(c, 21.5);
+  // alle 21:15 (o 21:30, al quarto d'ora) si accettano le pieghe tra le 23 e mezzanotte, con l'avviso
+  const c = app(); at(c, 21.25);
   setup(c, `pagnotta`, `state.oven='pentola'; state.prepMode='now';`);
   const Rc = plan(c, `h24`, dinner);
   assert.equal(Rc.pk, `h24`, Rc.plans.h24.reason);
@@ -162,4 +162,81 @@ test(`ho già iniziato: si ricorda per due giorni, una ricetta salvata riparte d
   assert.equal(a.run(`state.prepFrom`), now - H);
   a.run(`restoreForm({prepMode:'started',prepFrom:${now - 3 * 24 * H}})`);
   assert.equal(a.run(`state.prepMode`), `plan`);
+});
+
+test(`lievito già messo: con il frigo i tempi si adattano tenendo ferma l'ora del pane`, () => {
+  const a = app(), now = at(a, 20.5), t0 = now - 20.5 * H, din = t0 + 40 * H;
+  setup(a, `pagnotta`, `state.oven='pentola'; requestChange({k:'prepMode',v:'started'}); state.prepFrom=${t0 + 19.5 * H};`);
+  const base = plan(a, `h24`, din);
+  const fr = R => R.pl.phases.find(p => p[0] === `frigo`)[1], ap = R => R.pl.phases.find(p => p[0] === `appretto`)[1];
+  // più lievito del piano: più frigo, meno lievitazione fuori, stessa ora
+  a.run(`state.startedYeast=4.5;`);
+  const more = plan(a, `h24`, din);
+  assert.equal(more.pk, `h24`, more.plans.h24.reason);
+  assert.ok(fr(more) > fr(base) && ap(more) < ap(base), `frigo ${fr(more)} appretto ${ap(more)}`);
+  assert.equal(more.pl.mixStart, base.pl.mixStart);
+  assert.equal(more.I.yeast, 4.5);
+  assert.ok(more.I.yeastDone);
+  assert.match(more.pl.shiftNote, /Con 4,5 g di lievito fresco ho adattato i tempi/);
+  assert.doesNotMatch(more.pl.shiftNote, /il lievito è un po'/);
+  // ore equivalenti coerenti con la dose vera (entro la tolleranza)
+  const yp = a.run(`yeastPct(R.pl.heq)*(STYLES.pagnotta.yeastK||2)`);
+  assert.ok(Math.abs(yp / more.pl.yp - 1) < 0.15, `${yp} contro ${more.pl.yp}`);
+  // poco lievito: per quest'ora non ci sta, e le ore possibili vengono dopo
+  a.run(`state.startedYeast=2;`);
+  const less = plan(a, `h24`, din);
+  assert.ok(less.none);
+  assert.match(less.reason, /più piano/);
+  const o = a.run(`readyOptions(state,state.prepFrom,Date.now())`);
+  assert.ok(o.length && o[0].t > din, JSON.stringify(o));
+  // il secco vale tre volte
+  a.run(`state.startedYeast=1.5; state.yeast='secco';`);
+  const dry = plan(a, `h24`, din);
+  assert.equal(dry.pk, `h24`, dry.plans.h24.reason);
+  assert.equal(dry.I.yeast, 1.5);
+  // si salva con le altre scelte, solo con l'impasto già iniziato
+  assert.equal(a.run(`prefConfig(state).startedYeast`), 1.5);
+  assert.equal(a.run(`prefConfig({...state,prepMode:'plan'}).startedYeast`), null);
+  assert.match(a.run(`whenAvail()`), /id="started-yeast"/);
+});
+
+test(`lievito già messo in giornata: se la dose non va per quell'ora, dice quando sarà pronto`, () => {
+  const a = app(), now = at(a, 10), t0 = now - 10 * H;
+  setup(a, `pagnotta`, `state.oven='pentola'; requestChange({k:'prepMode',v:'started'}); state.prepFrom=${t0 + 9.5 * H}; state.startedYeast=14;`);
+  a.run(`state.dinner=new Date(${t0 + 18 * H});`);
+  const g = a.run(`buildPlan('giornata',params(state),state,Date.now())`);
+  assert.equal(g.ok, false);
+  assert.match(g.reason, /sarà pronto verso/);
+  const o = a.run(`readyOptions(state,state.prepFrom,Date.now())`).find(x => x.pk === `giornata` && !x.n && !x.warm);
+  assert.ok(o && o.t < t0 + 18 * H, JSON.stringify(o));
+  assert.equal(plan(a, `giornata`, o.t).pk, `giornata`);
+});
+
+test(`modalità cucina: "Sono già qui" riparte dal passaggio scelto`, () => {
+  const a = app(), now = at(a, 9), t0 = now - 9 * H;
+  setup(a, `contemporanea`, `state.n=4;`);
+  const R = plan(a, `giornata`, t0 + 20 * H);
+  a.run(`openCook();`);
+  const k = R.steps.findIndex(s => s.key === `appretto`), st = R.steps[k].start;
+  assert.ok(st > now);
+  assert.match(a.run(`cookPlanHtml({os:cook.os,oe:cook.oe},Date.now())`), /data-jump="/);
+  // in anticipo: si parte adesso e la pizza è pronta prima
+  a.run(`jumpTo(${k})`);
+  assert.equal(a.run(`cook.i`), k);
+  for (let m = 0; m < k; m++) assert.ok(a.run(`cook.done[${m}]`) > 0, R.steps[m].key);
+  assert.ok(Math.abs(a.run(`tlS({steps:cook.steps,os:cook.os,oe:cook.oe},${k})`) - a.run(`Date.now()`)) < MIN);
+  assert.ok(a.run(`cook.oe[cook.steps.length-1]`) < 0, `l'ora della pizza si anticipa`);
+  assert.ok(a.run(`activeCook()`));
+  // in ritardo, con la notte in frigo: il frigo assorbe e la cena resta
+  const b = app(), n2 = at(b, 9), u0 = n2 - 9 * H;
+  setup(b, `contemporanea`, `state.n=4;`);
+  const R2 = plan(b, `h24`, u0 + 24 * H + 20 * H);
+  b.clock.v += (R2.steps.find(s => s.key === `staglio`).start - b.run(`Date.now()`)) + 30 * MIN;
+  b.run(`openCook();`);
+  const f = R2.steps.findIndex(s => s.key === `frigo`);
+  if (b.run(`cook.i`) < f) {
+    b.run(`jumpTo(${f})`);
+    assert.equal(b.run(`cook.i`), f);
+    assert.ok(Math.abs(b.run(`cook.oe[cook.steps.length-1]`)) < MIN, `la cena non cambia`);
+  }
 });
