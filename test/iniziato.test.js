@@ -1,0 +1,165 @@
+// Partire tardi per una notte in frigo e riprendere un impasto già iniziato. Si eseguono con:  node --test test/iniziato.test.js
+// Stesso DOM minimo di test/ripresa.test.js, con l'orologio spostabile.
+const test = require(`node:test`);
+const assert = require(`node:assert/strict`);
+const fs = require(`node:fs`);
+const path = require(`node:path`);
+const vm = require(`node:vm`);
+
+const html = fs.readFileSync(path.join(__dirname, `..`, `index.html`), `utf8`);
+const all = [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)];
+const ei = all.findIndex(m => /id="engine"/.test(m[1]));
+const scripts = all.slice(ei).map(m => m[2]);
+const H = 36e5, MIN = 6e4;
+
+function app(data = new Map(), clock = { v: 0 }) {
+  const elements = new Map();
+  const element = key => {
+    if (!elements.has(key)) elements.set(key, {
+      innerHTML: ``, hidden: false, value: ``, dataset: {}, className: ``, textContent: ``,
+      addEventListener() {}, querySelector() { return null; }, querySelectorAll() { return []; },
+      setAttribute() {}, focus() {}, scrollIntoView() {}, classList: { add() {}, remove() {}, toggle() {} }
+    });
+    return elements.get(key);
+  };
+  const RD = Date;
+  class FD extends RD { constructor(...a) { if (a.length) super(...a); else super(RD.now() + clock.v); } static now() { return RD.now() + clock.v; } }
+  const ctx = vm.createContext({
+    Date: FD,
+    document: { querySelector: element, addEventListener() {}, body: element(`body`), activeElement: { matches: () => false },
+      createElement: () => ({ textContent: ``, set innerHTML(h) { this.textContent = h.replace(/<[^>]+>/g, ``); } }) },
+    window: { addEventListener() {}, scrollTo() {} },
+    navigator: {}, location: { pathname: `/`, search: ``, hash: `` }, history: { replaceState() {} },
+    localStorage: { setItem: (k, v) => data.set(k, v), getItem: k => data.get(k), removeItem: k => data.delete(k) },
+    setInterval() { return 1; }, clearInterval() {}, setTimeout() {}, console
+  });
+  vm.runInContext(scripts[0] + scripts[1].split(`/* ---------- avvio ---------- */`)[0], ctx);
+  return { run: code => vm.runInContext(code, ctx), element, data, clock };
+}
+// "adesso": tra tre giorni alle hh (l'orologio dell'app si sposta lì)
+function at(a, hh, dayAdd = 3) {
+  const d = new Date(Date.now() + dayAdd * 24 * H); d.setHours(0, 0, 0, 0);
+  const t = d.getTime() + hh * H;
+  a.clock.v = t - Date.now();
+  return t;
+}
+function setup(a, style, extra = ``) {
+  a.run(`state.method='diretto'; state.flour='media'; state.oven='casa_acciaio'; state.over={}; state.plan=null; state.prepMode='plan'; state.n=1;
+    state.room=20; state.fridge=4; state.nightOk=false; state.warm=false; ui.reviewed=false; state.link=null; requestChange({k:'style',v:'${style}'}); ${extra}`);
+}
+const plan = (a, pk, dinner) => a.run(`state.dinner=new Date(${dinner}); state.plan='${pk}'; R=compute(); R`);
+
+test(`pagnotta per domani alle 16 partendo alle 20:30: notte in frigo, pieghe entro le 23`, () => {
+  for (const room of [16, 18, 20, 22, 24]) for (const mode of [`plan`, `now`]) {
+    const a = app(), now = at(a, 20.5), dinner = now - 20.5 * H + 24 * H + 16 * H, tag = `${room} °C, ${mode}`;
+    setup(a, `pagnotta`, `state.oven='pentola'; state.room=${room}; state.prepMode='${mode}';`);
+    const R = plan(a, `h24`, dinner);
+    assert.equal(R.pk, `h24`, `${tag}: ${R.plans.h24.reason}`);
+    const pl = R.pl, fr = pl.phases.find(p => p[0] === `frigo`);
+    assert.ok(fr && fr[1] >= 8 - 1e-9, `${tag}: frigo ${fr && fr[1]}`);
+    assert.ok(pl.begin >= now && pl.begin - now <= 15 * MIN, `${tag}: si parte subito`);
+    // pieghe e puntata finiscono entro le 23 (l'orologio va avanti di qualche millisecondo: si parte alle 20:45)
+    assert.ok(R.steps.find(s => s.key === `frigo`).start <= now - 20.5 * H + 23.25 * H, tag);
+    assert.ok(R.steps.filter(s => /^pieghe/.test(s.key)).every(s => s.end <= now - 20.5 * H + 23 * H), tag);
+    assert.ok(R.steps.find(s => s.key === `raffreddamento`).end === dinner, tag);
+    assert.ok(R.I.ypct > 0.3 && R.I.ypct < 1.5, `${tag}: lievito ${R.I.ypct}`);
+    assert.match(pl.shiftNote, /il frigo dura/);
+  }
+});
+
+test(`partendo tardi la puntata si accorcia al massimo di mezz'ora; dopo mezzanotte no`, () => {
+  const a = app(), now = at(a, 20.5), dinner = now - 20.5 * H + 40 * H;
+  setup(a, `pagnotta`, `state.oven='pentola'; state.prepMode='now';`);
+  const pl = plan(a, `h24`, dinner).pl;
+  assert.equal(pl.phases[1][0], `puntata`);
+  assert.ok(pl.phases[1][1] >= 1.5 - 1e-9 && pl.phases[1][1] < 2, `puntata ${pl.phases[1][1]}`);
+  assert.match(pl.shiftNote, /entro le 23/);
+  // alle 22:30 le pieghe finirebbero dopo mezzanotte: niente notte in frigo
+  const b = app(); at(b, 22.5);
+  setup(b, `pagnotta`, `state.oven='pentola'; state.prepMode='now';`);
+  assert.equal(plan(b, `h24`, dinner).plans.h24.ok, false);
+  // alle 21:30 si accettano le pieghe tra le 23 e mezzanotte, con l'avviso
+  const c = app(); at(c, 21.5);
+  setup(c, `pagnotta`, `state.oven='pentola'; state.prepMode='now';`);
+  const Rc = plan(c, `h24`, dinner);
+  assert.equal(Rc.pk, `h24`, Rc.plans.h24.reason);
+  assert.ok(Rc.W.some(w => /cadono di notte/.test(w.t)));
+});
+
+test(`pizza per domani sera partendo alle 21: la notte in frigo basta di 8 ore`, () => {
+  const a = app(), now = at(a, 21), dinner = now - 21 * H + 24 * H + 13 * H;
+  setup(a, `contemporanea`, `state.n=4;`);
+  const R = plan(a, `h24`, dinner);
+  assert.equal(R.pk, `h24`, R.plans.h24.reason);
+  assert.ok(R.pl.fridgeH >= 8 - 1e-9 && R.pl.fridgeH < 12, `frigo ${R.pl.fridgeH}`);
+  // la 48 ore non scende a una sola notte
+  assert.equal(R.plans.h48.ok, false);
+});
+
+test(`ho già iniziato a impastare: il piano parte dall'ora indicata`, () => {
+  const a = app(), now = at(a, 20.5), t0 = now - 20.5 * H, started = t0 + 19.5 * H;
+  setup(a, `pagnotta`, `state.oven='pentola'; requestChange({k:'prepMode',v:'started'}); state.prepFrom=${started};`);
+  assert.equal(a.run(`orgOf(state.prepMode)`), `start`);
+  const R = plan(a, `h24`, t0 + 40 * H);
+  assert.equal(R.pk, `h24`, R.plans.h24.reason);
+  assert.equal(R.pl.mixStart, started);
+  assert.equal(R.steps.find(s => s.key === `impasto`).start, started);
+  assert.match(R.pl.shiftNote, /Hai iniziato a impastare/);
+  // il frigo si allunga se si è iniziato prima, entro il 135%
+  const early = a.run(`state.prepFrom=${t0 + 14 * H}; R=compute(); R`);
+  assert.equal(early.pl.mixStart, t0 + 14 * H, early.plans.h24.reason);
+  // troppo presto o troppo tardi per quell'ora: il motivo
+  assert.match(a.run(`state.prepFrom=${t0 + 2 * H}; buildPlan('h24',params(state),state,Date.now()).reason`), /frigo durerebbe/);
+  // in giornata: l'ora più tarda possibile partendo da lì
+  a.run(`state.prepFrom=${t0 + 9.5 * H}; state.dinner=new Date(${t0 + 16 * H});`);
+  const g = a.run(`buildPlan('giornata',params(state),state,Date.now())`);
+  assert.equal(g.ok, true, g.reason);
+  assert.equal(g.mixStart, t0 + 9.5 * H);
+  a.run(`state.dinner=new Date(${t0 + 23 * H});`);
+  assert.match(a.run(`buildPlan('giornata',params(state),state,Date.now()).reason`), /al più tardi/);
+  // nel futuro, o con biga e poolish: no
+  assert.match(a.run(`state.prepFrom=${now + H}; buildPlan('giornata',params(state),state,Date.now()).reason`), /nel futuro/);
+});
+
+test(`ho già iniziato: le ore possibili partono dall'impasto e la pagina Quando le mostra`, () => {
+  const a = app(), now = at(a, 20.5), t0 = now - 20.5 * H;
+  setup(a, `pagnotta`, `state.oven='pentola'; requestChange({k:'prepMode',v:'started'}); state.prepFrom=${t0 + 19.5 * H}; R=compute();`);
+  const opts = a.run(`readyOptions(state,state.prepFrom,Date.now())`);
+  assert.ok(opts.some(o => o.pk === `h24`), JSON.stringify(opts));
+  for (const o of opts) {
+    const pl = a.run(`state.dinner=new Date(${o.t}); buildPlan('${o.pk}',params(state),state,Date.now())`);
+    if (!o.n && !o.warm) assert.equal(pl.mixStart, t0 + 19.5 * H, o.pk);
+  }
+  const html = a.run(`whenAvail()`);
+  assert.match(html, /Ho già iniziato a impastare/);
+  assert.match(html, /id="prep-from"/);
+});
+
+test(`ho già iniziato: la modalità cucina riparte dal passaggio in corso, senza ritardi`, () => {
+  const a = app(), now = at(a, 20.5), t0 = now - 20.5 * H;
+  setup(a, `pagnotta`, `state.oven='pentola'; requestChange({k:'prepMode',v:'started'}); state.prepFrom=${t0 + 19.5 * H};`);
+  const R = plan(a, `h24`, t0 + 40 * H);
+  a.run(`openCook({ready:true});`);
+  assert.equal(a.run(`cook.ready`), false, `niente lista "Hai tutto?"`);
+  const i = a.run(`cook.i`), cur = R.steps[i];
+  // alle 20:30 la prima serie di pieghe (20:15) è passata, la seconda è da fare
+  assert.equal(cur.key, `pieghe2`);
+  for (let m = 0; m < i; m++) { const d = a.run(`cook.done[${m}]`); assert.ok(d <= R.steps[m].end && d <= a.run(`Date.now()`), R.steps[m].key); }
+  assert.ok(a.run(`activeCook()`), `la preparazione è in corso e sopravvive al ricaricamento`);
+  assert.ok(a.run(`cook.os.every(x=>x===0)`));
+  // durante la puntata, prima delle pieghe, si è sull'attesa
+  const b = app(); const n2 = at(b, 19.9);
+  setup(b, `pagnotta`, `state.oven='pentola'; requestChange({k:'prepMode',v:'started'}); state.prepFrom=${n2 - 0.4 * H};`);
+  const R2 = plan(b, `h24`, n2 - 19.9 * H + 40 * H);
+  b.run(`openCook();`);
+  assert.equal(R2.steps[b.run(`cook.i`)].key, `puntata`);
+});
+
+test(`ho già iniziato: si ricorda per due giorni, una ricetta salvata riparte da capo`, () => {
+  const a = app(), now = at(a, 20.5);
+  a.run(`restoreForm({prepMode:'started',prepFrom:${now - H}})`);
+  assert.equal(a.run(`state.prepMode`), `started`);
+  assert.equal(a.run(`state.prepFrom`), now - H);
+  a.run(`restoreForm({prepMode:'started',prepFrom:${now - 3 * 24 * H}})`);
+  assert.equal(a.run(`state.prepMode`), `plan`);
+});
