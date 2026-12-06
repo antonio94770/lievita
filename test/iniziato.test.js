@@ -99,7 +99,9 @@ test(`pizza per domani sera partendo alle 21: la notte in frigo basta di 8 ore`,
 test(`ho già iniziato a impastare: il piano parte dall'ora indicata`, () => {
   const a = app(), now = at(a, 20.5), t0 = now - 20.5 * H, started = t0 + 19.5 * H;
   setup(a, `pagnotta`, `state.oven='pentola'; requestChange({k:'prepMode',v:'started'}); state.prepFrom=${started};`);
-  assert.equal(a.run(`orgOf(state.prepMode)`), `start`);
+  // "Ho già iniziato" è la terza scelta della pagina Quando, con la fase "impasto"
+  assert.equal(a.run(`orgOf(state.prepMode)`), `midway`);
+  assert.equal(a.run(`midPhase(state)`), null);
   const R = plan(a, `h24`, t0 + 40 * H);
   assert.equal(R.pk, `h24`, R.plans.h24.reason);
   assert.equal(R.pl.mixStart, started);
@@ -131,7 +133,9 @@ test(`ho già iniziato: le ore possibili partono dall'impasto e la pagina Quando
     if (!o.n && !o.warm) assert.equal(pl.mixStart, t0 + 19.5 * H, o.pk);
   }
   const html = a.run(`whenAvail()`);
-  assert.match(html, /Ho già iniziato a impastare/);
+  assert.match(html, /data-org="midway" aria-pressed="true"/);
+  assert.match(html, /data-mid-phase="impasto" aria-pressed="true"/);
+  assert.match(html, /Ho iniziato a impastare/);
   assert.match(html, /id="prep-from"/);
 });
 
