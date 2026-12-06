@@ -112,3 +112,73 @@ Dalle proteine si sceglie **solo la categoria**, con i suoi numeri: le proteine 
 - La scheda della farina scelta mostra forza, acqua, ore e il link alla scheda del mulino.
 - Il nome della farina compare nel piano (ingredienti, “Le tue scelte”), nella lista “Prima di partire”, nelle differenze tra versioni e nelle segnalazioni.
 - Niente foto delle confezioni: sono dei mulini e non si copiano. Solo il tipo (00, 0, 1…) in un riquadro.
+
+# Come lo vuoi, cosa cambia e quanta acqua (6 dicembre 2026)
+
+Prima la pagina Ingredienti dava solo numeri tecnici (W, acqua massima, ore) e chiedeva all'utente di sapere già quale farina o mix voleva. Nel pane non diceva nemmeno quante ore reggeva il mix. L'idratazione era un numero da scrivere in “Personalizza la ricetta”, senza spiegare cosa cambia, ed era ferma anche quando si aggiungevano farine che bevono più acqua.
+
+## Il carattere delle farine
+
+`FLOUR_TRAITS` dà a ogni farina un punteggio da 0 a 5 su cinque caratteri. Sono indicazioni scritte da noi per confrontare le farine, non misure:
+
+| Farina | Volume | Sapore | Si conserva | Facile a mano | Fibre |
+|---|---|---|---|---|---|
+| 00 debole | 1,5 | 1 | 2 | 3 (pizza 4,5) | 0 |
+| Farina 0 / per pizza | 3 | 2 | 2,5 | 4 | 0 |
+| Manitoba | 5 | 1,5 | 3 | 3 (pizza 2, bun 2,5) | 0 |
+| Tipo 1 | 3 | 4 | 3 | 3 | 2 |
+| Integrale | 1,5 | 4,5 | 3 | 2 | 5 |
+| Semola rimacinata | 2 | 4 | 4,5 | 2,5 | 1 |
+| Segale | 0 | 5 | 5 | 0,5 | 4 |
+
+- Nella pizza “facile” vuol dire che si stende bene (la Manitoba tira indietro); nei bun che si forma bene.
+- Il carattere di un mix è la media pesata (`flourProfile`). Per una farina di marca con la W dichiarata, il volume segue la forza vera (`cfgProfile`).
+- `profileSay` traduce le differenze rispetto alla farina dello stile in frasi (“cresce un po' di più, con una mollica più aperta”), con “appena” sotto 0,4 punti e “un po'” sotto 1. Aggiunge il colore: mollica più scura con almeno il 20% di integrale e segale, più gialla con la semola, nocciola con la tipo 1.
+- `styleFlour(S)`: la farina per cui è pensato lo stile (nella pizza la farina per pizza).
+
+Esempio: 70% farina 0, 20% Manitoba e 10% tipo 1 rispetto alla sola farina 0: cresce appena di più, sapore appena più deciso, appena più fibre; regge il 76% d'acqua (la farina 0 il 70%) e 66 ore.
+
+## L'acqua segue la farina
+
+Crusca e semola bevono più acqua (`absorb`, già usato per l'acqua massima). Ora l'idratazione consigliata si sposta di `HYD_ABSORB` = 0,6 punti per ogni punto di `absorb` di differenza rispetto alla farina dello stile (`hydShift`), poi resta entro quello che regge la farina:
+
+- pagnotta (68%) con il 30% di integrale: 71%;
+- pagnotta con sola integrale: 77%;
+- pane di semola (72%) con farina 0: 69%.
+
+Vale per pizza e pane, non per il latte dei bun, e solo se l'utente non ha scelto la sua acqua. Il piano lo dice tra gli adattamenti. Stima da provare in cucina.
+
+## Come lo vuoi
+
+In cima alla pagina Ingredienti l'utente sceglie un obiettivo (`FLOUR_GOALS`):
+
+- **pane:** alto e con i buchi, più saporito, che dura giorni, facile, più integrale;
+- **pizza:** cornicione alto, più sapore, facile da stendere, per lievitazioni lunghe, con un po' di integrale;
+- **bun:** il più soffice, facile da formare, più sapore.
+
+`flourAdvice` mette in fila le farine singole della categoria e i mix consigliati (`flourCandidates`) con un punteggio: somma pesata dei caratteri dell'obiettivo, ore che reggono (solo per le lievitazioni lunghe), meno una penalità per ogni farina in più (più forte per “facile”) e se lo stile vuole più acqua di quanta ne regge la farina. Restano fuori (`candidateOk`):
+
+- le farine sotto la forza minima dello stile (canotto, ciabatta, brioche);
+- quelle che non reggono le ore della lievitazione scelta;
+- per i pani di semola meno di metà semola, per il pane integrale meno del 30% di integrale;
+- nei bun con uova o tanto burro le farine deboli.
+
+Si propongono le prime tre, con almeno un mix se ce n'è uno adatto. Ogni proposta mostra cosa cambia rispetto alla farina dello stile, l'acqua consigliata, le ore che regge, la fermentazione più veloce, i pregi e difetti già scritti, e “Usa questa farina” o “Usa questo mix”. Un mix scelto da qui imposta anche `flour:'mix'` (`choicePatch`). Dopo aver visto il piano chiede conferma come ogni altro cambio di farina; la finestra dice cosa cambia rispetto a prima e dove va l'acqua.
+
+“Le farine a confronto” mostra la tabella dei caratteri, segale compresa. Nuovi mix consigliati: pizza “Un tocco di tipo 1”; pane “Bianco e più alto”, “Di tutti i giorni, più saporito” (l'esempio sopra), “Con un po' di semola”. “Contemporanea con tipo 1” si chiama ora “Forza e sapore con tipo 1”, perché si propone anche per altri stili.
+
+## Cosa ottieni
+
+Sotto le schede dei tipi, per la farina scelta (`flourNowHtml`) e nel mix (`mixEditorHtml`), il riquadro “Cosa ottieni” ha le barre del carattere (la tacca è la farina dello stile), le frasi di `profileSay`, l'acqua consigliata e quella massima, la notte in frigo (pane) o le ore (pizza), la fermentazione più veloce (dal 3%), gli avvisi. Sotto ogni farina del mix c'è un esempio di marca (la farina 0: “es. Caputo Nuvola”).
+
+## Quanta acqua
+
+Dopo la farina, per pizza e pane, la sezione “Quanta acqua?” (`hydChoices`, `hydBoxHtml`) propone la consigliata, 5 punti in meno, 4 e 8 in più, al massimo una oltre quello che regge la farina, più quella scelta dall'utente se è diversa. Per ognuna:
+
+- **difficoltà** da facile a da esperti, sull'acqua “percepita”: meno quella che bevono crusca e semola, meno 4 punti per stampo e ciabatta (non si formano), meno 2 con l'impastatrice. Soglie pane 64, 70, 76; pizza 63, 69, 74;
+- **cosa viene**: mollica, crosta, cornicione, quanto si attacca;
+- **passaggi che cambiano**, con le stesse soglie del motore (`HYD_FOLD` 66% pieghe, `HYD_LAM` 72% laminazione e pieghe a bobina nel pane, `HYD_BOWL_PIZZA` 70% impasto in ciotola nella pizza). Il test controlla che ogni scelta dia davvero quei passaggi nel piano.
+
+Toccare una scheda cambia subito l'acqua prima di aver visto il piano (`soft`), con la conferma dopo. La consigliata toglie la scelta dell'utente, così l'acqua torna a seguire la farina. “Come si lavora un impasto con tanta acqua” spiega mani bagnate, pieghe, laminazione e formatura. In “Personalizza la ricetta” resta il numero esatto, con un rimando a questa sezione.
+
+Test in `test/obiettivi.test.js`.

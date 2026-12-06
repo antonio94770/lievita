@@ -256,6 +256,38 @@ table.cmp-t{width:100%;border-collapse:collapse;font-size:.88rem;min-width:620px
 .mixsum ul{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
 .mixsum li.warn{color:var(--warn);font-weight:700}
 .mixbox .actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
+/* come lo vuoi, cosa cambia con la farina, quanta acqua */
+.goalbox .dchips{margin-top:0}
+.gsugs{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.gsug{border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;background:var(--surface)}
+.gsug.on{border-color:var(--accent);background:var(--accent-soft)}
+.gsug .ox{font-size:.86rem;color:var(--muted)}
+.gsug .btn{align-self:flex-start;margin-top:auto}
+.gsay,.glife{margin:0;padding-left:18px;font-size:.9rem;display:flex;flex-direction:column;gap:3px}
+.glife{color:var(--muted)}
+.glife b{color:var(--ink)}
+.gsay li::marker{color:var(--accent)}
+.glife .warn,.hsteps .warn{color:var(--warn);font-weight:700}
+.traits{display:flex;flex-direction:column;gap:5px;margin:6px 0}
+.trait{display:grid;grid-template-columns:minmax(0,130px) minmax(0,1fr);gap:10px;align-items:center;font-size:.84rem}
+.tbar{position:relative;height:9px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line)}
+.tbar i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--ember)}
+.tbar b{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--ink)}
+.flournow .card-t{font-size:1rem}
+.fcomp summary{cursor:pointer;font-weight:700;color:var(--accent)}
+.tblwrap{overflow-x:auto;margin-top:10px}
+.fctab{border-collapse:collapse;font-size:.82rem;width:100%}
+.fctab th,.fctab td{padding:6px 8px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+.fctab thead th{font-weight:700;color:var(--muted);font-size:.74rem}
+.fctab small{color:var(--muted);font-weight:400}
+.dots{display:inline-flex;gap:3px}
+.dots i{width:8px;height:8px;border-radius:50%;background:var(--line)}
+.dots i.f{background:var(--ember)}
+.dots i.h{background:linear-gradient(90deg,var(--ember) 50%,var(--line) 50%)}
+.hydopt .ot{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:8px}
+.hydopt .ot>b{font-family:var(--font-d);font-size:1.2rem}
+.hsteps{margin:6px 0 0;padding-left:18px;font-size:.84rem;color:var(--muted);display:flex;flex-direction:column;gap:2px;text-align:left}
+.mixrow .why small{color:var(--muted);font-style:italic}
 .mix-presets{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
 @media (max-width:520px){.mixrow{grid-template-columns:auto minmax(0,1fr)}.mixrow .stepper{grid-column:2;justify-self:start}}
 .stepper output{min-width:44px;text-align:center;font-weight:700;font-size:1.3rem;color:var(--ink);font-variant-numeric:tabular-nums;font-family:var(--font-d)}
@@ -889,7 +921,7 @@ const FLOURS = {
            w:185, part:`00 debole`, mixIn:{pizza:90,pane:90,bun:90}, why:`Rende l'impasto più morbido da stendere e la mollica più tenera, ma toglie forza`},
   media:  {name:`Farina per pizza`, sub:`Media · W 240–290 circa`, ex:`Es. Caputo Pizzeria, Caputo Nuvola, Le 5 Stagioni Napoletana`, level:2, maxH:48, maxHyd:70, short:`una farina per pizza media`, cats:[`pizza`,`pane`,`bun`],
            w:265, part:`farina per pizza`, mixIn:{pizza:90,pane:90,bun:90}, why:`Una base equilibrata e facile da lavorare`,
-           bread:{name:`Farina 0 per pane o per pizza`, ex:`Una farina 0 “per pane”, oppure la stessa farina per pizza`, short:`una farina 0 media`, part:`farina 0`}},
+           bread:{name:`Farina 0 per pane o per pizza`, ex:`Una farina 0 “per pane” o per pizza, es. Caputo Nuvola`, short:`una farina 0 media`, part:`farina 0`}},
   /* il mix lo compone l'utente (state.flourMix): questi valori sono quelli del mix di partenza, 70% media + 30% forte.
      Le proprietà vere vengono da mixFlour. */
   mix:    {name:`Mix: 70% farina per pizza + 30% Manitoba`, sub:`Medio-forte`, ex:`Rinforzi la farina per pizza con un po' di Manitoba`, level:2.5, maxH:72, maxHyd:78, short:`il tuo mix`, cats:[`pizza`,`pane`,`bun`],
@@ -953,7 +985,7 @@ function mixFlour(list,cat){
   const ferm=Math.round(parts.reduce((s,x)=>s+f(x)*(FLOURS[x.k].ferm||1),0)*100)/100;
   const label=parts.map(x=>`${x.pct}% ${partName(x.k,cat)}`).join(` + `);
   return {name:`Mix: ${label}`, label, sub:strengthLabel(level), ex:`Lo componi tu`, short:`il tuo mix`, cats:FLOURS.mix.cats,
-    level, w:Math.round(w), maxHyd:Math.round(interp(HYD_L,level)+absorb), maxH:Math.max(12,Math.round((interp(HOURS_L,level)-lost)/6)*6),
+    level, w:Math.round(w), absorb:Math.round(absorb*10)/10, maxHyd:Math.round(interp(HYD_L,level)+absorb), maxH:Math.max(12,Math.round((interp(HOURS_L,level)-lost)/6)*6),
     ...(ferm>1?{ferm}:{}), parts, mix:true};
 }
 /* ---------- farine per marca (dal 3 dicembre 2026, vedi docs/farine.md) ----------
@@ -1025,7 +1057,7 @@ function prodFlour(p,cat){
 /* la farina della configurazione: quella scelta (con il nome, se c'è) oppure il mix calcolato */
 function flourOf(cfg){
   if(cfg.flour===`mix`) return mixFlour(cfg.flourMix,catOf(cfg.style));
-  const p=prodOf(cfg); return p?prodFlour(p,catOf(cfg.style)):FLOURS[cfg.flour];
+  const p=prodOf(cfg), cat=catOf(cfg.style); return p?prodFlour(p,cat):flourInfo(cfg.flour,cat);
 }
 /* il nome della farina come lo legge l'utente */
 function flourLabel(cfg){ const p=prodOf(cfg); return p?prodName(p):flourInfo(cfg.flour,catOf(cfg.style),cfg.flourMix).name; }
@@ -1041,21 +1073,197 @@ const MIX_PRESETS={
     {name:`Il rinforzo classico`, parts:[{k:`media`,pct:70},{k:`forte`,pct:30}], pro:[`Più forza per impasti idratati e lunghi`,`Regge fino a 72 ore e il 78% d'acqua: va bene per la canotto`], con:[`Impasto più tenace da stendere`]},
     {name:`Per canotto e teglia molto idratate`, parts:[{k:`media`,pct:50},{k:`forte`,pct:50}], pro:[`Regge quasi l'80% d'acqua`,`Cornicione e teglia alti e alveolati`], con:[`Con lievitazioni brevi la pizza resta un po' gommosa`]},
     {name:`Rinforza la 00 del supermercato`, parts:[{k:`debole`,pct:80},{k:`forte`,pct:20}], pro:[`La 00 di casa regge una notte in frigo senza cedere`,`Due farine facili da trovare ovunque`], con:[`Oltre le 36 ore resta rischiosa`]},
-    {name:`Contemporanea con tipo 1`, parts:[{k:`forte`,pct:50},{k:`tipo1`,pct:50}], pro:[`Profumo di grano e cornicione color nocciola`,`Abbastanza forte per lunghe lievitazioni e tanta acqua`], con:[`Fermenta un po' più in fretta: tieni d'occhio l'impasto`]},
-    {name:`Pizza rustica con integrale`, parts:[{k:`media`,pct:80},{k:`integrale`,pct:20}], pro:[`Più sapore e fibre, colore più scuro`,`La crusca beve un po' più d'acqua`], con:[`Cornicione un po' meno alto`,`Regge meno ore: niente 48 ore di frigo`]}
+    {name:`Forza e sapore con tipo 1`, parts:[{k:`forte`,pct:50},{k:`tipo1`,pct:50}], pro:[`Profumo di grano e cornicione color nocciola`,`Abbastanza forte per lunghe lievitazioni e tanta acqua`], con:[`Fermenta un po' più in fretta: tieni d'occhio l'impasto`]},
+    {name:`Pizza rustica con integrale`, parts:[{k:`media`,pct:80},{k:`integrale`,pct:20}], pro:[`Più sapore e fibre, colore più scuro`,`La crusca beve un po' più d'acqua`], con:[`Cornicione un po' meno alto`,`Regge meno ore: niente 48 ore di frigo`]},
+    {name:`Un tocco di tipo 1`, parts:[{k:`media`,pct:80},{k:`tipo1`,pct:20}], pro:[`Più profumo e un cornicione appena più scuro`,`Si stende ancora facilmente`], con:[`Fermenta un po' più in fretta`]}
   ],
   pane:[
     {name:`Semi-integrale`, parts:[{k:`media`,pct:70},{k:`integrale`,pct:30}], pro:[`Più sapore e fibre, ma ancora soffice e alto`,`Il modo più facile per iniziare con l'integrale`], con:[`Fermenta un po' più in fretta`]},
     {name:`Metà semola`, parts:[{k:`media`,pct:50},{k:`semola`,pct:50}], pro:[`Mollica gialla e profumo di grano duro`,`Cresce più della sola semola ed è più facile da formare`], con:[`Mollica un po' più fitta del pane bianco`]},
     {name:`Rustico con segale`, parts:[{k:`media`,pct:60},{k:`integrale`,pct:25},{k:`segale`,pct:15}], pro:[`Sapore intenso e un po' acidulo`,`Mollica umida che dura giorni`], con:[`Cresce meno e la mollica è più fitta`,`Impasto appiccicoso: mani bagnate`]},
     {name:`Pane alto con tipo 1`, parts:[{k:`forte`,pct:40},{k:`tipo1`,pct:60}], pro:[`Profumo di grano e crosta più scura`,`La Manitoba regge tanta acqua: mollica aperta`], con:[`Fermenta un po' più in fretta`]},
-    {name:`Integrale che cresce`, parts:[{k:`forte`,pct:50},{k:`integrale`,pct:50}], pro:[`Metà integrale ma con un pane ancora alto`,`Regge impasti molto bagnati`], con:[`Fermenta più in fretta`,`Sapore deciso, meno adatto ai bambini`]}
+    {name:`Integrale che cresce`, parts:[{k:`forte`,pct:50},{k:`integrale`,pct:50}], pro:[`Metà integrale ma con un pane ancora alto`,`Regge impasti molto bagnati`], con:[`Fermenta più in fretta`,`Sapore deciso, meno adatto ai bambini`]},
+    {name:`Bianco e più alto`, parts:[{k:`media`,pct:70},{k:`forte`,pct:30}], pro:[`Cresce di più e regge più acqua: mollica più aperta`,`Più sicuro con la notte in frigo`], con:[`Sapore delicato, come il pane bianco`]},
+    {name:`Di tutti i giorni, più saporito`, parts:[{k:`media`,pct:70},{k:`forte`,pct:20},{k:`tipo1`,pct:10}], pro:[`Un po' di sapore e colore in più, senza perdere volume`,`La Manitoba compensa la tipo 1 e regge la notte in frigo`], con:[`Tre farine da pesare`]},
+    {name:`Con un po' di semola`, parts:[{k:`media`,pct:80},{k:`semola`,pct:20}], pro:[`Crosta dorata e mollica che resta morbida più a lungo`], con:[`Cresce appena meno del pane bianco`]}
   ],
   bun:[
     {name:`Più morbido da formare`, parts:[{k:`forte`,pct:70},{k:`media`,pct:30}], pro:[`Ancora abbastanza forte per burro e uova`,`Impasto meno elastico: si forma più facilmente`], con:[`Panini un po' meno alti`]},
     {name:`Con un tocco di tipo 1`, parts:[{k:`forte`,pct:80},{k:`tipo1`,pct:20}], pro:[`Più sapore di grano, colore appena più caldo`], con:[`Panini un po' più bassi e più scuri`]}
   ]
 };
+
+/* ---------- carattere delle farine e consigli per obiettivo (dal 6 dicembre 2026, vedi docs/farine.md) ----------
+   Punteggi da 0 a 5 scritti dal team incrociando schede dei mulini e manuali di panificazione: servono a confrontare
+   le farine tra loro, non sono misure.
+   vol: quanto cresce (mollica aperta, cornicione alto, panino soffice); gusto: sapore e profumo di grano;
+   dura: quanto resta morbido nei giorni; facile: quanto perdona lavorando a mano (pizza: quanto si stende bene;
+   bun: quanto si forma bene); fibre. Le chiavi pizza e bun correggono il valore per quella categoria.
+   Il carattere di un mix è la media pesata delle farine. */
+const FLOUR_TRAITS={
+  debole:   {vol:1.5,gusto:1,  dura:2,  facile:3,  fibre:0, pizza:{facile:4.5}, bun:{facile:4}},
+  media:    {vol:3,  gusto:2,  dura:2.5,facile:4,  fibre:0, bun:{facile:4}},
+  forte:    {vol:5,  gusto:1.5,dura:3,  facile:3,  fibre:0, pizza:{facile:2}, bun:{facile:2.5}},
+  tipo1:    {vol:3,  gusto:4,  dura:3,  facile:3,  fibre:2},
+  integrale:{vol:1.5,gusto:4.5,dura:3,  facile:2,  fibre:5},
+  semola:   {vol:2,  gusto:4,  dura:4.5,facile:2.5,fibre:1},
+  segale:   {vol:0,  gusto:5,  dura:5,  facile:.5, fibre:4}
+};
+const TRAIT_AXES={pane:[`vol`,`gusto`,`dura`,`facile`,`fibre`],pizza:[`vol`,`gusto`,`facile`,`fibre`],bun:[`vol`,`gusto`,`dura`,`facile`]};
+const TRAIT_LBL={vol:{pane:`Volume e buchi`,pizza:`Cornicione alto`,bun:`Soffice e alto`},gusto:`Sapore`,dura:{pane:`Si conserva`,bun:`Resta morbido`},facile:{pane:`Facile a mano`,pizza:`Facile da stendere`,bun:`Facile da formare`},fibre:`Fibre`};
+const traitLbl=(a,cat)=>typeof TRAIT_LBL[a]===`string`?TRAIT_LBL[a]:TRAIT_LBL[a][cat];
+/* le farine della configurazione come parti di un mix: una sola farina al 100%, oppure il mix */
+function flourParts(cfg){ const cat=catOf(cfg.style); return cfg.flour===`mix`?mixParts(cfg.flourMix,cat):[{k:cfg.flour,pct:100}]; }
+const shareOf=(parts,k)=>(parts.find(p=>p.k===k)||{pct:0}).pct;
+/* carattere di una lista di farine. lv: forza vera della farina (per una farina di marca con la W dichiarata):
+   rispetto alla sua categoria, più forza vuol dire più volume e meno facilità nella pizza. */
+function flourProfile(parts,cat,lv){
+  const out={};
+  for(const a of TRAIT_AXES.pane) out[a]=parts.reduce((s,p)=>{ const T=FLOUR_TRAITS[p.k]; return s+p.pct/100*((T[cat]&&T[cat][a])??T[a]); },0);
+  if(lv!=null&&parts.length===1){ const d=lv-FLOURS[parts[0].k].level; out.vol+=d*2; if(cat===`pizza`) out.facile-=d*2; }
+  for(const a in out) out[a]=Math.round(clamp(out[a],0,5)*10)/10;
+  return out;
+}
+function cfgProfile(cfg){ const p=prodOf(cfg); return flourProfile(flourParts(cfg),catOf(cfg.style),p?flourOf(cfg).level:null); }
+/* Cosa cambia tra due farine (A rispetto a B), in parole: solo le differenze da 0,1 punti in su. ~ diventa “appena ”
+   sotto 0,4 e “un po' ” sotto 1. Più il colore, che viene dalle farine scure presenti. */
+const TRAIT_SAY={
+  vol:{pane:[`cresce ~di più, con una mollica più aperta`,`cresce ~meno, con una mollica più fitta`],pizza:[`cornicione ~più alto e leggero`,`cornicione ~più basso`],bun:[`panini ~più alti e soffici`,`panini ~più bassi`]},
+  gusto:{pane:[`sapore di grano ~più deciso`,`sapore ~più delicato`]},
+  dura:{pane:[`resta morbido ~più a lungo`,`si secca ~prima`],bun:[`restano morbidi ~più a lungo`,`si seccano ~prima`]},
+  facile:{pane:[`~più facile da lavorare a mano`,`~più difficile a mano: l'impasto è più appiccicoso o più tenace`],pizza:[`si stende ~più facilmente`,`~più elastico: quando lo stendi tira indietro`],bun:[`si forma ~più facilmente`,`impasto ~più tenace da formare`]},
+  fibre:{pane:[`~più fibre`,`~meno fibre`]}
+};
+function profileSay(A,B,cat,partsA,partsB){
+  const out=[];
+  for(const a of TRAIT_AXES[cat]){
+    const d=A[a]-B[a], m=Math.abs(d); if(m<.1) continue;
+    const L=TRAIT_SAY[a][cat]||TRAIT_SAY[a].pane;
+    out.push({a,up:d>0,m,t:L[d>0?0:1].replace(`~`,m<.4?`appena `:m<1?`un po' `:``)});
+  }
+  if(partsA){
+    const dark=x=>shareOf(x,`integrale`)+shareOf(x,`segale`), was=partsB||[];
+    const what=cat===`pizza`?`cornicione`:cat===`bun`?`panini`:`mollica`;
+    if(dark(partsA)>=20&&dark(was)<20) out.push({a:`col`,t:cat===`bun`?`panini più scuri`:`${what} più scur${what===`cornicione`?`o`:`a`}`});
+    else if(shareOf(partsA,`semola`)>=20&&shareOf(was,`semola`)<20) out.push({a:`col`,t:cat===`pizza`?`cornicione più dorato`:`mollica più gialla, crosta dorata`});
+    else if(shareOf(partsA,`tipo1`)>=20&&shareOf(was,`tipo1`)<20&&dark(partsA)<20) out.push({a:`col`,t:`colore nocciola`});
+  }
+  return out;
+}
+/* Acqua che segue la farina: crusca e semola bevono più acqua (absorb). Lo stile è pensato per la sua farina:
+   con farine che bevono di più (o di meno) l'idratazione consigliata sale (o scende) di circa 0,6 punti per ogni punto
+   di absorb di differenza. Esempio: pagnotta (68%) con il 30% di integrale → 71%. Solo per pizza e pane, non per il
+   latte dei bun. Stima prudente, da provare in cucina. */
+const HYD_ABSORB=.6;
+/* la farina per cui è pensato lo stile: nella pizza la farina per pizza media */
+const styleFlour=S=>S.flour||`media`;
+function hydShift(S,F){ if(!S||S.bun) return 0; const B=FLOURS[styleFlour(S)]; return Math.round(HYD_ABSORB*((F.absorb||0)-(B.absorb||0))); }
+/* soglie dei passaggi che cambiano con l'acqua: pieghe dal 66%; nel pane dal 72% impasto in ciotola a mano,
+   laminazione e pieghe a bobina; nella pizza dal 70% impasto in ciotola a mano */
+const HYD_FOLD=66, HYD_LAM=72, HYD_BOWL_PIZZA=70;
+/* l'idratazione consigliata per stile e farina, senza la scelta dell'utente */
+function hydRec(cfg){ return params({...cfg,over:{...(cfg.over||{}),hyd:null}}).hyd; }
+/* Quanta acqua: le scelte della pagina Ingredienti intorno a quella consigliata. Per ognuna: rel (−1 meno acqua,
+   0 consigliata, 1 un po' di più, 2 molta di più, 9 la scelta dell'utente fuori da queste), difficoltà lvl da 1 a 4
+   (le farine che bevono di più, lo stampo e l'impastatrice rendono più facile la stessa acqua), over se supera quello
+   che regge la farina, e i passaggi che cambiano (fold, lam, bowl). Al massimo una scelta oltre il limite della farina. */
+function hydChoices(cfg){
+  const P=params(cfg), S=P.S, F=P.F;
+  if(S.bun) return null;
+  const rec=hydRec(cfg), out=[];
+  const L=[[rec-5,-1],[rec,0],[rec+4,1],[rec+8,2]].map(([h,rel])=>[clamp(h,50,90),rel]);
+  let overSeen=false;
+  for(const [h,rel] of L){
+    const over=h>F.maxHyd;
+    if(over&&overSeen) continue;
+    if(over) overSeen=true;
+    if(out.some(x=>x.h===h)) continue;
+    out.push(hydInfo(h,rel,P,cfg));
+  }
+  if(!out.some(x=>x.h===P.hyd)){ out.push(hydInfo(P.hyd,9,P,cfg)); out.sort((a,b)=>a.h-b.h); }
+  for(const x of out){ x.rec=x.h===rec; x.cur=x.h===P.hyd; }
+  return out;
+}
+function hydInfo(h,rel,P,cfg){
+  const S=P.S, F=P.F, bread=!!S.bread, mixer=!!cfg.mixer;
+  // acqua “percepita”: quella che rende l'impasto molle, al netto di quella che bevono crusca e semola
+  // stampo e ciabatta non si formano: la stessa acqua pesa meno
+  const eff=h-(F.absorb||0)*HYD_ABSORB-(S.shape===`stampo`||S.shape===`ciabatta`?4:0)-(mixer?2:0);
+  const cut=bread?[64,70,76]:[63,69,74], lvl=1+cut.filter(c=>eff>=c).length;
+  const fold=!!(S.teglia||S.fold)||h>=HYD_FOLD;
+  const lam=bread&&S.shape!==`ciabatta`&&h>=HYD_LAM;
+  const bowl=!mixer&&(bread?(S.shape===`ciabatta`?h>=70:h>=HYD_LAM):h>=HYD_BOWL_PIZZA);
+  return {h,rel,lvl,over:h>F.maxHyd,fold,lam,bowl};
+}
+/* Come lo vuoi: gli obiettivi tra cui sceglie l'utente, con il peso di ogni carattere (w). simple: penalità per ogni
+   farina in più (per chi è alle prime armi, meno farine è meglio); hours: conta quante ore regge. */
+const FLOUR_GOALS={
+  pane:[
+    {k:`alto`,name:`Alto e con i buchi`,d:`Cresce tanto, mollica aperta, crosta croccante`,w:{vol:3,facile:.5}},
+    {k:`gusto`,name:`Più saporito`,d:`Sapore e profumo di grano, colore più caldo`,w:{gusto:3,vol:1}},
+    {k:`dura`,name:`Che dura giorni`,d:`Resta morbido e non si secca`,w:{dura:3,vol:1}},
+    {k:`facile`,name:`Facile, è la prima volta`,d:`Un impasto che perdona gli errori`,w:{facile:3,vol:.5},simple:.6},
+    {k:`fibre`,name:`Più integrale`,d:`Più fibre, ma che cresca ancora`,w:{fibre:2,vol:1.5,gusto:.5}}
+  ],
+  pizza:[
+    {k:`alto`,name:`Cornicione alto e leggero`,d:`Bordo gonfio e alveolato`,w:{vol:3,facile:.5}},
+    {k:`gusto`,name:`Più sapore`,d:`Profumo di grano, colore più caldo`,w:{gusto:3,vol:1}},
+    {k:`facile`,name:`Facile da stendere`,d:`Si allarga senza tirare indietro`,w:{facile:3,vol:.5},simple:.6},
+    {k:`lunga`,name:`Per lievitazioni lunghe`,d:`48–72 ore di frigo senza cedere`,w:{vol:1},hours:1},
+    {k:`fibre`,name:`Con un po' di integrale`,d:`Più fibre, ma ancora leggera`,w:{fibre:2,vol:1.5,gusto:.5}}
+  ],
+  bun:[
+    {k:`alto`,name:`Il più soffice e alto`,d:`Mollica come il cotone`,w:{vol:3,dura:.5}},
+    {k:`facile`,name:`Facile da formare`,d:`Impasto meno elastico`,w:{facile:3,vol:.5},simple:.6},
+    {k:`gusto`,name:`Più sapore`,d:`Un po' di sapore di grano`,w:{gusto:3,vol:1}}
+  ]
+};
+/* le farine tra cui scegliere: quelle singole della categoria e i mix consigliati */
+function flourCandidates(cat){
+  const one=Object.keys(FLOURS).filter(k=>k!==`mix`&&FLOURS[k].cats.includes(cat)).map(k=>({k,parts:[{k,pct:100}]}));
+  return [...one,...MIX_PRESETS[cat].map((p,i)=>({k:`mix`,preset:i,name:p.name,parts:mixParts(p.parts,cat)}))];
+}
+/* una farina va bene per lo stile? Forza minima, ore della lievitazione e farina che fa lo stile
+   (semola per i pani di semola, integrale per il pane integrale: come gli avvisi di breadWarnings); nei bun ricchi
+   almeno una farina media */
+function candidateOk(c,F,S,needH){
+  if(S.minLevel&&F.level<S.minLevel) return false;
+  // bun con uova o tanto burro: una farina debole non li regge (INFO.bunFlour)
+  if(S.bun&&(S.egg||S.oil>=8)&&F.level<2) return false;
+  if(F.maxH<needH) return false;
+  if(S.flour===`semola`&&shareOf(c.parts,`semola`)<50) return false;
+  if(S.flour===`integrale`&&shareOf(c.parts,`integrale`)<30) return false;
+  return true;
+}
+/* I consigli per un obiettivo: le n farine o mix con il punteggio più alto, con il carattere, l'acqua consigliata e
+   le ore che reggono. Meno farine è meglio a parità di risultato; se lo stile vuole più acqua di quanta ne regge la
+   farina, il risultato si allontana dallo stile e il punteggio scende. */
+function flourAdvice(cfg,goal,n=3){
+  const S=STYLES[cfg.style], cat=catOf(cfg.style), G=(FLOUR_GOALS[cat]||[]).find(x=>x.k===goal);
+  if(!G) return [];
+  const pk=cfg.plan&&PLANS[cfg.plan]?cfg.plan:`h24`, needH=Math.max(goal===`lunga`?48:0,S.bread?(pk===`h24`?24:0):PLANS[pk].h);
+  const out=[];
+  for(const c of flourCandidates(cat)){
+    const F=c.k===`mix`?mixFlour(c.parts,cat):flourInfo(c.k,cat);
+    if(!candidateOk(c,F,S,needH)) continue;
+    const T=flourProfile(c.parts,cat), want=S.hyd+hydShift(S,F), hyd=S.bun?S.hyd:Math.min(want,F.maxHyd);
+    let score=Object.entries(G.w).reduce((s,[a,w])=>s+w*T[a],0);
+    if(G.hours) score+=F.maxH/12;
+    if(!S.bun&&want>F.maxHyd) score-=(want-F.maxHyd)*.4;
+    score-=(c.parts.length-1)*(G.simple||.15);
+    out.push({...c,F,T,hyd,score:Math.round(score*100)/100});
+  }
+  // almeno un mix tra le proposte, se ce n'è uno adatto: è il modo di unire due caratteri
+  out.sort((a,b)=>b.score-a.score);
+  const top=out.slice(0,n), mix=out.find(c=>c.k===`mix`);
+  if(n>1&&mix&&!top.some(c=>c.k===`mix`)) top[n-1]=mix;
+  return top;
+}
+/* la configurazione usa già questa farina o questo mix? */
+function candidateOn(c,cfg){
+  const cat=catOf(cfg.style);
+  return c.k===`mix`?cfg.flour===`mix`&&JSON.stringify(mixParts(cfg.flourMix,cat))===JSON.stringify(c.parts):cfg.flour===c.k;
+}
 
 const OVENS = {
   casa_teglia:  {name:`Forno di casa`, sub:`solo teglia`, maxT:250, preheat:30, cats:[`pizza`,`pane`,`bun`]},
@@ -1183,7 +1391,17 @@ function params(cfg){
   let hyd=S.hyd, salt=S.salt, oil=S.oil;
   const o=cfg.over||{};
   // gli adattamenti automatici valgono solo dove l'utente non ha scelto un valore suo: i messaggi descrivono la dose finale
-  if(o.hyd==null&&!S.bun&&hyd>F.maxHyd){ adapt.push(`Idratazione abbassata dal ${hyd}% al ${F.maxHyd}%: con ${F.short} un impasto più bagnato diventa difficile da gestire.`); hyd=F.maxHyd; }
+  // l'acqua segue la farina: crusca e semola bevono di più (hydShift); poi il limite di quello che regge la farina
+  if(o.hyd==null&&!S.bun){
+    const want=hyd+hydShift(S,F), h=Math.min(want,F.maxHyd);
+    if(want>F.maxHyd&&h<hyd) adapt.push(`Idratazione abbassata dal ${hyd}% al ${h}%: con ${F.short} un impasto più bagnato diventa difficile da gestire.`);
+    else if(h!==hyd){
+      const pa=flourParts(cfg), bran=shareOf(pa,`integrale`)+shareOf(pa,`segale`)+shareOf(pa,`tipo1`), base=flourInfo(styleFlour(S),catOf(cfg.style)).short;
+      adapt.push(h>hyd?`Idratazione alzata dal ${hyd}% al ${h}%: con ${F.short} l'impasto beve più acqua, per via ${bran>=shareOf(pa,`semola`)?`della crusca`:`della semola`}.`
+        :`Idratazione abbassata dal ${hyd}% al ${h}%: con ${F.short} l'impasto beve meno acqua che con ${base}.`);
+    }
+    hyd=h;
+  }
   if(o.oil==null&&O.maxT<350 && !S.teglia && !S.bread && cfg.style!==`romana` && oil===0){ oil=2; adapt.push(`Aggiunto un 2% di olio: nel forno di casa la cottura dura di più e l'olio evita che il cornicione si secchi.`); }
   let sugar=S.sugar||0;
   if(o.hyd!=null) hyd=o.hyd;
@@ -1529,7 +1747,7 @@ function buildBreadPlan(pk,P,cfg,now,realNow){
   const leadTxt=potLead?`, più un'ora e mezza per lessare e raffreddare le patate`:tzLead?`, più un'ora per il tangzhong`:`, più ${Math.round(lead*60)} minuti per pesare gli ingredienti${aut?` e far riposare farina e acqua`:``}`;
   const tFirst=state.dinner.getTime();            // pane pronto da tagliare, già raffreddato
   const coolStart=tFirst-bk.cool*H, cottStart=coolStart-bk.total*MIN, stesDur=10, stesStart=cottStart-stesDur*MIN;
-  const pieghe=!!S.fold||P.hyd>=66;
+  const pieghe=!!S.fold||P.hyd>=HYD_FOLD;
   // pagnotte: dopo l'appretto un po' di frigo nel cestino. Freddo l'impasto è più sodo: si capovolge senza
   // allargarsi e si incide con un taglio netto (Zambelli, video del 2023: 2 ore). Da provare in cucina, vedi docs/pane.md
   const chill=!bun&&S.shape===`boule`?CHILL_H:0;
@@ -1667,7 +1885,7 @@ function buildPlan(pk,P,cfg,now){
   const cottStart=tFirst-bk.per*MIN;
   const stesDur=teglia?30:15;
   const stesStart=cottStart-stesDur*MIN;
-  const pieghe=teglia||P.hyd>=66;
+  const pieghe=teglia||P.hyd>=HYD_FOLD;
   const A=teglia?clamp(q(4/fT(room)),3.5,6):clamp(q(4/fT(room)),2,6); // la massa della teglia esce fredda dal frigo: almeno 3,5 h
   let phases, shiftNote=null, lsFlag=false;
   const fromMode=cfg.prepMode===`from`||cfg.prepMode===`now`;
@@ -1997,7 +2215,7 @@ function buildPrefermentPlan(pk,P,cfg,now){
     const mature=actual.started+.25*H+(p.cold+p.hours+(p.warm?1:0))*H;
     if(mixStart<mature||mixStart>mature+.5*H) return fail(`Con le ore di maturazione indicate, il rimpasto è atteso intorno a ${when(mature)}; la cena scelta lo richiederebbe ${when(mixStart)}. Non prolunghiamo automaticamente l’attesa del prefermento maturo: modifica cena o riposo dell’impasto finale. Se è già collassato, questo piano non è applicabile.`);
   }
-  return {ok:true,pk,phases,mixStart,begin,weighLead:weighH(P),stesStart,cottStart,tFirst,stesDur,bk,A,pieghe:teglia||P.hyd>=66,teglia,total,fridgeH:p.fridge,shiftNote:null,flourOk:(actual?(stesStart-actual.started)/H:total)<=P.F.maxH,
+  return {ok:true,pk,phases,mixStart,begin,weighLead:weighH(P),stesStart,cottStart,tFirst,stesDur,bk,A,pieghe:teglia||P.hyd>=HYD_FOLD,teglia,total,fridgeH:p.fridge,shiftNote:null,flourOk:(actual?(stesStart-actual.started)/H:total)<=P.F.maxH,
     yp:(actual?actual.yp:prefY)*p.pct/100+rx.add,pref:{...p,mixT:p.warm?Math.min(room,(p.fridgeT??4)+4):p.temp,hyd,yp:actual?actual.yp:prefY,addYp:rx.add,finalHeq:rx.heq,needYp:rx.need,suggestedOut,actual},heq:null};
 }
 
@@ -2635,7 +2853,7 @@ function kneadHtml(P,I,o){
   // con la laminazione dopo, l'impastatrice si ferma prima del velo: la forza la danno laminazione e pieghe,
   // e un impasto meno lavorato tiene una mollica più aperta
   const check=o.lam&&state.mixer?`<p><b>È pronto</b> quando è liscio e si stacca dalle pareti. Non serve arrivare al velo: la forza gliela danno laminazione e pieghe, e la mollica resta più aperta.</p>`
-    :!o.ciabatta&&!soft&&state.flour!==`integrale`?`<p><b>È pronto</b> quando è liscio e un pezzetto allargato tra le dita fa una pellicola sottile che lascia passare la luce.</p>`:``;
+    :!o.ciabatta&&!soft&&!(state.flour===`integrale`||P.F.mix&&shareOf(P.F.parts,`integrale`)+shareOf(P.F.parts,`segale`)>=50)?`<p><b>È pronto</b> quando è liscio e un pezzetto allargato tra le dita fa una pellicola sottile che lascia passare la luce.</p>`:``;
   return `<ol>${li.map(x=>`<li>${x}</li>`).join(``)}</ol>${check}`;
 }
 function proofOvenTip(s,preheatAt,lo){
@@ -2680,7 +2898,7 @@ function makeSteps(pl,P,I){
         `Aggiungi il sale (<b>${g(f.salt)}</b>) e il resto dell’acqua poco alla volta${f.oil?`, poi l’olio (<b>${g(f.oil)}</b>)`:``}.`,
         state.mixer?`Gancio a velocità bassa finché è uniforme ed elastico. Se si scalda, fermati qualche minuto.`:`Lavora in ciotola finché è uniforme ed elastico; se il prefermento non si incorpora, fai pause di 5–10 minuti.`])}${f.yeast>0?prefermentWeighing({yeast:f.yeast,water:f.water}):``}<p>${remixWaterHtml(I.remixT)}</p>`});
     } else if(k===`impasto`){
-      steps.push({key:k,title:`Impasta`,start:s,end:e,hands:true,timer:10,body:kneadHtml(P,I,{aut:pl.autLead>0,soft:P.hyd>=70,fat:`l'olio extravergine`})});
+      steps.push({key:k,title:`Impasta`,start:s,end:e,hands:true,timer:10,body:kneadHtml(P,I,{aut:pl.autLead>0,soft:P.hyd>=HYD_BOWL_PIZZA,fat:`l'olio extravergine`})});
     }
     if(k===`puntata`){
       const foldCount=pl.pieghe?[1,2,3].filter(i=>s+i*((e-s)>=70*MIN?20:(e-s)>=55*MIN?15:10)*MIN<e-10*MIN).length:0;
@@ -2897,11 +3115,11 @@ function makeBreadSteps(pl,P,I){
     if(k===`impasto`){ steps.push(weighStep(pl,P,I,s)); if(pl.autLead) steps.push(autolysisStep(pl,I)); }
     if(k===`impasto`){
       const fat=S.soft?`l'olio o il burro morbido`:`l'olio extravergine`;
-      steps.push({key:k,title:`Impasta`,start:s,end:e,hands:true,timer:10,body:kneadHtml(P,I,{aut:pl.autLead>0,soft:P.hyd>=72,ciabatta:shape===`ciabatta`&&P.hyd>=70,lam:pl.pieghe&&P.hyd>=72&&shape!==`ciabatta`,fat})});
+      steps.push({key:k,title:`Impasta`,start:s,end:e,hands:true,timer:10,body:kneadHtml(P,I,{aut:pl.autLead>0,soft:P.hyd>=HYD_LAM,ciabatta:shape===`ciabatta`&&P.hyd>=70,lam:pl.pieghe&&P.hyd>=HYD_LAM&&shape!==`ciabatta`,fat})});
     }
     if(k===`puntata`){
       // impasti molto bagnati: la prima serie è una laminazione, che dà forza in un colpo solo senza impastare
-      const lam=P.hyd>=72&&shape!==`ciabatta`;
+      const lam=P.hyd>=HYD_LAM&&shape!==`ciabatta`;
       // nel pane ogni serie parte dopo un riposo vero, contato dalla fine della precedente: 30 minuti quando la
       // puntata lo permette (dopo la laminazione il glutine deve rilassarsi), al minimo 15. Le pieghe finiscono
       // almeno 10 minuti prima della formatura.
@@ -2965,7 +3183,7 @@ function breadCompareHtml(){
   return `<details class="custom"><summary>Le differenze tra i pani</summary>
     <p class="hint">Cambiano soprattutto tre cose: la farina, quanta acqua assorbe e la cottura. Più acqua vuol dire una mollica più aperta, ma anche un impasto più difficile da formare. Zucchero e grassi danno un pane morbido, che si cuoce più basso e senza vapore.</p>
     <div class="tbl-wrap"><table class="cmp-t"><thead><tr><th>Pane</th><th>Farina</th><th>Acqua e grassi</th><th>Crosta e mollica</th><th>Cottura</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="hint">Le percentuali sono sul peso della farina: 68% vuol dire 680 g d'acqua per ogni kg di farina. Puoi cambiarle in “Personalizza la ricetta”, nella pagina Lievitazione.</p></details>`;
+    <p class="hint">Le percentuali sono sul peso della farina: 68% vuol dire 680 g d'acqua per ogni kg di farina. L'acqua si sceglie nella pagina Ingredienti, con cosa cambia per ogni scelta; le altre percentuali in “Personalizza la ricetta”, nella pagina Lievitazione.</p></details>`;
 }
 /* Segreti e accorgimenti, raggruppati. Alcuni dipendono dal tipo di pane e dal forno. */
 function breadSecretsHtml(S){
@@ -3665,7 +3883,7 @@ const PAGES=[
   [`Casa`,`Che temperature hai?`,`La temperatura di casa e del frigo decide quanto lievito serve e quanto durano le attese.`],
   [`Forno`,`Con che forno cuoci?`,`Il forno cambia temperatura, tempi di cottura e come stendi la pizza.`],
   [`Impasto`,`Come impasti?`,`A mano o con l'impastatrice: cambiano la temperatura dell'acqua e i gesti da fare.`],
-  [`Ingredienti`,`Che ingredienti hai?`,`Cerca la tua farina per marca, oppure scegli il tipo più vicino a quella che hai in dispensa: non serve conoscere la “W”.`],
+  [`Ingredienti`,`Farina, acqua e lievito`,`Dimmi come la vuoi e ti consiglio la farina o il mix, oppure cerca la tua per marca. Poi scegli quanta acqua: ti spiego cosa cambia. Non serve conoscere la “W”.`],
   [`Lievitazione`,`Quanta lievitazione?`,`Più tempo vuol dire più sapore, ma serve una farina che regga.`],
   [`Piano`,`Il tuo piano`,``]
 ];
@@ -3913,7 +4131,9 @@ function mixSet(parts){
   if(mixAsk()){ ui.mixDraft=sameMix(parts,mixParts(state.flourMix,cat))?null:parts; refreshMix(); return; }
   state.flourMix=parts; ui.mixDraft=null; R=compute(); refreshMix(); renderLive(); rememberForm();
 }
-function refreshMix(){ const b=$(`#mixbox`); if(b) b.innerHTML=mixEditorHtml(); const l=$(`#mix-label`); if(l) l.textContent=mixFlour(state.flourMix,catOf(state.style)).label; }
+function refreshMix(){ const b=$(`#mixbox`); if(b) b.innerHTML=mixEditorHtml(); const l=$(`#mix-label`); if(l) l.textContent=mixFlour(state.flourMix,catOf(state.style)).label; refreshIngr(); }
+/* le parti della pagina Ingredienti che seguono la farina: consigli e acqua */
+function refreshIngr(){ const g=$(`#goalbox`); if(g) g.innerHTML=goalBoxHtml(); const h=$(`#hydbox`); if(h) h.innerHTML=hydBoxHtml(); }
 function mixEditorHtml(){
   const cat=catOf(state.style), parts=mixNow(), M=mixFlour(parts,cat), S=STYLES[state.style];
   const draft=!!ui.mixDraft&&!sameMix(parts,mixParts(state.flourMix,cat));
@@ -3924,22 +4144,16 @@ function mixEditorHtml(){
     const opts=keys.filter(k=>k===p.k||!parts.some(x=>x.k===k)).map(k=>`<option value="${k}"${k===p.k?` selected`:``}>${esc(flourInfo(k,cat).name)}</option>`).join(``);
     return `<div class="mixrow"><span class="dot" style="background:${MIX_COL[p.k]}" aria-hidden="true"></span><select data-mix-k="${i}" aria-label="Farina ${i+1} del mix">${opts}</select>
       <div class="stepper"><button type="button" data-mix-step="${i}" data-d="-${MIX_STEP}" aria-label="Meno ${esc(nm)}"${mixStep(parts,i,-MIX_STEP,cat)?``:` disabled`}>−</button><output>${p.pct}%</output><button type="button" data-mix-step="${i}" data-d="${MIX_STEP}" aria-label="Più ${esc(nm)}"${mixStep(parts,i,MIX_STEP,cat)?``:` disabled`}>+</button></div>
-      <p class="why">${F.why}${cap<90?` (al massimo il ${cap}%)`:``}.${parts.length>2?` <button type="button" class="linkbtn" data-mix-del="${i}">Togli</button>`:``}</p></div>`;
+      <p class="why">${F.why}${cap<90?` (al massimo il ${cap}%)`:``}. <small>${esc(flourInfo(p.k,cat).ex)}.</small>${parts.length>2?` <button type="button" class="linkbtn" data-mix-del="${i}">Togli</button>`:``}</p></div>`;
   }).join(``);
   const add=mixAdd(parts,cat)?`<button type="button" class="linkbtn" data-mix-add>+ Aggiungi una terza farina</button>`:``;
-  // cosa ottieni, rispetto allo stile scelto
-  const want=state.over.hyd!=null?state.over.hyd:S.hyd, notes=[];
-  if(!S.bun){
-    if(want>M.maxHyd) notes.push(`<li class="warn">${esc(S.name)} vuole il ${num(want)}% d'acqua: con questo mix ${state.over.hyd!=null?`è oltre il limite`:`scende al ${M.maxHyd}%`}. Per arrivarci serve più Manitoba.</li>`);
-    else notes.push(`<li>${esc(S.name)} vuole il ${num(want)}% d'acqua: con questo mix ci stai.</li>`);
-  }
+  // cosa ottieni, rispetto alla farina dello stile: carattere, acqua, lievitazione
+  const E=flourEffect(parts,M,state), notes=[];
+  if(!S.bun&&state.over.hyd!=null&&state.over.hyd>M.maxHyd) notes.push(`<li class="warn">Hai scelto il ${num(state.over.hyd)}% d'acqua: con questo mix è oltre il limite. Serve più Manitoba, oppure meno acqua.</li>`);
   if(S.minLevel&&M.level<S.minLevel) notes.push(`<li class="warn">Per “${esc(S.name)}” il mix è troppo debole: alza la Manitoba ad almeno il 30%${cat===`pizza`?` con la farina per pizza`:``}.</li>`);
-  const sum=`<div class="mixsum"><b>Cosa ottieni</b><ul>
+  const sum=`<div class="mixsum"><b>Cosa ottieni ${catWord(cat)}</b>${effectHtml(E,cat,{traits:true})}<ul>
     <li>Forza: <b>${M.sub.toLowerCase()}</b>, come una farina con W ${Math.round(M.w/10)*10} circa</li>
-    ${S.bun?``:`<li>Acqua: fino al <b>${M.maxHyd}%</b> circa</li>`}
-    ${S.bread?``:`<li>Lievitazione: fino a <b>${M.maxH} ore</b></li>`}
-    ${M.ferm?`<li>Fermenta circa il ${Math.round((M.ferm-1)*100)}% più in fretta: il lievito ne tiene già conto</li>`:``}
-    ${notes.join(``)}</ul></div>`;
+    ${notes.join(``)}</ul>${E.same?``:`<p class="hint">La barra piena è il tuo mix, la tacca la sola ${E.base}.</p>`}</div>`;
   const presets=MIX_PRESETS[cat].map((p,i)=>{ const on=sameMix(mixParts(p.parts,cat),parts);
     return `<button type="button" class="opt noart${on?` on`:``}" data-mix-preset="${i}" aria-pressed="${on}"><span class="ob"><span class="ot"><b>${p.name}</b></span><span class="ox">${mixFlour(p.parts,cat).label}</span>${pc(p)}</span></button>`; }).join(``);
   return `<h3>Il tuo mix</h3>${bar}<div class="mixrows">${rows}</div>${add}${sum}
@@ -3947,6 +4161,122 @@ function mixEditorHtml(){
     <div class="sub">Mix consigliati</div><div class="mix-presets">${presets}</div>
     <p class="hint">Mescola bene le farine prima di usarle. I numeri del mix sono stimati dalle farine che lo compongono: guarda sempre l'impasto.</p>`;
 }
+/* ---------- che cosa cambia con la farina, come lo vuoi, quanta acqua (pagina Ingredienti, dal 6 dicembre 2026) ----------
+   Il motore dà il carattere delle farine (flourProfile), i consigli per obiettivo (flourAdvice) e le scelte d'acqua
+   (hydChoices); qui diventano parole. Il confronto è sempre con la farina per cui è pensato lo stile (styleFlour). */
+const cap1=t=>t.charAt(0).toUpperCase()+t.slice(1);
+const catWord=cat=>cat===`bun`?`nei panini`:cat===`pane`?`nel pane`:`nella pizza`;
+/* barre del carattere: quella piena è la farina scelta, la tacca la farina dello stile */
+function traitsHtml(T,B,cat){
+  return `<div class="traits">${TRAIT_AXES[cat].map(a=>`<div class="trait"><span>${traitLbl(a,cat)}</span><span class="tbar" role="img" aria-label="${traitLbl(a,cat)}: ${num(T[a],1)} su 5${B?`, la farina dello stile ${num(B[a],1)}`:``}"><i style="width:${T[a]*20}%"></i>${B?`<b style="left:${B[a]*20}%"></b>`:``}</span></div>`).join(``)}</div>`;
+}
+/* cosa cambia con una farina (parti) rispetto a quella dello stile: carattere, acqua e lievitazione.
+   Il configurazione cfg serve per stile, piano e acqua scelta dall'utente. */
+function flourEffect(parts,F,cfg){
+  const S=STYLES[cfg.style], cat=catOf(cfg.style), bk=styleFlour(S), B=flourInfo(bk,cat), bp=[{k:bk,pct:100}];
+  const T=flourProfile(parts,cat,F.prod&&F.prod.w?F.level:null), TB=flourProfile(bp,cat);
+  const same=parts.length===1&&parts[0].k===bk&&!F.prod;
+  const say=same?[]:profileSay(T,TB,cat,parts,bp).map(x=>x.t);
+  const life=[], want=S.hyd+hydShift(S,F), rec=S.bun?S.hyd:Math.min(want,F.maxHyd);
+  // acqua: quella consigliata con questa farina, e perché è diversa da quella dello stile
+  if(!S.bun){
+    const bran=shareOf(parts,`integrale`)+shareOf(parts,`segale`)+shareOf(parts,`tipo1`);
+    const why=want>S.hyd?(bran>=shareOf(parts,`semola`)?`: la crusca beve più acqua`:`: la semola beve più acqua`):want<S.hyd?`: beve meno acqua della ${partName(bk,cat)}`:``;
+    life.push(want>F.maxHyd?`Acqua: <b>${rec}%</b> invece del ${S.hyd}% dello stile, perché di più non lo regge`:`Acqua consigliata: <b>${rec}%</b>${rec!==S.hyd?` invece del ${S.hyd}%${why}`:``}; regge fino al ${F.maxHyd}%${!same&&F.maxHyd!==B.maxHyd?` (la sola ${partName(bk,cat)}: ${B.maxHyd}%)`:``}`);
+    if(cfg.over&&cfg.over.hyd!=null&&cfg.over.hyd!==rec) life.push(`Hai scelto tu il ${num(cfg.over.hyd)}% d'acqua: resta quello`);
+    else if(F.maxHyd-rec>=6&&!same) life.push(`Regge molta più acqua di quella consigliata: se vuoi ${cat===`pizza`?`un cornicione più leggero`:`una mollica più aperta`}, puoi salire in “Quanta acqua?”`);
+  }
+  // lievitazione: ore che regge, velocità
+  if(S.bread) life.push(F.maxH>=24?`Regge la notte in frigo (fino a circa ${F.maxH} ore)`:`<span class="warn">Meglio in giornata: regge circa ${F.maxH} ore, la notte in frigo è rischiosa</span>`);
+  else life.push(`Lievitazione: regge fino a <b>${F.maxH} ore</b>${!same&&F.maxH!==B.maxH?` (la sola ${partName(bk,cat)}: ${B.maxH})`:``}`);
+  if(F.ferm>=1.03) life.push(`Fermenta circa il ${Math.round((F.ferm-1)*100)}% più in fretta: uso un po' meno lievito, è già nel calcolo`);
+  if(S.minLevel&&F.level<S.minLevel) life.push(`<span class="warn">Troppo debole per ${S.name.toLowerCase()}: serve più Manitoba</span>`);
+  const pk=cfg.plan&&PLANS[cfg.plan]?cfg.plan:null;
+  if(pk&&PLANS[pk].h>F.maxH) life.push(`<span class="warn">Con ${PLANS[pk].name.toLowerCase()} è al limite: meglio una lievitazione più corta</span>`);
+  return {T,TB,same,say,life,rec,base:partName(bk,cat)};
+}
+function effectHtml(E,cat,opt={}){
+  const head=E.same?`<p class="hint">È la farina per cui è pensato lo stile: il punto di riferimento.</p>`
+    :E.say.length?`<div class="sub">Rispetto alla sola ${E.base}</div><ul class="gsay">${E.say.map(t=>`<li>${cap1(t)}</li>`).join(``)}</ul>`
+    :`<p class="hint">Rispetto alla sola ${E.base} cambia pochissimo ${catWord(cat)}.</p>`;
+  return `${opt.traits?traitsHtml(E.T,E.same?null:E.TB,cat):``}${head}<ul class="glife">${E.life.map(t=>`<li>${t}</li>`).join(``)}</ul>`;
+}
+/* Come lo vuoi: l'utente sceglie un obiettivo, l'app propone le farine o i mix adatti allo stile e spiega cosa cambia */
+function goalBoxHtml(){
+  const cat=catOf(state.style), S=STYLES[state.style], G=FLOUR_GOALS[cat], g0=G.find(x=>x.k===ui.flourGoal);
+  const what=cat===`bun`?`i panini`:cat===`pane`?`il pane`:`la pizza`;
+  const chips=`<div class="dchips goal-chips" role="group" aria-label="Come vuoi ${what}">${G.map(x=>`<button type="button" class="dchip${g0===x?` on`:``}" data-goal="${x.k}" aria-pressed="${g0===x}"><b>${x.name}</b><span>${x.d}</span></button>`).join(``)}</div>`;
+  let sug=``;
+  if(g0){
+    const L=flourAdvice(state,g0.k);
+    sug=L.length?`<div class="gsugs">${L.map((c,i)=>{
+      const on=candidateOn(c,state), E=flourEffect(c.parts,c.F,{...state,over:{}});
+      const title=c.k===`mix`?c.name:cap1(flourInfo(c.k,cat).name), info=c.k===`mix`?MIX_PRESETS[cat][c.preset]:(cat===`bun`?INFO.bunFlour:cat===`pane`?INFO.breadFlour:INFO.flour)[c.k];
+      const comp=c.k===`mix`?`<div class="mixbar" aria-hidden="true">${c.parts.map(p=>`<span style="width:${p.pct}%;background:${MIX_COL[p.k]}"></span>`).join(``)}</div><span class="ox">${mixFlour(c.parts,cat).label}</span>`:`<span class="ox">${esc(flourInfo(c.k,cat).ex)}</span>`;
+      return `<div class="gsug${on?` on`:``}"><div class="fsel-h"><b>${esc(title)}</b>${i===0?`<em class="tag">la più adatta</em>`:``}${on?`<em class="tag">la usi già</em>`:``}</div>${comp}${effectHtml(E,cat)}${info?pc(info):``}
+        ${on?``:`<button type="button" class="btn${i===0?` primary`:``}" data-goal-use="${i}">Usa ${c.k===`mix`?`questo mix`:`questa farina`}</button>`}</div>`; }).join(``)}</div>`
+      :`<p class="hint">Per ${esc(S.name.toLowerCase())} non ho farine da consigliare per questo: resta su quella dello stile.</p>`;
+  }
+  return `<div class="card goalbox"><h4 class="card-t">Come vuoi ${what}?</h4>
+    <p class="hint">${g0?`Ti propongo le farine adatte a ${esc(S.name.toLowerCase())} e ti dico cosa cambia rispetto alla farina dello stile. Il piano si adatta da solo: acqua, lievito e ore.`:`Tocca quello che conta di più per te: ti consiglio la farina o il mix adatto e ti spiego cosa cambia.`}</p>
+    ${chips}${sug}
+    <details class="fcomp"><summary>Le farine a confronto</summary>${flourCompareHtml(cat)}</details></div>`;
+}
+/* tabella del carattere di ogni farina della categoria (anche quelle che si usano solo nei mix) */
+function flourCompareHtml(cat){
+  const keys=Object.keys(FLOURS).filter(k=>k!==`mix`&&(FLOURS[k].cats.includes(cat)||(FLOURS[k].mixIn||{})[cat]));
+  const dots=v=>`<span class="dots" aria-label="${num(v,1)} su 5">${[1,2,3,4,5].map(i=>`<i class="${v>=i-.25?`f`:v>=i-.75?`h`:``}"></i>`).join(``)}</span>`;
+  return `<div class="tblwrap"><table class="fctab"><thead><tr><th></th>${TRAIT_AXES[cat].map(a=>`<th>${traitLbl(a,cat)}</th>`).join(``)}</tr></thead><tbody>${keys.map(k=>{ const T=flourProfile([{k,pct:100}],cat);
+    return `<tr><th scope="row">${cap1(partName(k,cat))}${FLOURS[k].cats.includes(cat)?``:` <small>solo nei mix</small>`}</th>${TRAIT_AXES[cat].map(a=>`<td>${dots(T[a])}</td>`).join(``)}</tr>`; }).join(``)}</tbody></table></div>
+    <p class="hint">Sono indicazioni per confrontare le farine, scritte dal team: la farina vera e l'impasto contano di più. In un mix il carattere è la media delle farine, pesata sulle percentuali.</p>`;
+}
+/* la farina scelta (non mix): cosa cambia rispetto a quella dello stile */
+function flourNowHtml(){
+  if(state.flour===`mix`) return ``;
+  const cat=catOf(state.style), F=flourOf(state), E=flourEffect([{k:state.flour,pct:100}],F,state);
+  return `<h4 class="card-t">Con ${esc(F.short)}: cosa ottieni ${catWord(cat)}</h4>${effectHtml(E,cat,{traits:true})}`;
+}
+/* ---------- quanta acqua ---------- */
+const HYD_NAME={[-1]:`Più facile`,0:`Consigliata`,1:`Più acqua`,2:`Tanta acqua`,9:`La tua scelta`};
+const HYD_LVL=[``,`facile`,`media`,`impegnativa`,`da esperti`];
+function hydLvl(n){ return `<span class="lvl" aria-label="Difficoltà ${HYD_LVL[n]}">${[1,2,3,4].map(i=>`<i class="${i<=n?`f`:``}"></i>`).join(``)}<em>${HYD_LVL[n]}</em></span>`; }
+/* cosa viene, per direzione rispetto a quella consigliata */
+function hydResult(x,S,cat){
+  const d=x.rel===9?Math.sign(x.h-hydRec(state)):Math.min(1,x.rel), much=x.rel===2;
+  if(cat===`pizza`) return d<0?`Pizza più compatta, sottile e croccante. Si stende facilmente senza bucarla.`
+    :d===0?`L'equilibrio pensato per ${S.name.toLowerCase()} con la tua farina: cornicione morbido e impasto che si lavora senza fatica.`
+    :much?`Cornicione molto alto e alveolato. Impasto molle e delicato: si strappa e si attacca, serve mano.`
+    :`Cornicione più alto e leggero. L'impasto si attacca di più e si strappa più facilmente quando lo stendi.`;
+  if(S.shape===`stampo`) return d<0?`Mollica più fitta e asciutta, fette compatte.`:d===0?`L'equilibrio pensato per ${S.name.toLowerCase()}: nello stampo la forma la tiene lo stampo.`:`Mollica più morbida e umida. Nello stampo l'impasto bagnato non è un problema, ma si attacca alle mani.`;
+  return d<0?`Mollica più fitta e regolare, crosta più spessa. L'impasto non si attacca e tiene bene la forma: il più adatto per iniziare.`
+    :d===0?`L'equilibrio pensato per ${S.name.toLowerCase()} con la tua farina: mollica con qualche buco, impasto che si lavora senza troppa fatica.`
+    :much?`Buchi grandi e irregolari, crosta sottile. Impasto molle come una crema densa: senza pratica il pane si allarga.`
+    :`Mollica più aperta e umida, crosta più sottile e croccante. L'impasto si attacca: va formato con decisione, o si allarga.`;
+}
+/* i passaggi che cambiano con quest'acqua: gli stessi controlli del motore (HYD_FOLD, HYD_LAM, HYD_BOWL_PIZZA) */
+function hydSteps(x,P){
+  const S=P.S, L=[];
+  L.push(x.fold?(S.teglia||S.fold?`Pieghe durante la prima lievitazione (come sempre in ${S.name.toLowerCase()})`:`3 serie di pieghe durante la prima lievitazione`):`Niente pieghe: impasti e lasci lievitare`);
+  if(x.bowl) L.push(`A mano si impasta in ciotola con la mano bagnata, non sul piano`);
+  if(x.lam) L.push(state.mixer?`Laminazione e pieghe a bobina; l'impastatrice si ferma prima del velo`:`La prima serie di pieghe diventa una laminazione, poi pieghe a bobina`);
+  if(x.over) L.push(`<span class="warn">Oltre il ${P.F.maxHyd}% che regge ${esc(P.F.short)}: rischia di cedere</span>`);
+  if(!S.bread&&state.oven===`fornetto`&&x.h>65) L.push(`<span class="warn">Nel fornetto oltre il 65% si attacca alla pietra</span>`);
+  return L;
+}
+function hydBoxHtml(){
+  const C=hydChoices(state); if(!C) return ``;
+  const P=params(state), S=P.S, cat=catOf(state.style), rec=hydRec(state);
+  const cards=C.map(x=>`<button type="button" class="opt noart hydopt${x.cur?` on`:``}" data-hyd="${x.h}" aria-pressed="${x.cur}"><span class="ob"><span class="ot"><b>${x.h}%</b>${x.rec?`<em class="tag">consigliata</em>`:`<span>${HYD_NAME[x.rel]}</span>`}${x.over?`<em class="tag warn">oltre la farina</em>`:``}</span>${hydLvl(x.lvl)}<span class="od">${hydResult(x,S,cat)}</span><ul class="hsteps">${hydSteps(x,P).map(t=>`<li>${t}</li>`).join(``)}</ul></span></button>`).join(``);
+  return `<h3 class="sect">Quanta acqua?</h3>
+    <p class="hint">È l'idratazione: l'acqua in rapporto alla farina. Il ${rec}% vuol dire ${rec*10} g d'acqua per ogni kg di farina. Più acqua dà ${cat===`pizza`?`un cornicione più leggero`:`una mollica più aperta e umida`}, ma l'impasto si attacca di più e servono gesti diversi. La consigliata dipende dallo stile e dalla farina che hai scelto${hydShift(S,P.F)?`: con questa farina ${hydShift(S,P.F)>0?`sale`:`scende`} di ${Math.abs(hydShift(S,P.F))} punti`:``}.</p>
+    <div class="opts" id="hydopts">${cards}</div>
+    <details class="custom"><summary>Come si lavora un impasto con tanta acqua</summary>
+      <ul class="gsay"><li><b>Mani bagnate, non farina:</b> la farina in più cambia le dosi e indurisce l'impasto. Bagnati le mani e usa un tarocco (raschietto) per staccarlo.</li>
+      <li><b>Pieghe invece di impastare a lungo:</b> la forza arriva con il tempo e con le pieghe, non con la fatica. L'app le mette nel piano da sola, dal ${HYD_FOLD}%.</li>
+      ${cat===`pane`?`<li><b>Laminazione:</b> dal ${HYD_LAM}% l'impasto si allarga sul piano bagnato in un velo sottile e si ripiega: dà forza senza strapparlo. Poi le pieghe a bobina, sollevandolo dal centro.</li><li><b>Formatura decisa:</b> tendi bene la superficie e metti il pane nel cestino infarinato con la semola, così tiene la forma.</li>`:`<li><b>Stesura delicata:</b> premi con i polpastrelli dal centro verso il bordo senza schiacciarlo, e usa semola sotto la pizza perché non si attacchi alla pala.</li>`}
+      <li><b>Comincia dalla consigliata:</b> la volta dopo alza di 2–3 punti alla volta, se l'impasto ti sembra facile.</li></ul></details>`;
+}
+
 /* ---------- farina per marca (pagina Ingredienti, dal 3 dicembre 2026) ----------
    Si cerca la farina per marca o nome tra quelle dell'elenco (FLOUR_PRODUCTS), oppure si inseriscono le proteine del
    pacco. Senza nome resta la scelta per tipo (le schede sotto). */
@@ -4033,11 +4363,12 @@ function byFlourBox(){
 function pgIngr(){
   const cat=catOf(state.style), info=cat===`bun`?INFO.bunFlour:cat===`pane`?INFO.breadFlour:INFO.flour;
   const named=prodOf(state);
-  return `${flourPickHtml()}<h3 class="sect">${named?`Il tipo di farina`:`Oppure scegli il tipo di farina`}</h3><div class="opts">${Object.keys(FLOURS).filter(k=>FLOURS[k].cats.includes(cat)).map(k=>{
+  return `<div id="goalbox">${goalBoxHtml()}</div>${flourPickHtml()}<h3 class="sect">${named?`Il tipo di farina`:`Oppure scegli il tipo di farina`}</h3><div class="opts">${Object.keys(FLOURS).filter(k=>FLOURS[k].cats.includes(cat)).map(k=>{
     if(k===`mix`){ const M=mixFlour(state.flourMix,cat); return opt(`flour`,k,k===state.flour,ART.flour(k,cat,M.level),`<span class="ot"><b>Mix di farine</b><em class="tag">lo componi tu</em></span><span class="ox" id="mix-label">${M.label}</span><span class="od">${cat===`pizza`?`Due farine insieme`:`Due o tre farine insieme`}: unisci forza, sapore e colore. Ci sono anche mix consigliati.</span>${pc(info[k])}`); }
     const f=flourInfo(k,cat); return opt(`flour`,k,k===state.flour&&!named,ART.flour(k,cat),`<span class="ot"><b>${f.name}</b>${cat!==`pizza`&&STYLES[state.style].flour===k?`<em class="tag">consigliata</em>`:``}</span><span class="ox">${f.sub}</span><span class="od">${f.ex}</span>${pc(info[k])}`);}).join(``)}</div>
-  ${state.flour===`mix`?`<div class="card mixbox" id="mixbox">${mixEditorHtml()}</div>`:``}
+  ${state.flour===`mix`?`<div class="card mixbox" id="mixbox">${mixEditorHtml()}</div>`:`<div class="card flournow" id="flournow">${flourNowHtml()}</div>`}
   <p class="hint">Sul pacco trovi la “W” o le ore di lievitazione consigliate: scegli la categoria più vicina.${named?` Scegliendo un tipo, il nome della farina si toglie.`:``}</p>
+  <div id="hydbox">${hydBoxHtml()}</div>
   <h3 class="sect">Che lievito hai?</h3>
   <div class="opts two">${opt(`yeast`,`fresco`,state.yeast===`fresco`,ART.yeast(`fresco`),`<b>Lievito di birra fresco</b><span class="od">Il cubetto da 25 g del banco frigo.</span>`)}${opt(`yeast`,`secco`,state.yeast===`secco`,ART.yeast(`secco`),`<b>Lievito secco</b><span class="od">La bustina da 7 g. Ne serve circa un terzo del fresco.</span>`)}</div>`;
 }
@@ -4176,7 +4507,7 @@ function pgPlan(){
   const tz=tzAllowed(S)?`<h3 class="sect">Tangzhong</h3><div class="card"><p class="hint" style="margin-top:0">${bun?`Per i bun lo consiglio: la mollica viene più soffice e resta morbida più a lungo.`:`Nel pan bauletto rende la mollica più soffice e la fa durare di più.`} Costa 10 minuti e un pentolino.</p><div class="opts two">${opt(`tz`,`true`,P.tz,``,`<b>Con il tangzhong</b><span class="od">L'${TZ.pct}% della farina cotto con il ${bun?`latte`:`liquido`}, un'ora prima di impastare.</span>${pc(TZ_INFO)}`)}${opt(`tz`,`false`,!P.tz,``,`<b>Senza tangzhong</b><span class="od">Tutti gli ingredienti insieme. Più semplice, mollica un po' meno soffice.</span>`)}</div><details class="custom"><summary>Che cos'è il tangzhong e perché funziona</summary>${tzExplainHtml()}</details></div>`:``;
   return `${bread?`<p class="hint">Per ora ${bun?`i bun si preparano`:`il pane si prepara`} con impasto diretto: tutti gli ingredienti insieme. Biga e poolish arriveranno più avanti.</p>${tz}<h3 class="sect">Il percorso</h3>`:prefermentForm()}<div class="opts" id="plans">${plansHtml()}</div>
   <details class="custom" id="custom" ${state.customOpen?`open`:``}><summary>Personalizza la ricetta</summary>
-    <p class="hint">Cambia le percentuali (sul peso della farina). Prima di applicare ogni modifica ti spiego cosa cambia ${bun?`nei panini`:bread?`nel pane`:`nella pizza`} e nei numeri.</p>
+    <p class="hint">Cambia le percentuali (sul peso della farina). Prima di applicare ogni modifica ti spiego cosa cambia ${bun?`nei panini`:bread?`nel pane`:`nella pizza`} e nei numeri.${bun?``:` Non sai quanta acqua mettere? <button type="button" class="linkbtn" data-page="${PG.ingr}">Nella pagina Ingredienti</button> trovi le scelte spiegate una per una.`}</p>
     <div class="row">
       ${bun?`<label class="fld" for="c-hyd">${S.fat===`olio`?`Latte o acqua`:`Latte`}<input id="c-hyd" data-over="hyd" type="number" step="1" min="20" max="80" value="${P.hyd}"><i>%</i></label>
       <label class="fld" for="c-egg">Uova<input id="c-egg" data-over="egg" type="number" step="1" min="0" max="40" value="${P.egg}"><i>%</i></label>
@@ -4363,6 +4694,7 @@ function switchStyle(v){
 /* le scelte di farina e forno toccano più campi insieme: la categoria, il nome, le proteine, il modello */
 function choicePatch(c,from){
   if(c.k===`flour`) return {flour:c.v,flourProd:null,flourProt:null};
+  if(c.k===`flourMix`&&from.flour!==`mix`) return {flour:`mix`,flourMix:mixParts(c.v,catOf(from.style)),flourProd:null,flourProt:null};
   if(c.k===`flourProd`){ const p=prodById(c.v); return p?{flour:p.k,flourProd:p.id,flourProt:null}:{flourProd:null}; }
   if(c.k===`flourProt`) return c.v==null?{flourProt:null}:{flour:kFromW(wFromProt(c.v)),flourProd:null,flourProt:c.v};
   if(c.k===`oven`){ const m=modelOf({...from,oven:c.v}); return {oven:c.v,ovenModel:m?m.id:null}; }
@@ -4398,12 +4730,17 @@ function explain(c,P0,P1,keep){
   if([`flour`,`flourMix`,`flourProd`,`flourProt`].includes(c.k)){ const cp=choicePatch(c,keep), nk=cp&&cp.flour||c.v, F0=flourOf(keep),F1=flourOf({...keep,...(cp||{[c.k]:c.v})});
     if(F1.prod) t.push(F1.prod.est?`Dalle proteine la tratto come una farina ${strengthLabel(F1.level).toLowerCase()}, con i numeri di quella categoria. È una stima: le proteine da sole non bastano a dire quanto è forte una farina.`:`${F1.name}: ${F1.sub}. Uso questi dati del mulino per idratazione massima e ore di lievitazione.`);
     if(c.k===`flourMix`){ const L=F1.parts.map(p=>`${partName(p.k,cat)}: ${FLOURS[p.k].why.charAt(0).toLowerCase()+FLOURS[p.k].why.slice(1)}`); t.push(`Nel nuovo mix: ${L.join(`; `)}.`); }
+    // carattere: cosa cambia rispetto alla farina di prima, e l'acqua consigliata che la segue
+    { const k1={...keep,...(cp||{[c.k]:c.v})}, pa0=flourParts(keep), pa1=flourParts(k1);
+      const sy=profileSay(flourProfile(pa1,cat,prodOf(k1)?F1.level:null),flourProfile(pa0,cat,prodOf(keep)?F0.level:null),cat,pa1,pa0).map(x=>x.t);
+      if(sy.length) t.push(`Rispetto a prima ${catWord(cat)}: ${sy.join(`; `)}.`);
+      if(keep.over.hyd==null&&P0.hyd!==P1.hyd&&cat!==`bun`) t.push(`L'acqua consigliata passa dal ${P0.hyd}% al ${P1.hyd}%${P1.hyd>P0.hyd?(P1.F.absorb||0)>(P0.F.absorb||0)?`: la nuova farina beve di più`:`: la nuova farina regge più acqua`:`: ${P1.hyd===P1.F.maxHyd?`di più non lo regge`:`la nuova farina beve meno`}`}.`); }
     if(cat===`bun`){
       t.push(F1.level<F0.level?`${c.k===`flourMix`?`Un mix più debole`:`Una farina più debole`} regge meno burro e uova: i panini crescono meno e si allargano. Il latte resta lo stesso, quindi l'impasto sarà più appiccicoso.`:`${c.k===`flourMix`?`Un mix più forte`:`Una farina più forte`} regge meglio burro e uova: i panini crescono più alti e la mollica è più filante, ma l'impasto va lavorato più a lungo.`);
       return {t,pc:c.k===`flourMix`?null:INFO.bunFlour[nk]}; }
     t.push(`${c.k===`flourMix`?`Il nuovo mix`:`La nuova farina`} regge fino a ${F1.maxH} ore di lievitazione e al ${F1.maxHyd}% di acqua (${c.k===`flourMix`?`quello`:`quella`} di prima: ${F0.maxH} ore e ${F0.maxHyd}%).`);
-    if(cat===`pane`) t.push(F1.level<F0.level?`${c.k===`flourMix`?`Un mix più debole`:`Una farina più debole`} rende rischiose le lievitazioni lunghe e gli impasti molto bagnati: il pane si allarga invece di crescere. Se serve, abbasso l'idratazione.`:`${c.k===`flourMix`?`Un mix più forte`:`Una farina più forte`} regge lievitazioni più lunghe e impasti più bagnati: il pane cresce di più, con una mollica più aperta.`);
-    else t.push(F1.level<F0.level?`${c.k===`flourMix`?`Un mix più debole`:`Una farina più debole`} rende rischiose le lievitazioni lunghe: l'impasto può cedere e diventare appiccicoso. Se serve, abbasso l'idratazione.`:`${c.k===`flourMix`?`Un mix più forte`:`Una farina più forte`} regge impasti più lunghi e più idratati, ma con lievitazioni brevi dà una pizza più gommosa.`);
+    if(cat===`pane`) t.push(F1.level<F0.level?`${c.k===`flourMix`?`Un mix più debole`:`Una farina più debole`} rende rischiose le lievitazioni lunghe e gli impasti molto bagnati: il pane si allarga invece di crescere.${P1.hyd<P0.hyd?` Per questo abbasso l'idratazione.`:``}`:`${c.k===`flourMix`?`Un mix più forte`:`Una farina più forte`} regge lievitazioni più lunghe e impasti più bagnati: il pane cresce di più, con una mollica più aperta.`);
+    else t.push(F1.level<F0.level?`${c.k===`flourMix`?`Un mix più debole`:`Una farina più debole`} rende rischiose le lievitazioni lunghe: l'impasto può cedere e diventare appiccicoso.${P1.hyd<P0.hyd?` Per questo abbasso l'idratazione.`:``}`:`${c.k===`flourMix`?`Un mix più forte`:`Una farina più forte`} regge impasti più lunghi e più idratati, ma con lievitazioni brevi dà una pizza più gommosa.`);
     return {t,pc:c.k===`flourMix`?null:(cat===`pane`?INFO.breadFlour:INFO.flour)[nk]}; }
   if(c.k===`plan`){ t.push(`Cambiano l'ora di inizio e la dose di lievito: con più ore ne serve meno, con meno ore ne serve di più.`); return {t,pc:(cat===`bun`?INFO.bunPlan:cat===`pane`?INFO.breadPlan:INFO.plan)[b]}; }
   if(c.k===`oven`||c.k===`ovenModel`){ const O0=ovenOf(keep),O1=ovenOf({...keep,...choicePatch(c,keep)});
@@ -4435,7 +4772,7 @@ function requestChange(c){
   const same=cpS?Object.keys(cpS).every(k=>(state[k]??null)===(cpS[k]??null)):c.k===`flourMix`?sameMix(mixParts(state.flourMix,catOf(state.style)),mixParts(c.v,catOf(state.style))):c.k===`batch`?state.batch[c.o]===c.v:c.k===`over`?(c.v==null?state.over[c.o]==null:state.over[c.o]===c.v):c.k===`reset`?!Object.keys(state.over).length:state[c.k]===c.v;
   if(same) return;
   if(c.k===`plan`&&R&&!R.none&&R.pk===c.v){ state.plan=c.v; renderAll(); return; }
-  const ask=[`batch`,`prefPct`,`prefTemp`,`prefHours`,`prefFridge`,`prefOut`,`prefAdd`,`prefKind`].includes(c.k)||c.k===`over`||c.k===`reset`||ui.reviewed||!!state.link;
+  const ask=[`batch`,`prefPct`,`prefTemp`,`prefHours`,`prefFridge`,`prefOut`,`prefAdd`,`prefKind`].includes(c.k)||c.k===`over`&&!c.soft||c.k===`reset`||ui.reviewed||!!state.link;
   if(!ask){ applyChange(c); renderAll(); return; }
   const keep=cfgNow(), before=compute(), P0=params(state);
   applyChange(c); const after=compute(), P1=params(state);
@@ -4446,7 +4783,7 @@ function requestChange(c){
   else if(c.k===`over`&&c.o===`tz`){ title=c.v?`Vuoi fare il tangzhong?`:`Vuoi togliere il tangzhong?`; from=P0.tz?`con tangzhong`:`senza tangzhong`; to=P1.tz?`con tangzhong`:`senza tangzhong`; }
   else if(c.k===`over`){ const L=overLbl(c.o,STYLES[state.style]); title=`Vuoi cambiare ${L[0]}?`; from=num(P0[c.o],2)+L[2]; to=num(P1[c.o],2)+L[2]; }
   else if(c.k===`reset`){ title=`Tornare ai valori dello stile?`; }
-  else if(c.k===`flourMix`){ const cat=catOf(state.style); title=`Vuoi cambiare il mix di farine?`; from=mixFlour(keep.flourMix,cat).label; to=mixFlour(c.v,cat).label; }
+  else if(c.k===`flourMix`){ const cat=catOf(state.style); title=keep.flour===`mix`?`Vuoi cambiare il mix di farine?`:`Vuoi usare questo mix di farine?`; from=keep.flour===`mix`?mixFlour(keep.flourMix,cat).label:flourLabel(keep); to=mixFlour(c.v,cat).label; }
   else if([`flour`,`flourProd`,`flourProt`].includes(c.k)){ title=`Vuoi cambiare la farina?`; from=flourLabel(keep); to=flourLabel({...keep,...choicePatch(c,keep)}); }
   else if(c.k===`oven`||c.k===`ovenModel`){ title=`Vuoi cambiare il forno?`; from=ovenOf(keep).name; to=ovenOf({...keep,...choicePatch(c,keep)}).name; }
   else { title=`Vuoi cambiare ${KEY_LBL[c.k]}?`; const d=DLABEL[c.k][1]; from=d(keep[c.k]); to=d(c.v); }
@@ -4504,6 +4841,10 @@ document.addEventListener(`click`,e=>{
     if(e.target.id===`mix-undo`){ ui.mixDraft=null; refreshMix(); return; }
     if(e.target.id===`mix-apply`&&ui.mixDraft){ const v=ui.mixDraft; ui.mixDraft=null; requestChange({k:`flourMix`,v}); return; }
   }
+  // come lo vuoi: obiettivo e farina consigliata; quanta acqua
+  const gl=e.target.closest(`[data-goal]`); if(gl&&gl.closest(`#page`)){ ui.flourGoal=ui.flourGoal===gl.dataset.goal?null:gl.dataset.goal; const b=$(`#goalbox`); if(b) b.innerHTML=goalBoxHtml(); return; }
+  const gu=e.target.closest(`[data-goal-use]`); if(gu&&gu.closest(`#page`)){ const c=flourAdvice(state,ui.flourGoal)[Number(gu.dataset.goalUse)]; if(c) requestChange(c.k===`mix`?{k:`flourMix`,v:c.parts}:{k:`flour`,v:c.k}); return; }
+  const hy=e.target.closest(`[data-hyd]`); if(hy&&hy.closest(`#page`)){ const h=Number(hy.dataset.hyd); requestChange({k:`over`,o:`hyd`,v:h===hydRec(state)?null:h,soft:true}); return; }
   // farina per marca, proteine del pacco, quantità dalla farina
   const fp=e.target.closest(`[data-fprod]`); if(fp&&fp.closest(`#page`)){ requestChange({k:`flourProd`,v:fp.dataset.fprod}); return; }
   if(e.target.id===`fprot-ok`){ const v=Number(String($(`#fprot`).value).replace(`,`,`.`)); if(v>=PROT_MIN&&v<=PROT_MAX) requestChange({k:`flourProt`,v:Math.round(v*10)/10}); else $(`#fprot-say`).textContent=protSay(v); return; }
