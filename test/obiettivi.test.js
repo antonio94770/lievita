@@ -105,7 +105,7 @@ test(`come lo vuoi: consigli adatti allo stile per ogni obiettivo, con almeno un
   for (const s of [...PANE, ...PIZZA, ...BUN]) {
     setup(a, s);
     const cat = a.run(`catOf(state.style)`), S = J(a.run(`STYLES['${s}']`));
-    for (const g of J(a.run(`FLOUR_GOALS.${cat}.map(x=>x.k)`))) {
+    for (const g of J(a.run(`goalsFor(state.style).map(x=>x.k)`))) {
       const L = J(a.run(`flourAdvice(state,'${g}').map(c=>({k:c.k,parts:c.parts,level:c.F.level,maxH:c.F.maxH,hyd:c.hyd,maxHyd:c.F.maxHyd}))`));
       const tag = `${s} ${g}`;
       assert.ok(L.length >= 1 && L.length <= 3, tag);
@@ -186,7 +186,7 @@ test(`pagina Ingredienti: come lo vuoi, cosa cambia e quanta acqua`, () => {
   // la finestra di conferma del cambio di farina dice cosa cambia e dove va l'acqua
   const t = J(a.run(`explain({k:'flour',v:'integrale'},params(state),params({...state,flour:'integrale'}),cfgNow()).t`)).join(` `);
   assert.match(t, /Rispetto a prima nel pane: cresce meno/);
-  assert.match(t, /L'acqua consigliata passa dal 68% al 77%/);
+  assert.match(t, /L'acqua consigliata passa dal 68% al 72%/);
   assert.doesNotMatch(t, /abbasso l'idratazione/);
 });
 

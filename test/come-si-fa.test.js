@@ -123,6 +123,12 @@ test(`ogni passaggio di ogni stile, forno e metodo ha il video YouTube con inizi
       if (!Rt.none) checkSteps(`${style} ${oven} tz`);
     }
   }
+  // pane molto bagnato di grano tenero: laminazione e pieghe a bobina
+  for (const mixer of [false, true]) {
+    const R = plan(a, `pagnotta`, `state.flour='forte'; state.oven='pentola'; state.mixer=${mixer}; state.plan='h24'; state.over={hyd:76};`);
+    assert.ok(!R.none, `pagnotta 76%`);
+    checkSteps(`pagnotta 76% mixer=${mixer}`);
+  }
   // giornata molto stretta con impastatrice (senza autolisi) -> impasto_mixer
   {
     const R = plan(a, `classica`, `state.oven='casa_acciaio'; state.mixer=true; state.plan='giornata'; state.prepMode='now'; state.dinner=new Date(Date.now()+4*H);`);

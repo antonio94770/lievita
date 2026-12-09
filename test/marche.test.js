@@ -64,8 +64,8 @@ test(`farina con il nome: forza, acqua e ore dalla W dichiarata; ore del mulino 
   assert.equal(F.short, `la Caputo Pizzeria`);
   assert.equal(F.w, 270);
   assert.ok(F.level > a.run(`FLOURS.media.level`) && F.level < a.run(`FLOURS.forte.level`));
-  assert.equal(F.maxHyd, 72);
-  assert.equal(F.maxH, 54);
+  assert.equal(F.maxHyd, 71);
+  assert.equal(F.maxH, 48);
   assert.match(F.sub, /W 260–280/);
   // Petra 5063: il mulino dice fino a 48 ore in frigo
   assert.equal(a.run(`flourOf(${cfg(`petra-5063`)}).maxH`), 48);

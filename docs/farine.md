@@ -16,7 +16,7 @@ Percentuali a passi del 5%, ogni farina almeno il 10%, totale sempre 100. Il mix
 | Manitoba | 90% | 90% | 90% | forza: più acqua, più ore, più volume |
 | Tipo 1 | 50% | 90% | 30% | profumo di grano, colore nocciola, fermenta un po' più in fretta |
 | Integrale | 30% | 90% | no | fibre e sapore, beve più acqua, fermenta più in fretta, meno volume |
-| Semola rimacinata | no | 90% | no | colore giallo, profumo, mollica che dura |
+| Semola rimacinata | 30% (dal 9 dicembre 2026) | 90% | no | colore giallo, profumo, mollica che dura |
 | Segale | no | 30% | no | sapore acidulo, mollica umida; quasi senza glutine |
 
 La segale è nuova e c'è solo nei mix del pane: da sola non fa un pane che cresce. Il tetto del 30% è prudente: con più segale e solo lievito di birra il pane viene basso e colloso, e di solito si passa al lievito madre.
@@ -24,12 +24,12 @@ La segale è nuova e c'è solo nei mix del pane: da sola non fa un pane che cres
 ## Il modello
 
 1. **Forza.** La W di un mix è circa la media pesata delle W: è la regola pratica usata da mulini e pizzaioli. Ogni farina ha una `w` indicativa: 00 185, per pizza 265, Manitoba 350, tipo 1 265, integrale 225, semola 265, segale 120. Per integrale, semola e segale non è la W del pacco, ma il valore che riproduce il loro `level`.
-2. **Livello** dalla forza, per interpolazione su `LEVEL_W`: 120→0,5, 185→1, 225→1,5, 265→2, 290→2,5, 350→3.
-3. **Acqua massima** dal livello (`HYD_L`: 55, 60, 65, 70, 78, 82) più `absorb`, la media pesata dell'acqua in più che bevono crusca e semola. Tipo 1 e semola +5, segale +10, integrale +15.
-4. **Ore massime** dal livello (`HOURS_L`: 12, 24, 36, 48, 72, 72), meno le ore che ogni farina regge in meno rispetto alla sua forza (integrale 12, semola 24), pesate. Il risultato è arrotondato a 6 ore, minimo 12.
+2. **Livello** dalla forza, per interpolazione su `LEVEL_W`: 120→0,5, 185→1, 225→1,5, 265→2, 310→2,5, 350→3. Fino all'8 dicembre 2026 il 2,5 era a W 290: tra W 265 e 290 l'acqua saliva di 8 punti e le ore di 24, poi più niente. Nessun mulino promette 72 ore a una W 290 (vedi `docs/ricerca/audit-farine-2026-12-07.md`), quindi ora la curva sale senza gradino.
+3. **Acqua massima** dal livello (`HYD_L`: 55, 60, 65, 70, 76, 82) più `absorb`, la media pesata dell'acqua in più che bevono crusca e semola. Tipo 1 e semola +5, segale +10, integrale +15.
+4. **Ore massime** dal livello (`HOURS_L`: 12, 24, 36, 48, 60, 72), meno le ore che ogni farina toglie al mix (`lost`: tipo 1 12, integrale 24, semola 24), pesate. La crusca taglia la maglia: la media delle W sovrastima la forza di un mix con farine scure (50% Manitoba + 50% integrale: 42 ore, prima 66). Il risultato è arrotondato a 6 ore, minimo 12.
 5. **Velocità di fermentazione** `ferm`: media pesata (tipo 1 1,1; integrale e segale 1,2). Moltiplica le ore equivalenti nel pane e, da oggi, anche nella pizza diretta. Le farine della pizza non hanno `ferm`, quindi i piani esistenti non cambiano.
 
-Con le farine singole queste regole restituiscono esattamente `level`, `maxHyd` e `maxH` di `FLOURS` (lo verifica `test/farine.test.js`). Il mix di partenza dà livello 2,5, 78% e 72 ore, come prima.
+Con le farine bianche queste regole restituiscono esattamente `level`, `maxHyd` e `maxH` di `FLOURS` (lo verifica `test/farine.test.js`); tipo 1, integrale e semola da sole restano con i numeri di `FLOURS`, perché `lost` vale solo nei mix. Dal 9 dicembre 2026 il mix di partenza 70/30 (W 291) dà livello 2,28, 73% e 54 ore (prima 2,5, 78% e 72): niente più 72 ore e la canotto si ferma al 73%. Per 72 ore serve una farina da W 350, cioè la Manitoba da sola. Le soglie che erano al livello 2,5 (canotto, ciabatta, brioche bun, biga) sono scese a 2,25, così restano sulla stessa W di prima, circa 290: il 30% di Manitoba con la farina per pizza basta ancora, il 25% no.
 
 **Limiti.** È una stima: la media delle W è un'approssimazione nota, e crusca e segale indeboliscono la maglia più di quanto dica la media. I valori `absorb` e `ferm` sono prudenti e vanno provati in cucina, come quelli delle farine singole del pane (`docs/pane.md`).
 
@@ -77,7 +77,7 @@ Ogni farina ha la sua fonte (`src`), letta il 3 dicembre 2026:
 | Barilla | 00, Tipo 0 Manitoba, Integrale, Semola rimacinata | proteine; W solo per la Manitoba (“oltre 350”) |
 | Molino Grassi | 00 Pizza e Focaccia, Semola rimacinata per pane | W o proteine |
 | Petra | 5063, 0102 HP | W, proteine, ore di lievitazione (48 ore in frigo) |
-| Polselli | Ideale per Pizza, Vivace | W |
+| Polselli | Ideale per Pizza, Classica, Vivace, Super, Italiana (tipo 1) | W |
 | Molino Rossetto | Farina W330 | W, proteine |
 
 Sono rimaste fuori le farine senza W né proteine sulla scheda del mulino, e quelle con dati non confrontabili:
@@ -91,9 +91,10 @@ Per queste si usano le proteine del pacco (sotto). Le farine si aggiungono a `FL
 ## Come si usano nel calcolo
 
 - `k` è la categoria di `FLOURS` da cui la farina prende le regole (per i mix, per i nomi del pane, per i consigli).
-- **Con la W dichiarata** (00, 0, Manitoba) forza, acqua massima e ore si ricavano dalla W media con le tabelle del mix (`LEVEL_W`, `HYD_L`, `HOURS_L`). Caputo Pizzeria (W 260–280): forza media, 72% d'acqua, 54 ore. Caputo Classica (W 220–240) regge meno acqua della categoria “per pizza”.
+- **Con la W dichiarata** (00, 0, Manitoba) forza, acqua massima e ore si ricavano dalla W media con le tabelle del mix (`LEVEL_W`, `HYD_L`, `HOURS_L`). Caputo Pizzeria (W 260–280): forza media, 71% d'acqua, 48 ore. Caputo Classica (W 220–240) regge meno acqua della categoria “per pizza”.
 - **Ore del mulino** (`h`): se il mulino le indica sono un tetto (Petra 5063: 48 ore).
-- **Senza W** (Barilla 00, integrali, semole): valgono i numeri della categoria. Anche tipo 1, integrale e semola restano con i numeri della loro categoria, perché la loro W non si legge come quella delle farine bianche.
+- **Senza W** (Barilla 00, integrali, semole): valgono i numeri della categoria. Anche tipo 1, integrale e semola restano con i numeri della loro categoria, perché la loro W non si legge come quella delle farine bianche (Petra lo scrive sulla scheda della sua tipo 1: con tanta fibra l'alveografo non dà risultati significativi).
+- **Eccezione `useW`:** Petra 0102 HP, tipo 1 in parte da grano germogliato, con W 320–340 e un uso dichiarato per la pizza (60–70% d'acqua, 24–48 ore in frigo). Prende forza, acqua e ore dalla W (livello 2,75, 79%, tetto di 48 ore), senza acqua in più per la crusca, e con `cats` compare anche nella pizza. Passando dal pane alla pizza la farina resta.
 - La scelta si salva in `flourProd` (id) insieme a `flour` (la categoria). `prodOf` la considera solo se la categoria è ancora quella del prodotto: scegliendo un tipo il nome si toglie (`choicePatch`).
 
 ## Le proteine del pacco
@@ -125,7 +126,7 @@ Prima la pagina Ingredienti dava solo numeri tecnici (W, acqua massima, ore) e c
 |---|---|---|---|---|---|
 | 00 debole | 1,5 | 1 | 2 | 3 (pizza 4,5) | 0 |
 | Farina 0 / per pizza | 3 | 2 | 2,5 | 4 | 0 |
-| Manitoba | 5 | 1,5 | 3 | 3 (pizza 2, bun 2,5) | 0 |
+| Manitoba | 5 | 1,5 | 2,5 | 3 (pizza 2, bun 2,5) | 0 |
 | Tipo 1 | 3 | 4 | 3 | 3 | 2 |
 | Integrale | 1,5 | 4,5 | 3 | 2 | 5 |
 | Semola rimacinata | 2 | 4 | 4,5 | 2,5 | 1 |
@@ -143,8 +144,9 @@ Esempio: 70% farina 0, 20% Manitoba e 10% tipo 1 rispetto alla sola farina 0: cr
 Crusca e semola bevono più acqua (`absorb`, già usato per l'acqua massima). Ora l'idratazione consigliata si sposta di `HYD_ABSORB` = 0,6 punti per ogni punto di `absorb` di differenza rispetto alla farina dello stile (`hydShift`), poi resta entro quello che regge la farina:
 
 - pagnotta (68%) con il 30% di integrale: 71%;
-- pagnotta con sola integrale: 77%;
-- pane di semola (72%) con farina 0: 69%.
+- pagnotta con sola integrale: 72% (dal 9 dicembre 2026 nel pane a forma libera l'acqua sale al massimo di 4 punti, `FREE_SHIFT`: senza stampo un integrale troppo bagnato si allarga; Fulvio Marino fa il suo pane integrale al 70%). Nello stampo nessun tetto;
+- pane di semola (72%) con farina 0: 69%;
+- pane di semola con la Manitoba: 72%. La Manitoba beve quasi quanto la semola (farinografo Molino Grassi: 60 ± 2 contro almeno 59, la 00 da W 290 almeno 56), quindi dove lo stile parte da semola o integrale conta come la semola (`FORTE_DRINK`) e l'acqua non scende. Nella pizza non cambia niente.
 
 Vale per pizza e pane, non per il latte dei bun, e solo se l'utente non ha scelto la sua acqua. Il piano lo dice tra gli adattamenti. Stima da provare in cucina.
 
@@ -161,7 +163,11 @@ In cima alla pagina Ingredienti l'utente sceglie un obiettivo (`FLOUR_GOALS`):
 - le farine sotto la forza minima dello stile (canotto, ciabatta, brioche);
 - quelle che non reggono le ore della lievitazione scelta;
 - per i pani di semola meno di metà semola, per il pane integrale meno del 30% di integrale;
-- nei bun con uova o tanto burro le farine deboli.
+- nei bun con uova o tanto burro le farine deboli;
+- (dal 7 dicembre 2026) le farine sotto la forza che chiede il metodo della pizza (`methodMinLevel`: biga 2,25 (2,5 fino all'8 dicembre 2026), biga lunga 3, poolish 2), nei bun più del 30% di tipo 1, nel pan bauletto metà semola o più;
+- per “più integrale” e “con un po' di integrale” (`dark`) le proposte con meno del 20% tra integrale, segale e tipo 1.
+
+Dal 7 dicembre 2026 una farina forte nell'impasto diretto in giornata, o di 24 ore sotto il 72% d'acqua, perde punti (`strongPen`): da 0 al livello 2,5 (W 310) a 4,5 dal livello 3 (la Manitoba), perché viene tenace e gommosa. Non vale per bun e pani morbidi. `goalsFor(style)` toglie gli obiettivi che non hanno senso per lo stile (`skip`): il cornicione alto nella romana, l'integrale nei pani di semola. Nuovo mix pizza “Forte con un po' di integrale” (80% Manitoba + 20% integrale) per canotto e teglia. Dettagli in `docs/ricerca/audit-farine-2026-12-07.md`.
 
 Si propongono le prime tre, con almeno un mix se ce n'è uno adatto. Ogni proposta mostra cosa cambia rispetto alla farina dello stile, l'acqua consigliata, le ore che regge, la fermentazione più veloce, i pregi e difetti già scritti, e “Usa questa farina” o “Usa questo mix”. Un mix scelto da qui imposta anche `flour:'mix'` (`choicePatch`). Dopo aver visto il piano chiede conferma come ogni altro cambio di farina; la finestra dice cosa cambia rispetto a prima e dove va l'acqua.
 
@@ -176,9 +182,13 @@ Sotto le schede dei tipi, per la farina scelta (`flourNowHtml`) e nel mix (`mixE
 Dopo la farina, per pizza e pane, la sezione “Quanta acqua?” (`hydChoices`, `hydBoxHtml`) propone la consigliata, 5 punti in meno, 4 e 8 in più, al massimo una oltre quello che regge la farina, più quella scelta dall'utente se è diversa. Per ognuna:
 
 - **difficoltà** da facile a da esperti, sull'acqua “percepita”: meno quella che bevono crusca e semola, meno 4 punti per stampo e ciabatta (non si formano), meno 2 con l'impastatrice. Soglie pane 64, 70, 76; pizza 63, 69, 74;
-- **cosa viene**: mollica, crosta, cornicione, quanto si attacca;
-- **passaggi che cambiano**, con le stesse soglie del motore (`HYD_FOLD` 66% pieghe, `HYD_LAM` 72% laminazione e pieghe a bobina nel pane, `HYD_BOWL_PIZZA` 70% impasto in ciotola nella pizza). Il test controlla che ogni scelta dia davvero quei passaggi nel piano.
+- **cosa viene**: mollica, crosta, cornicione, quanto si attacca. Romana (croccantezza, mattarello) e teglia (bolle all'interno, fondo, stesura con le dita) hanno testi propri dal 7 dicembre 2026. La frase iniziale dice che più acqua aiuta solo se farina e forno la reggono; avvisa per la pizza tonda nel forno di casa e per chi impasta a mano con la consigliata dal 70%;
+- **passaggi che cambiano**, con le stesse soglie del motore (`HYD_FOLD` 66% pieghe, `HYD_LAM` 72% laminazione e pieghe a bobina nel pane con `lamOn`, `HYD_BOWL_PIZZA` 70% impasto in ciotola nella pizza). Il test controlla che ogni scelta dia davvero quei passaggi nel piano.
 
 Toccare una scheda cambia subito l'acqua prima di aver visto il piano (`soft`), con la conferma dopo. La consigliata toglie la scelta dell'utente, così l'acqua torna a seguire la farina. “Come si lavora un impasto con tanta acqua” spiega mani bagnate, pieghe, laminazione e formatura. In “Personalizza la ricetta” resta il numero esatto, con un rimando a questa sezione.
 
 Test in `test/obiettivi.test.js`.
+
+## Mix con la semola nella pizza (9 dicembre 2026)
+
+La semola rimacinata entra nei mix per la pizza fino al 30%, con il mix consigliato “Un po' di semola” (85% farina per pizza + 15% semola: 71% d'acqua, 42 ore). Serve soprattutto a teglia e tonda romana, per un fondo più croccante e dorato. Riferimenti: Forno e Pietra mette 55 g di semola su 365 g di farina nella teglia in giornata (circa 15%), e nelle ricette di romana si arriva intorno al 9%.

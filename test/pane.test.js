@@ -415,16 +415,17 @@ test(`pagnotte: frigo breve nel cestino prima di cuocere, solo per le forme tond
 
 test(`pane molto bagnato: impasto in ciotola e laminazione come prima serie di pieghe`, () => {
   const a = app();
-  for (const [style, hyd, wet] of [[`pagnotta`, 68, false], [`pagnotta`, 78, true], [`semola`, 72, true], [`ciabatta`, 78, false], [`filoni`, 74, true]]) {
-    const flour = style === `semola` ? `semola` : `forte`;
+  // laminazione solo nel pane a forma libera di grano tenero (lamOn): non con metà semola o integrale, non nello stampo
+  for (const [style, hyd, wet, lamOk] of [[`pagnotta`, 68, false, false], [`pagnotta`, 78, true, true], [`semola`, 72, true, false], [`ciabatta`, 78, false, false], [`filoni`, 74, true, true], [`integrale`, 75, true, false]]) {
+    const flour = style === `semola` ? `semola` : style === `integrale` ? `integrale` : `forte`;
     const r = bread(a, style, `state.room=20; state.plan='h24'; state.flour='${flour}'; state.over={hyd:${hyd}};`);
     const tag = `${style} ${hyd}%`;
     assert.ok(!r.none, tag);
     const imp = r.steps.find(s => s.key === `impasto`), p1 = r.steps.find(s => s.key === `pieghe1`);
     assert.equal(/nella ciotola<\/b>/.test(imp.body), wet, tag);
     assert.ok(p1, tag);
-    assert.equal(/laminazione/.test(p1.body), wet, tag);
-    assert.equal(/^Laminazione/.test(p1.title), wet, tag);
+    assert.equal(/laminazione/.test(p1.body), lamOk, tag);
+    assert.equal(/^Laminazione/.test(p1.title), lamOk, tag);
     a.run(`state.mixer=true; R=compute();`);
     assert.doesNotMatch(a.run(`R.steps.find(s=>s.key==='impasto').body`), /nella ciotola<\/b>/, `${tag}: con l'impastatrice si usa il gancio`);
     a.run(`state.mixer=false;`);
@@ -465,7 +466,7 @@ test(`pane: pieghe con un riposo vero, a bobina dopo la laminazione, impastatric
     assert.ok(!r.none, tag);
     const pun = r.steps.find(s => s.key === `puntata`), folds = r.steps.filter(s => /^pieghe/.test(s.key));
     assert.ok(folds.length >= 2, tag);
-    const lam = hyd >= 72 && style !== `ciabatta`;
+    const lam = hyd >= 72 && style !== `ciabatta` && style !== `semola`;
     // riposo contato dalla fine della serie precedente: 30 minuti con una puntata di almeno 2 ore
     const rest = (pun.end - pun.start) >= 2 * H ? 30 * MIN : 15 * MIN;
     let prev = pun.start;

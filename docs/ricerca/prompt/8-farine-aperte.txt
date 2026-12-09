@@ -1,0 +1,63 @@
+REGOLE (obbligatorie):
+- Sei un ricercatore. Usa la ricerca web e APRI le pagine (read_url): non basta il riassunto dei risultati di ricerca. Non modificare né creare file; rispondi solo in testo. Non fermarti a chiedere conferma: procedi fino alla fine.
+- Per OGNI numero o affermazione dai: URL esatto della pagina che hai aperto, autore/sito, e una citazione breve (max 20 parole) che lo contiene. Se il numero è tuo calcolo o deduzione, scrivi "CALCOLO MIO" e mostra i conti.
+- Se una pagina non si apre o non contiene il dato, scrivi "PAGINA NON LETTA" o "NON DICHIARATO". Se non trovi una fonte controllabile, scrivi "NON VERIFICATO". Non inventare URL, numeri, nomi, ricette o minutaggi. Meglio una risposta corta e vera che lunga e inventata.
+- Per i video YouTube: non puoi vederli. Indica solo URL e titolo e segna "DA VERIFICARE SULLA TRASCRIZIONE". Non riportare dosi da video.
+- Distingui il tipo di fonte: scheda tecnica del mulino, ricetta del mulino, disciplinare, studio scientifico, manuale di panificazione, pizzaiolo o panificatore professionista, blog amatoriale, forum.
+- Attenzione: l'"assorbimento" della scheda (farinografo) NON è l'idratazione consigliata per un impasto fatto in casa. Riportali separati.
+- Rispondi in italiano. Chiudi con "Proposte di modifica al modello": numeri concreti, per ognuno il grado di fiducia (alta/media/bassa) e su quali fonti si regge.
+
+CONTESTO: Lievita è una web app italiana per chi fa pizza e pane in casa per la prima volta. Il motore ragiona sulle caratteristiche della farina, non sulla marca. Ogni farina ha un livello di forza (0,5–3) da cui vengono l'acqua massima che regge e le ore massime di lievitazione. Oggi il livello si ricava dalla W con queste tabelle, interpolate in linea retta:
+- W → livello: 120→0,5; 185→1; 225→1,5; 265→2; 290→2,5; 350→3
+- livello → acqua massima %: 0,5→55; 1→60; 1,5→65; 2→70; 2,5→78; 3→82
+- livello → ore massime: 0,5→12; 1→24; 1,5→36; 2→48; 2,5→72; 3→72
+Problema noto: tra W 265 e W 290 l'acqua massima sale di 8 punti e le ore di 24; tra W 290 e W 350 solo di 4 punti e 0 ore. Tipo 1, integrale e semola non usano la W: prendono i numeri della loro categoria (tipo 1: livello 2, 75%, 48 h; integrale: livello 1,5, 80%, 24 h; semola rimacinata: livello 2, 75%, 24 h).
+Nei mix la W è la media pesata; crusca e semola aggiungono acqua massima (assorbimento in più: tipo 1 +5, semola +5, segale +10, integrale +15 punti, pesati sulla quota) e tolgono ore (integrale −12 h, semola −24 h, pesate sulla quota; la tipo 1 non ne toglie).
+
+Valori attuali del motore per le farine di marca (livello | acqua max | ore max), con la pagina da cui abbiamo preso W e proteine:
+- Caputo Pizzeria, 00, W 260–280, prot 12,5 → 2,1 | 72% | 54 h — https://www.mulinocaputo.it/prodotti/pizzeria-5kg/
+- Caputo Classica, 00, W 220–240, prot 12 → 1,56 | 66% | 36 h — https://www.mulinocaputo.it/prodotti/classica-5kg/
+- Caputo Alba, 00, W 260–280, prot 12,75 → 2,1 | 72% | 54 h — https://www.mulinocaputo.it/prodotti/farina-alba-1kg/
+- Caputo Nuvola, 0, W 270–290, prot 12,5 → 2,3 | 75% | 60 h — https://www.mulinocaputo.it/prodotti/nuvola-5kg/
+- Caputo Aria, 0, W 300–320, prot 13 → 2,67 | 79% | 72 h — https://www.mulinocaputo.it/prodotti/aria-5kg/
+- Caputo Saccorosso, 00, W 300–320, prot 13 → 2,67 | 79% | 72 h — https://www.mulinocaputo.it/prodotti/saccorosso-5kg/
+- Caputo Nuvola Super, 0, W 320–340, prot 13,5 → 2,83 | 81% | 72 h — https://www.mulinocaputo.it/prodotti/nuvola-super-5kg/
+- Caputo Manitoba Oro, 0, W 360–380, prot 14 → 3 | 82% | 72 h — https://www.mulinocaputo.it/prodotti/manitoba-oro-5kg/
+- Caputo Tipo 1, W 250–270, prot 14 → 2 | 75% | 48 h — https://www.mulinocaputo.it/prodotti/tipo-1-5kg/
+- Caputo Integrale, W 170–190, prot 13 → 1,5 | 80% | 24 h — https://www.mulinocaputo.it/prodotti/integrale-5kg/
+- Barilla Tipo 0 Manitoba, W oltre 350, prot 13,5 → 3 | 82% | 72 h — https://www.barilla.com/it-it/prodotti/farine-e-cereali/farine/farina-di-grano-tenero-tipo-0
+- Barilla Semola rimacinata, prot 12,4 → 2 | 75% | 24 h — https://www.barilla.com/it-it/prodotti/farine-e-cereali/farine/semola-rimacinata-di-grano-duro
+- Molino Grassi 00 Pizza e Focaccia, W 290 → 2,5 | 78% | 72 h — https://www.molinograssi.it/product/farina-00-pizza-e-focaccia/
+- Molino Grassi Semola rimacinata per pane, prot 12,5 → 2 | 75% | 24 h — https://www.molinograssi.it/product/semola-rimacinata-per-pane/
+- Petra 5063, 0, W 260–280, prot 12,7, ore max 48 dichiarate → 2,1 | 72% | 48 h — https://www.farinapetra.it/pg23/?bn=farinapetra&ct=card&dfbg=catalogopetra&mt=no&nosh=1&nmm=1&urlplk=farine-pizzeria&permalink=petra-5063&codice=10555
+- Petra 0102 HP, tipo 1, W 320–340, prot 13,5 → 2 | 75% | 48 h (la W è ignorata perché è una tipo 1) — https://www.farinapetra.it/pg23/?bn=farinapetra&ct=card&dfbg=catalogopetra&mt=no&nosh=1&nmm=1&urlplk=farine-linea-hp&permalink=petra-0102hp&codice=10555
+- Polselli Ideale per Pizza, 00, W 240 → 1,69 | 67% | 42 h — https://www.polselli.it/it/farina/nome/Ideale+per+Pizza/linea/retail
+- Polselli Vivace, 00, W 290 → 2,5 | 78% | 72 h — https://www.polselli.it/it/farina/nome/Vivace/linea/convenzionale
+- Molino Rossetto Farina W330, W 320–360, prot 13 → 2,92 | 81% | 72 h — https://www.molinorossetto.com/it/le-farine-di-forza/1907-farina-w330-1-kg.html
+
+Valori attuali di alcuni mix (W media | livello | acqua max | ore max):
+- 70% farina 0 + 30% Manitoba: 291 | 2,5 | 78% | 72 h
+- 50% Manitoba + 50% integrale: 288 | 2,45 | 85% | 66 h
+- 40% Manitoba + 60% tipo 1: 299 | 2,58 | 82% | 72 h
+- 50% Manitoba + 50% tipo 1: 308 | 2,65 | 82% | 72 h
+- 70% farina 0 + 30% integrale: 253 | 1,85 | 73% | 42 h
+- 80% Manitoba + 20% integrale: 325 | 2,79 | 83% | 72 h
+- 60% farina 0 + 25% integrale + 15% segale: 233 | 1,6 | 71% | 36 h
+
+COMPITI (in ordine di importanza):
+
+1. SCHEDE DEI MULINI. Apri ognuna delle pagine sopra (e la scheda tecnica PDF se la pagina la collega). Per ogni farina riporta, solo se dichiarato: W, P/L, proteine, assorbimento al farinografo, idratazione consigliata, ore o tipo di lievitazione/maturazione consigliate (a temperatura ambiente e in frigo, separate), usi consigliati (stili di pizza, pane, teglia…). Fai una tabella: dato dichiarato | valore attuale del motore | differenza. Se trovi altre farine di questi mulini con W dichiarata sulla pagina ufficiale (soprattutto tipo 1 e tipo 0 tra W 280 e 340), aggiungile con URL; niente prodotti senza pagina aperta.
+
+2. CURVA DELLA FORZA. Usando SOLO i dati del compito 1 (più eventuali tabelle di mulini o manuali di panificazione che apri davvero), proponi nuove tabelle W → livello, livello → acqua massima, livello → ore massime per farine bianche di grano tenero, da W 180 a W 380, senza gradini. Mostra per ogni farina del compito 1 il valore vecchio e quello nuovo. Vincolo da rispettare o da discutere apertamente: oggi il mix 70% farina 0 (W 265) + 30% Manitoba (W 350) regge 78% e 72 h, e la canotto e la biga chiedono almeno il livello 2,5; di' come cambierebbero.
+
+3. TIPO 1 E INTEGRALI DI MARCA. La W di una tipo 1 o di un'integrale si legge come quella di una farina bianca? Cerca su schede di mulini, manuali o studi l'effetto di crusca e germe su tenuta del glutine e attività enzimatica (falling number, amilasi, proteasi) e quindi sulle ore massime. Proposta concreta: per la Petra 0102 HP (tipo 1, W 320–340) quale livello, acqua massima e ore usare? Per una tipo 1 generica serve togliere ore rispetto a una farina bianca di pari W, e quante?
+
+4. MIX CON CRUSCA. Per i mix elencati sopra con integrale, tipo 1 e segale: le ore massime e l'acqua massima attuali sono realistiche? Cerca ricette o indicazioni di mulini e panificatori professionisti con proporzioni simili, idratazione e durata della lievitazione dichiarate (pagina aperta, dosi scritte). Proponi una regola: ore tolte per punto percentuale di integrale e di tipo 1, e se l'assorbimento in più della crusca deve alzare l'acqua massima per intero o solo in parte.
+
+5. PANE 100% INTEGRALE: FORMA LIBERA O STAMPO. Oggi una pagnotta libera 100% integrale arriva al 77% d'acqua (stampo 75%). Cerca ricette scritte (mulini, panificatori professionisti, siti di programmi TV con la ricetta in testo) di pane 100% integrale a forma libera e in stampo, con idratazione dichiarata o calcolabile dalle dosi. Tabella: fonte | forma | farina | idratazione | lievito e ore. Proposta: idratazione consigliata in forma libera e in stampo per un principiante.
+
+6. SEMOLA NEI MIX PER PIZZA. Ricette scritte di pizza in teglia o tonda romana con una parte di semola rimacinata: percentuale di semola, idratazione, lievitazione. Proposta: quota massima di semola nei mix per la pizza e per quali stili.
+
+7. MANITOBA E SEMOLA: CHI BEVE DI PIÙ. Confronta l'assorbimento al farinografo dichiarato da schede di Manitoba (W 350+) e di semole rimacinate di grano duro. Solo dati da schede o studi aperti.
+
+8. (Facoltativo) A MANO O CON L'IMPASTATRICE. Ci sono fonti affidabili che indicano idratazioni diverse per chi impasta a mano e con l'impastatrice, per pizza tonda e pagnotta? Solo pagine aperte con numeri scritti.

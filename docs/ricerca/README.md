@@ -13,7 +13,7 @@ Obiettivo: usare Gemini per ricerche approfondite su lievito, teglia, forni, far
 
 ## Come è stata fatta
 
-- **Gemini CLI non funziona più** con l'account gratuito ("client no longer supported", bisogna passare ad Antigravity). Abbiamo usato `agy`, la CLI di Antigravity, con il modello Gemini 3.8 Flash in modalità `plan` e `--sandbox`.
+- **Gemini CLI non funziona più** con l'account gratuito ("client no longer supported", bisogna passare ad Antigravity). A novembre 2026 abbiamo usato `agy`, la CLI di Antigravity, con il modello Gemini 3.8 Flash in modalità `plan` e `--sandbox`. Da dicembre 2026 usiamo **Gemini 4 Neon (High)**, un modello più capace (vedi sotto). Il modello di `agy` è in `~/.gemini/antigravity-cli/settings.json` (`"model"`): controllare che non sia rimasto Flash prima di lanciare una ricerca da riga di comando.
 - **Gemini non può guardare i video da qui.** Interrogato su un video, ha risposto onestamente di avere solo la ricerca web. Per questo i sottotitoli automatici italiani si scaricano con `yt-dlp --write-auto-subs --sub-langs it-orig,it`, si convertono con `vtt2txt.py` (righe `[mm:ss] testo`) e si passano a Gemini come file da leggere.
 - I prompt sono in `prompt/`, con le regole comuni in `prompt/_regole.txt`: fonte e citazione per ogni numero, "NON VERIFICATO" quando manca la fonte, nessun URL inventato.
 - `confronto.js` confronta la dose dei video con il motore: `node docs/ricerca/confronto.js index.html`.
@@ -25,6 +25,10 @@ Obiettivo: usare Gemini per ricerche approfondite su lievito, teglia, forni, far
 
 ## Quanto ci si può fidare di Gemini
 
+I giudizi qui sotto valgono per **Gemini 3.8 Flash** (novembre 2026), il modello usato allora. Non vanno estesi ai modelli più recenti: per Gemini 4 Neon vedi la sezione successiva.
+
+### Gemini 3.8 Flash (novembre 2026)
+
 | Compito | Cosa ha fatto | Esito della verifica |
 |---|---|---|
 | 1. Temperatura e frigo | Solo ricerche, **nessuna pagina aperta**; cita homepage generiche (medcraveonline.com, scirp.org) | Dati sui frighi giusti (ANSES 6,4 °C, IZSLER 7,4 °C). Sbagliato il dettaglio sui ripiani. Q10 da enzimi generici, non da impasti |
@@ -33,7 +37,18 @@ Obiettivo: usare Gemini per ricerche approfondite su lievito, teglia, forni, far
 | 6. Elenco video | 15 ID YouTube | 14 esistono, ma titoli e categorie quasi tutti sbagliati; uno è una colonna sonora di cartoni animati |
 | 7. Estrazione da 14 trascrizioni | Ha letto tutti i file | **Buona**: i grammi coincidono con la nostra lettura. Errori: dose del modello 4,18% (il motore si ferma al 3%), e "fiducia alta" sul fattore teglia ricavata da un solo video |
 
-**Regola per il futuro:** Gemini è utile per leggere ed estrarre dati da testi che gli diamo noi (trascrizioni, pagine scaricate). Non lo è come fonte quando "ricerca": le citazioni e le ricette vanno sempre controllate, e spesso non esistono.
+Con Flash: utile per leggere ed estrarre dati da testi che gli diamo noi (trascrizioni, pagine scaricate), non come fonte quando "ricerca", perché citazioni e ricette spesso non esistevano.
+
+### Gemini 4 Neon (dicembre 2026)
+
+Primo lavoro: l'audit su farine, consigli e acqua del 7 dicembre 2026 (`audit-farine-2026-12-07.md`), fatto nell'editor Antigravity leggendo `index.html` e la documentazione.
+
+- **Analisi del codice: molto buona.** Tutti i problemi segnalati nel codice erano veri, con i numeri giusti: soglie della laminazione, punteggi dei consigli (8,25 per la Manitoba nell'obiettivo integrale, 9,25 per il mix con tipo 1), valori dei mix (85% e 66 ore), riferimenti alle righe. Ha scritto ed eseguito da solo script di prova sul motore.
+- **Giudizio tecnico:** in gran parte condivisibile; qualche affermazione discutibile o presentata come più certa di quanto sia (Manitoba che assorbe quanto la semola, semola che si strappa se laminata).
+- **Fonti esterne:** dal registro risultano solo ricerche, senza pagine dei mulini aperte. I numeri attribuiti alle schede (ore e idratazioni di Caputo, Polselli, Molino Grassi) sono quindi da controllare sulle pagine, non da prendere per verificati.
+- **Secondo lavoro, con il prompt `prompt/8-farine-aperte.txt` (9 dicembre 2026): fonti aperte e giuste.** Con la richiesta esplicita di aprire le pagine e citarle, ha letto le schede di Petra, Polselli, Molino Grassi (PDF) e Caputo, tre ricette e una guida. Le abbiamo riaperte tutte e 14: ogni numero citato era sulla pagina, compresa una contraddizione sulle proteine della Caputo Tipo 1 e il glutine aggiunto nella Tipo 1 Forte di Molino Grassi. Ha anche detto quali pagine non riusciva ad aprire (Barilla).
+
+**Regola attuale:** con Gemini 4 Neon ci si può affidare all'analisi del codice e al ragionamento, controllando comunque i punti che cambiano il motore. Per i dati esterni (schede, ricette, dosi) si chiede di aprire le pagine e citarle, come in `prompt/_regole.txt`, e prima di metterli nel motore si controllano a campione sulla fonte. I test di affidabilità di Flash qui sopra non sono stati ripetuti con Neon: se serve un giudizio sulle sue ricerche, va rifatta una verifica come quella di novembre.
 
 ## Risultato principale: la dose di lievito regge
 

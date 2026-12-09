@@ -50,10 +50,13 @@ test(`con le farine singole le regole del mix danno gli stessi numeri di prima`,
     assert.equal(a.run(`Math.round(interp(HYD_L,${level})+${F.absorb || 0})`), F.maxHyd, `${k}: acqua`);
     if (k !== `segale`) assert.ok(a.run(`interp(HOURS_L,${level})`) >= F.maxH, `${k}: ore`);
   }
-  // il mix di partenza è quello di sempre: 70% farina per pizza + 30% Manitoba, 72 ore, 78% d'acqua, forte abbastanza per la canotto
+  // il mix di partenza: 70% farina per pizza + 30% Manitoba (W 291). Dal 9 dicembre 2026, con la curva senza gradino,
+  // 54 ore e 73% d'acqua (prima 72 e 78%), ancora forte abbastanza per la canotto. I numeri di FLOURS.mix sono questi.
   const M = a.run(`mixFlour(null,'pizza')`);
   assert.equal(M.name, `Mix: 70% farina per pizza + 30% Manitoba`);
-  assert.equal(M.maxH, 72); assert.equal(M.maxHyd, 78);
+  assert.equal(M.maxH, 54); assert.equal(M.maxHyd, 73); assert.equal(M.level, 2.28);
+  const D = a.run(`FLOURS.mix`);
+  assert.deepEqual([D.level, D.maxH, D.maxHyd], [M.level, M.maxH, M.maxHyd]);
   assert.ok(M.level >= a.run(`STYLES.canotto.minLevel`));
   assert.equal(a.run(`mixFlour(null,'pane').name`), `Mix: 70% farina 0 + 30% Manitoba`);
 });
@@ -64,7 +67,8 @@ test(`il mix si sistema da solo: farine ammesse, limiti, totale 100`, () => {
   const DEF = [{ k: `media`, pct: 70 }, { k: `forte`, pct: 30 }];
   assert.deepEqual(P(null, `pizza`), DEF);
   assert.deepEqual(P([{ k: `forte`, pct: 100 }], `pizza`), DEF, `una farina sola non è un mix`);
-  assert.deepEqual(P([{ k: `semola`, pct: 50 }, { k: `media`, pct: 50 }], `pizza`), DEF, `la semola non va nei mix per la pizza`);
+  assert.deepEqual(P([{ k: `semola`, pct: 50 }, { k: `media`, pct: 50 }], `pizza`), [{ k: `semola`, pct: 30 }, { k: `media`, pct: 70 }], `nella pizza la semola arriva al 30%`);
+  assert.deepEqual(P([{ k: `segale`, pct: 20 }, { k: `media`, pct: 80 }], `pizza`), DEF, `la segale non va nei mix per la pizza`);
   assert.deepEqual(P([{ k: `media`, pct: 50 }, { k: `media`, pct: 50 }], `pane`), DEF, `niente doppioni`);
   // pizza al massimo 2 farine, pane 3
   assert.equal(P([{ k: `media`, pct: 40 }, { k: `forte`, pct: 30 }, { k: `debole`, pct: 30 }], `pizza`).length, 2);
@@ -87,7 +91,7 @@ test(`le caratteristiche del mix seguono le farine che lo compongono`, () => {
   const strong = M([{ k: `media`, pct: 50 }, { k: `forte`, pct: 50 }], `pizza`);
   // la Manitoba rinforza la 00: più ore e più acqua della 00 da sola, meno della farina per pizza
   assert.ok(weak.maxH > 24 && weak.maxH < 48 && weak.maxHyd > 60 && weak.maxHyd < 70);
-  assert.ok(strong.level > 2.5 && strong.maxHyd >= 79);
+  assert.ok(strong.level > 2.25 && strong.maxHyd >= 76 && strong.maxH === 60);
   // integrale e segale bevono più acqua, fermentano più in fretta e reggono meno ore
   const rye = M([{ k: `media`, pct: 60 }, { k: `integrale`, pct: 25 }, { k: `segale`, pct: 15 }], `pane`);
   assert.ok(rye.ferm > 1 && rye.level < 2 && rye.maxH < 48);
@@ -102,9 +106,9 @@ test(`il mix entra nel piano: acqua, lievito e lievitazioni lunghe`, () => {
   assert.equal(a.run(`R.P.hyd`), a.run(`R.P.F.maxHyd`));
   assert.ok(a.run(`R.W.some(w=>/il tuo mix è troppo debole/.test(w.t))`));
   assert.equal(a.run(`R.plans.h48.flourOk`), false, `oltre le 36 ore è rischioso`);
-  // con il mix classico la canotto non ha avvisi sulla farina
+  // con il mix classico la canotto non ha avvisi sulla farina (l'acqua si ferma al 73%, quella che il mix regge)
   setup(a, `canotto`, `state.flour='mix'; state.flourMix=null`);
-  assert.equal(a.run(`R.P.hyd`), 74);
+  assert.equal(a.run(`R.P.hyd`), 73);
   assert.ok(!a.run(`R.W.some(w=>/troppo debole|serve il mix/.test(w.t))`));
   // integrale nella pizza: fermenta più in fretta, quindi meno lievito a parità di orari
   setup(a, `contemporanea`, `state.flour='media'; state.plan='h24'`);
