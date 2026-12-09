@@ -22,8 +22,6 @@ Test in `test/audit-farine.test.js`; aggiornati `test/pane.test.js`, `test/come-
 
 ## Confermato, ancora aperto
 
-- **Difficoltà in “Quanta acqua?”.** Lo sconto per la crusca (−0,6 per punto di `absorb`) fa sembrare facile l'integrale in forma libera; l'impastatrice vale solo 2 punti.
-- **Acqua nascosta dei bun** (latte + uova + patate): una riga di spiegazione.
 - **Caputo Tipo 1:** la scheda dice 12% di proteine nel testo e 14% nella tabella, e consiglia 65% d'acqua e 8–12 ore. Restano i numeri della categoria tipo 1 (75%, 48 ore), con le proteine della tabella.
 - **Polselli Manitoba (W 380):** la pagina dava errore il 9 dicembre 2026; si aggiunge quando si legge.
 
@@ -62,6 +60,15 @@ Cosa abbiamo fatto delle proposte:
 5. **Pane integrale a forma libera:** l'acqua sale al massimo di 4 punti (pagnotta integrale al 72%, non più 77%).
 6. **Semola nei mix per la pizza** fino al 30%, con il mix “Un po' di semola” (85/15).
 7. **Manitoba nei pani di semola:** conta come la semola, quindi l'acqua non scende.
-8. **A mano o con l'impastatrice:** nessuna modifica.
+8. **A mano o con l'impastatrice:** nessuna modifica alle consigliate.
+
+## Rifinitura dopo il controllo (9 dicembre 2026)
+
+- **Obiettivo “Per lievitazioni lunghe”:** `strongPen` non penalizza più la Manitoba quando l'utente cerca una farina per 48–72 ore anche se il piano attuale è a 24 ore (es. romana o contemporanea a 24 h).
+- **Petra 0102 HP (`useW`):** in `hydShift` conta come la Manitoba nei pani di semola e integrale (non scende più al 69% nel pane di semola o al 66% nell'integrale); in `flourProfile` la facilità di stesura nella pizza non scende mai sotto quella della Manitoba (2,0).
+- **Romana e teglia senza “cornicione”:** etichette (`TRAIT_LBL`), frasi di confronto (`TRAIT_SAY`, `profileSay`), obiettivo “alto” della teglia (“Alta e piena di bolle”) e `flourEffect` usano termini propri dello stile; nella romana sparisce anche l'invito a salire d'acqua in “Quanta acqua?”.
+- **Bun:** `bunWarnings` con tipo 1 consiglia al massimo il 30% con Manitoba (coerente con `mixIn.bun`) e non suggerisce di tagliare con Manitoba le tipo 1 già forti (es. Petra 0102 HP); aggiunta la riga sui liquidi di uova e patate in `bunCompareHtml` e nella sezione Personalizza.
+- **Difficoltà in “Quanta acqua?”:** lo sconto per `absorb` è 0,25 a forma libera (resta 0,6 nello stampo) e l'impastatrice vale −4 punti invece di −2.
+- **Testi precisi:** `prodVerdict` sul pane integrale dice “un altro pane nello stampo” (non “pane bianco”); `flourEffect` su una farina singola troppo debole non dice “serve più Manitoba” ma “serve una farina più forte o un mix con Manitoba”; il mix pizza “Un po' di semola” indica il limite del 71% per la teglia.
 
 Test in `test/audit-farine.test.js` (seconda parte).

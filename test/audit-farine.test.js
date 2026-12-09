@@ -243,3 +243,78 @@ test(`nuove farine Polselli e semola nei mix per la pizza`, () => {
   assert.ok(M.maxH < 48 && M.maxH >= 24);
   assert.equal(a.run(`FLOURS.semola.mixIn.pizza`), 30);
 });
+
+test(`obiettivo lievitazioni lunghe non penalizza la Manitoba con il piano a 24 ore`, () => {
+  const a = app();
+  for (const s of [`romana`, `contemporanea`, `classica`]) {
+    setup(a, s, `state.plan='h24'`);
+    const L = J(a.run(`flourAdvice(state,'lunga')`));
+    assert.equal(L[0].k, `forte`, `${s}: Manitoba prima per 48–72 ore`);
+    assert.ok(L[0].F.maxH >= 72, `${s}: regge 72 ore`);
+  }
+});
+
+test(`Petra 0102 HP: assorbimento su semola/integrale e stesura mai peggiore della Manitoba`, () => {
+  const a = app();
+  setup(a, `semola`, `state.flour='tipo1'; state.flourProd='petra-0102hp'`);
+  assert.equal(a.run(`R.P.hyd`), a.run(`STYLES.semola.hyd`), `non scende nel pane di semola`);
+  setup(a, `integrale`, `state.flour='tipo1'; state.flourProd='petra-0102hp'`);
+  assert.equal(a.run(`R.P.hyd`), 69, `come Manitoba e tipo 1 nello stampo integrale`);
+  const petra = a.run(`cfgProfile({style:'classica',flour:'tipo1',flourProd:'petra-0102hp'}).facile`);
+  const manitoba = a.run(`cfgProfile({style:'classica',flour:'forte'}).facile`);
+  assert.ok(petra >= manitoba, `stesura ${petra} >= Manitoba ${manitoba}`);
+});
+
+test(`romana e teglia: nessun cornicione nei testi delle farine e niente invito a salire d'acqua nella romana`, () => {
+  const a = app();
+  setup(a, `romana`, `state.flour='forte'`);
+  const rGoal = a.run(`goalBoxHtml()`), rNow = a.run(`flourNowHtml()`);
+  assert.doesNotMatch(rGoal + rNow, /[Cc]ornicione/);
+  assert.match(rNow, /mattarello/);
+  assert.doesNotMatch(rNow, /puoi salire in “Quanta acqua\?”/);
+  const rExp = J(a.run(`explain({k:'flour',v:'forte'},params({...state,flour:'media'}),params(state),{...state,flour:'media'}).t`)).join(` `);
+  assert.doesNotMatch(rExp, /[Cc]ornicione/); assert.match(rExp, /mattarello/);
+  setup(a, `teglia`, `state.flour='forte'`);
+  assert.equal(a.run(`goalsFor('teglia').find(g=>g.k==='alto').name`), `Alta e piena di bolle`);
+  const tGoal = a.run(`goalBoxHtml()`), tNow = a.run(`flourNowHtml()`);
+  assert.doesNotMatch(tGoal + tNow, /[Cc]ornicione/);
+  assert.match(tGoal, /Alta e con le bolle/);
+  assert.match(tNow, /Più alta e con più bolle/);
+  assert.match(tNow, /in teglia/);
+  const tExtra = J(a.run(`flourEffect([{k:'forte',pct:100}],{...FLOURS.forte,maxHyd:85},state).life`)).join(` `);
+  assert.match(tExtra, /interno più leggero e con più bolle/);
+  assert.doesNotMatch(tExtra, /[Cc]ornicione/);
+});
+
+test(`bun: avviso tipo 1 coerente con il limite del 30% e nota sui liquidi di uova e patate`, () => {
+  const a = app();
+  setup(a, `bun`, `state.flour='tipo1'`);
+  const w1 = J(a.run(`R.W.map(w=>w.t)`)).join(` `);
+  assert.match(w1, /fino al 30%/); assert.doesNotMatch(w1, /metà con metà/);
+  setup(a, `bun`, `state.flour='tipo1'; state.flourProd='petra-0102hp'`);
+  const w2 = J(a.run(`R.W.filter(w=>/tipo 1/.test(w.t)).map(w=>w.t)`)).join(` `);
+  assert.doesNotMatch(w2, /Manitoba/);
+  assert.match(a.run(`bunCompareHtml()`), /uova.*acqua.*patate/i);
+  assert.match(a.run(`pgPlan()`), /solo il latte.*uova.*patate/i);
+});
+
+test(`quanta acqua: difficoltà calibrata per integrale a forma libera, stampo e impastatrice`, () => {
+  const a = app();
+  setup(a, `pagnotta`, `state.flour='integrale'`);
+  assert.ok(a.run(`hydChoices(state).find(x=>x.rec).lvl`) >= 2, `integrale a forma libera al 72% a mano non è facile`);
+  setup(a, `integrale`);
+  assert.equal(a.run(`hydChoices(state).find(x=>x.rec).lvl`), 1, `integrale nello stampo al 75% resta facile`);
+  setup(a, `canotto`, `state.flour='forte'`);
+  const byHand = a.run(`hydChoices(state).find(x=>x.rec).lvl`);
+  setup(a, `canotto`, `state.flour='forte'; state.mixer=true`);
+  const byMixer = a.run(`hydChoices(state).find(x=>x.rec).lvl`);
+  assert.ok(byMixer < byHand, `l'impastatrice abbassa la difficoltà (${byMixer} < ${byHand})`);
+});
+
+test(`testi precisi in prodVerdict e flourEffect`, () => {
+  const a = app();
+  const say = a.run(`prodVerdict(prodFlour(prodById('caputo-tipo1'),'pane'),STYLES.integrale)[2]`);
+  assert.doesNotMatch(say, /pane bianco/);
+  const life = J(a.run(`flourEffect([{k:'media',pct:100}],flourOf({style:'canotto',flour:'media',flourProd:'caputo-nuvola'}),{style:'canotto',flour:'media',flourProd:'caputo-nuvola'}).life`)).join(` `);
+  assert.match(life, /serve una farina più forte o un mix con Manitoba/);
+});
