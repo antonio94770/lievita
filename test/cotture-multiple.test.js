@@ -166,8 +166,25 @@ test(`bun su più teglie: scelta insieme (ventilato) o una teglia per volta`, ()
   const tog = setup(a, `bun`, `state.n=12; state.oven='casa_teglia'; state.plan='giornata'; state.bakeTogether=true;`);
   assert.equal(seq.pl.bk.batches, 2);
   assert.equal(tog.pl.bk.batches, 1);
+  assert.equal(tog.pl.bk.perTray, 9);
+  assert.equal(tog.pl.bk.trays, 2);
   assert.equal(Math.round(seq.pl.phases.find(p => p[0] === `formatura`)[1] * 60), 20);
   assert.match(tog.pl.bk.pre, /ventilato/);
+  assert.match(tog.steps.find(s => s.key === `formatura`).body, /Ne entrano 9 per teglia: prepara 2 teglie/);
+  const rd = a.run(`readyList(R)`);
+  const tr = rd.tools.find(t => t.id === `teglia`);
+  assert.match(tr.name, /2 teglie/);
+  assert.match(tr.note, /9 panini per teglia/);
+});
+
+test(`cambio forno azzera bakeTogether e la conferma mostra le infornate`, () => {
+  const a = app();
+  setup(a, `pagnotta`, `state.n=2; state.oven='casa_teglia'; state.bakeTogether=true; ui.reviewed=true;`);
+  a.run(`requestChange({k:'oven',v:'pentola'});`);
+  const m = a.element(`#modal`).innerHTML;
+  assert.match(m, /2 infornate ×/);
+  a.run(`applyChange({k:'oven',v:'casa_pietra'});`);
+  assert.equal(a.run(`state.bakeTogether`), null);
 });
 
 test(`interfaccia Quando, Forno, Piano e salvataggio di bakeTogether`, () => {

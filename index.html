@@ -1952,7 +1952,7 @@ function bunBakeInfo(ok,S,piece,n,bakeTogether){
   // per teglia: in una teglia da forno di casa (circa 42 × 34 cm) entrano 3 × 3 dischi da 8–9 cm a 4–5 cm di distanza
   const baseCap=piece>130?6:S.cap||9, bt=bakeTogether===undefined?state.bakeTogether:bakeTogether;
   const together=n>baseCap&&(bt==null?legna:!!bt);
-  const cap=together?baseCap*2:baseCap, batches=Math.ceil(n/cap), gap=3, total=batches*per+(batches-1)*gap;
+  const cap=together?baseCap*2:baseCap, batches=Math.ceil(n/cap), trays=Math.ceil(n/baseCap), gap=3, total=batches*per+(batches-1)*gap;
   const preheat=legna?120:25, oil=S.fat===`olio`;
   const pre=legna?`Il forno a legna va usato quando cala, anche dopo le pizze: togli la brace, passa uno straccio umido sulla platea e aspetta che scenda a circa ${T}–${T+20} °C.`
     :together?`Accendi il forno ventilato a ${T-20} °C per cuocere due teglie insieme (ripiano medio-basso e medio-alto).${oven!==`casa_teglia`?` Togli la pietra o l'acciaio: i panini si cuociono sulle teglie.`:``}`
@@ -1961,7 +1961,7 @@ function bunBakeInfo(ok,S,piece,n,bakeTogether){
   how+=`<p><b>Sono cotti</b> quando sono dorati sopra e sotto e, battuti sul fondo, suonano un po' vuoti (al centro 90–93 °C). Meglio un minuto in più: crudi dentro si afflosciano.</p>`;
 
   if(batches>1) how+=`<p>${together?`Due teglie per volta (${cap} panini, ${batches} infornate)`:`Una teglia per volta (${cap} panini, ${batches} infornate)`}. Le altre aspettano in frigo, coperte: toglile 10 minuti prima e spennellale solo allora.</p>`;
-  return {per,batches,gap,total,cool:.5,T1:T,T2:T,steamMin:null,dry:0,timer:per,preheat,pre,how,warn:warn.join(` `)||null,oven,cap,together};
+  return {per,batches,gap,total,cool:.5,T1:T,T2:T,steamMin:null,dry:0,timer:per,preheat,pre,how,warn:warn.join(` `)||null,oven,cap,perTray:baseCap,trays,together};
 }
 function breadBakeInfo(ok,S,piece,n,bakeTogether){
   if(S.bun) return bunBakeInfo(ok,S,piece,n,bakeTogether);
@@ -3072,7 +3072,7 @@ function readyList(r){
   if(oven===`legna`&&!bread) add(tools,`palino`,`Palino per girare la pizza`,``,`facoltativo`);
   if([`portatile`,`legna`].includes(oven)) add(tools,`infrarossi`,`Termometro a infrarossi`,``,`facoltativo, per misurare la platea`);
   if(bread){
-    if(bun) add(tools,`teglia`,`Teglia e carta forno`,``,pl.bk.batches>1?`${pl.bk.batches} infornate: con una sola teglia cuoci a turni`:`fino a ${pl.bk.cap} panini per teglia`);
+    if(bun) add(tools,`teglia`,`${pl.bk.together&&pl.bk.trays>1?`${Math.min(2,pl.bk.trays)} teglie`:`Teglia`} e carta forno`,``,pl.bk.batches>1?`${pl.bk.batches} infornate (${pl.bk.perTray} panini per teglia): con una sola teglia cuoci a turni`:pl.bk.together&&pl.bk.trays>1?`2 teglie insieme, fino a ${pl.bk.perTray} panini per teglia`:`fino a ${pl.bk.perTray} panini per teglia`);
     if(bun||(shape===`stampo`&&S.soft)) add(tools,`pennello`,`Pennello da cucina`,``,`per spennellare`);
     if(shape===`boule`) add(tools,`cestino`,`${many?`${n} cestini`:`Cestino`} da lievitazione`,``,many?`o ciotole foderate con un canovaccio`:`o una ciotola foderata con un canovaccio`);
     if([`filone`,`ciabatta`,`accavallato`].includes(shape)) add(tools,`canovaccio`,`Canovaccio di cotone`,``,`pulito, senza profumo di detersivo`);
@@ -3401,7 +3401,7 @@ function bunWarnings(P,pl,I,W){
   if(S.minLevel&&P.F.level<S.minLevel) W.push({w:1,t:`Per il brioche bun serve una farina forte o ${P.F.mix?`un mix con più Manitoba`:`il mix con la Manitoba`}: con tanto burro e tante uova una farina debole non regge e i panini si allargano invece di crescere.`});
   else if(P.F.level<2&&(P.oil>=8||P.egg>=10)) W.push({w:1,t:`Con ${P.F.short} un impasto ricco di grassi e uova cresce poco e resta appiccicoso. Va meglio una Manitoba o il mix: se usi questa farina, togli un po' di latte e impasta più a lungo.`});
   if(f===`tipo1`) W.push({w:0,t:`Con la tipo 1 i panini hanno più sapore ma crescono un po' meno e la mollica è più scura.${P.F.level<2.5?` Puoi usarne fino al 30% in un mix con la Manitoba.`:``}`});
-  if(pl.bk.batches>1) W.push({w:0,t:`In una teglia entrano ${pl.bk.cap} panini: le infornate sono ${pl.bk.batches}, una per volta. Gli orari ne tengono conto.`});
+  if(pl.bk.batches>1) W.push({w:0,t:`In una teglia entrano ${pl.bk.perTray} panini: le infornate sono ${pl.bk.batches}${pl.bk.together?` (due teglie per volta)`:`, una per volta`}. Gli orari ne tengono conto.`});
   if(P.potato>0) W.push({w:0,t:`Ti servono ${g(I.potato)} di patate lesse e schiacciate: le cuoci un'ora e mezza prima di impastare, e il piano ne tiene conto. Pesale dopo la cottura: con circa ${g(I.potato*1.15)} di patate crude vai sul sicuro.`});
   if(I.yeast>0&&pl.yp>=3.9) W.push({w:0,t:`Tanto lievito, come nelle ricette di bun in 3 ore: con zucchero e burro è normale. Se vuoi un panino che sa meno di lievito, scegli la notte in frigo.`});
 }
@@ -3440,7 +3440,7 @@ function makeBunSteps(pl,P,I){
       steps.push({key:k,title:`Forma i panini`,start:s,end:e,hands:true,body:OL([
         `${hasFridge?`Togli l'impasto dal frigo e rovescialo`:`Rovescia l'impasto`} sul piano, senza farina, e dividilo in <b>${n} pezzi da ${g(I.piece)}</b>, pesandoli.`,
         `Per ogni pezzo porta i bordi al centro, giralo con la chiusura sotto e fallo ruotare sotto la mano a coppa finché è una pallina liscia e tesa. Se scivola, il piano è troppo unto o infarinato.`,
-        `Mettile su una teglia con carta forno, ${flat?`distanziate di almeno 4 cm, e schiacciale con il palmo fino a circa 8 cm di diametro: il bun dello smash è largo e basso, circa ${S.diam}.`:`distanziate di almeno 5 cm, e schiacciale appena con il palmo: crescono larghe e non a palla.`}${pl.bk.batches>1?` Ne entrano ${pl.bk.cap} per teglia: prepara ${pl.bk.batches} teglie.`:``}`,
+        `Mettile su una teglia con carta forno, ${flat?`distanziate di almeno 4 cm, e schiacciale con il palmo fino a circa 8 cm di diametro: il bun dello smash è largo e basso, circa ${S.diam}.`:`distanziate di almeno 5 cm, e schiacciale appena con il palmo: crescono larghe e non a palla.`}${pl.bk.trays>1?` Ne entrano ${pl.bk.perTray} per teglia: prepara ${pl.bk.trays} teglie.`:``}`,
         `Copri con pellicola appena unta o con una teglia capovolta.`])+`<p>Per panini tutti uguali puoi usare anelli da 10–11 cm imburrati.</p>`});
     }
     if(k===`appretto`){
@@ -5297,8 +5297,8 @@ function choicePatch(c,from){
   if(c.k===`flourMix`&&from.flour!==`mix`) return {flour:`mix`,flourMix:mixParts(c.v,catOf(from.style)),flourProd:null,flourProt:null};
   if(c.k===`flourProd`){ const p=prodById(c.v); return p?{flour:p.k,flourProd:p.id,flourProt:null}:{flourProd:null}; }
   if(c.k===`flourProt`) return c.v==null?{flourProt:null}:{flour:kFromW(wFromProt(c.v)),flourProd:null,flourProt:c.v};
-  if(c.k===`oven`){ const m=modelOf({...from,oven:c.v}); return {oven:c.v,ovenModel:m?m.id:null}; }
-  if(c.k===`ovenModel`){ const m=OVEN_MODELS.find(x=>x.id===c.v); return m?{oven:m.k,ovenModel:m.id}:{ovenModel:null}; }
+  if(c.k===`oven`){ const m=modelOf({...from,oven:c.v}); return {oven:c.v,ovenModel:m?m.id:null,bakeTogether:null}; }
+  if(c.k===`ovenModel`){ const m=OVEN_MODELS.find(x=>x.id===c.v); return m?{oven:m.k,ovenModel:m.id,bakeTogether:null}:{ovenModel:null,bakeTogether:null}; }
   return null;
 }
 /* i valori di partenza di un metodo (biga e poolish): servono anche a mostrare i loro orari prima di sceglierli */
@@ -5414,7 +5414,8 @@ function requestChange(c){
       add(`Farina al rimpasto`,g(A.final.flour),g(B.final.flour));
       add(`Acqua al rimpasto`,g(A.final.water),g(B.final.water));
     }
-    add(`Tempo in forno`,`${before.pl.bk.per} min`,`${after.pl.bk.per} min`);
+    const bkFmt=b=>b.batches>1?`${b.batches} infornate × ${b.per} min`:`${b.per} min`;
+    add(`Tempo in forno`,bkFmt(before.pl.bk),bkFmt(after.pl.bk));
     nums=rows.length?`<div><div class="sub">Cosa cambia nei numeri</div><table class="chg"><thead><tr><th></th><th>Prima</th><th>Dopo</th></tr></thead><tbody>${rows.join(``)}</tbody></table></div>`:`<p class="hint">Dosi e orari restano uguali.</p>`;
     const nw=after.W.filter(w=>w.w&&!before.W.some(b=>b.t===w.t));
     if(nw.length) nums+=`<ul class="alerts">${nw.map(w=>`<li class="warn">${w.t}</li>`).join(``)}</ul>`;
