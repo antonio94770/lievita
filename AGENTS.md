@@ -25,6 +25,7 @@ Esistono già molte app che calcolano dosi e orari partendo dall'ora di cena. So
 - Fornata, Crustly, Doughminator, PizzaCoach Pro, PizzaPlan, Pizzaiolo (Pizzateig Rechner), Impasto, Doughmate, MyPizzaTool, Kneady Pizza;
 - l'app Ooni;
 - DoughMetry (Vita da Pizzachef), con un catalogo di oltre mille farine e i forni per modello; analisi e confronto delle dosi in `docs/ricerca/doughmetry-2026-12-03.md`;
+- Pizza Genio di Necchi (sito del forno: Calcolapizza, guida al forno, ricettario, community): interfaccia più chiara della nostra, calcolo del lievito più povero e sbagliato col caldo; analisi e confronto in `docs/ricerca/necchi-calcolapizza-2026-12-09.md`;
 - in Italia PizzApp+ e Lievitati Lab. Lievitati Lab copre già pizza, pane e focaccia con una timeline personalizzata.
 
 Ricette personali, diario delle cotture e versioni esistono, ma sparse tra app diverse e soprattutto in app inglesi per il pane (Rise, DoughBuddy+, BreadAdvisor, MyDoughDiary, Homebaker). Non abbiamo trovato un'app che metta insieme tutto questo:
@@ -209,7 +210,7 @@ Euristiche da provare in cucina; modello in `docs/dopo-cottura.md`, test in `tes
   - Senza W, e per tipo 1, integrale e semola, valgono i numeri della categoria.
   - Etichetta per lo stile: adatta, con meno acqua, troppo debole.
 - **Proteine del pacco.** Se la farina non c'è, i grammi di proteine (`flourProt`) scelgono la categoria con `wFromProt` e `kFromW`, e se ne usano i numeri.
-- **Forni per modello.** Nella pagina Forno, solo per la pizza, si sceglie marca e modello (`OVEN_MODELS`, `ovenModel`): 25 modelli Ooni, Gozney, G3 Ferrari, Ariete, Necchi ed Effeuno. Gli elettrici da 450 °C in su (Effeuno, Ooni Volt, Necchi Pizza Genio) usano i tempi del forno a gas, senza fiamma (`hotElectric`); le impostazioni del produttore per stile, dove ci sono (`set`, Necchi), vanno nel testo del preriscaldo. Il modello porta nome, temperatura massima, pizza massima (`ballMaxFor` per l'avviso sul panetto), combustibile e testi di cottura; tempi e preriscaldo restano quelli del tipo.
+- **Forni per modello.** Nella pagina Forno, solo per la pizza, si sceglie marca e modello (`OVEN_MODELS`, `ovenModel`): 25 modelli Ooni, Gozney, G3 Ferrari, Ariete, Necchi ed Effeuno. Gli elettrici da 450 °C in su (Effeuno, Ooni Volt, Necchi Pizza Genio) usano i tempi del forno a gas, senza fiamma (`hotElectric`); i programmi del produttore per stile, dove ci sono (`set`, Necchi Pizza Genio), decidono temperature, timer e testi di cottura (dal 10 dicembre 2026, vedi sotto). Il modello porta nome, temperatura massima, pizza massima (`ballMaxFor` per l'avviso sul panetto), combustibile e testi di cottura; il preriscaldo resta quello del tipo.
 - **Niente foto** di confezioni e forni: sono dei produttori (vedi “Diritto d'autore”).
 
 `choicePatch` tiene insieme categoria, nome, proteine e modello: scegliendo un tipo il nome si toglie. Dettagli in `docs/farine.md` e `docs/forni.md`.
@@ -222,6 +223,16 @@ Nello stesso giorno:
 - **“Segnala un problema o un'idea”** nel piè di pagina. “Apri su GitHub” apre il modulo delle issue del repository (`.github/ISSUE_TEMPLATE/segnalazione.yml`) già compilato con messaggio, scelte e punto dell'app (`feedbackIssueUrl`): serve un account GitHub e l'issue è pubblica. Niente token nella pagina: chiunque potrebbe leggerlo. In alternativa WhatsApp, mail se `FEEDBACK.mail` è impostato, o testo da copiare. Le scelte dell'impasto si allegano solo con la spunta.
 
 Test in `test/marche.test.js`.
+
+**Cottura con i programmi del Pizza Genio (10 dicembre 2026).** Dal confronto con il sito di Necchi (`docs/ricerca/necchi-calcolapizza-2026-12-09.md`): con il Pizza Genio i testi di cottura mettevano insieme i tempi del forno a gas e i programmi del produttore. Per esempio, la romana diceva “2–3 minuti” e “circa 6 minuti” nello stesso testo, e la teglia era sconsigliata nonostante il programma dedicato. Ora:
+
+- **Il programma comanda:** con un modello che ha il programma per lo stile (`set` come `[sopra, sotto, minuti]`, `setOf`, `bakeSet`), preriscaldo, cottura e timer seguono quello: tonda 450/400 °C in 2 minuti, romana 300/300 °C in 6, teglia 280/300 °C in 7.
+- **Preriscaldo e cottura:** coperchio nella porta, infornare quando REAL arriva a SET, girare la tonda a metà cottura, timer del forno che non spegne.
+- **Teglia:** da 33 × 33 cm, con la mozzarella dopo 4 minuti.
+- **Dopo la cottura:** anche i consigli usano il programma (`setCook`).
+- **Romana nei forni caldi:** “Cosa aspettarti” non promette più il cornicione leopardato.
+
+Dettagli in `docs/forni.md`, test in `test/marche.test.js`.
 
 **Come lo vuoi e quanta acqua (6 dicembre 2026).** La pagina Ingredienti (“Farina, acqua e lievito”) prima dava solo numeri tecnici e chiedeva di sapere già quale farina usare. Ora:
 

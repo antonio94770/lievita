@@ -1376,9 +1376,12 @@ const OVEN_MODELS=[
   {id:`ariete-da-gennaro`,brand:`Ariete`,name:`Da Gennaro`,k:`fornetto`,fuel:[`elettrico`],maxT:430,pizza:32,sep:true,src:`https://www.ariete.net/product/ariete-forno-pizza-professionale-da-gennaro`},
   {id:`ariete-gourmet`,brand:`Ariete`,name:`Pizzeria Gourmet`,k:`fornetto`,fuel:[`elettrico`],maxT:400,pizza:31,sep:true,src:`https://www.ariete.net/catalog/forni-pizza`},
   {id:`ariete-927`,brand:`Ariete`,name:`Pizzeria 927 (doppio)`,k:`fornetto`,fuel:[`elettrico`],maxT:400,pizza:32,src:`https://www.ariete.net/catalog/forni-pizza`},
-  /* Necchi: il Pizza Genio arriva a 450 °C con sopra e sotto separati, come un forno a gas: ne prende i tempi.
-     set: impostazioni del produttore per stile [sopra, sotto, tempo], dal manuale (docs/ricerca/manuale-necchi-genio.md, p. 22). */
-  {id:`necchi-genio`,brand:`Necchi`,name:`Pizza Genio`,k:`portatile`,fuel:[`elettrico`],maxT:450,pizza:37,sep:true,set:{tonda:[450,400,`circa 2 minuti`],romana:[300,300,`circa 6 minuti`],teglia:[280,300,`circa 7 minuti`]},src:`https://www.necchishop.com/prodotto/necchi-pizza-genio/`},
+  /* Necchi: il Pizza Genio arriva a 450 °C con sopra e sotto separati, come un forno a gas: ne prende il preriscaldo.
+     set: programmi del produttore per stile [sopra °C, sotto °C, minuti], dal manuale (docs/ricerca/manuale-necchi-genio.md, p. 22)
+     e dal sito (docs/ricerca/necchi-calcolapizza-2026-12-09.md): con questi la cottura usa i loro tempi, non quelli del tipo di forno.
+     lid: coperchio da tenere nella porta; real: il display alterna temperatura impostata (SET) e reale (REAL); heat: minuti di
+     preriscaldo indicati; timerOnly: allo scadere del timer il forno resta acceso; tray: lato della teglia del ricettario (cm). */
+  {id:`necchi-genio`,brand:`Necchi`,name:`Pizza Genio`,k:`portatile`,fuel:[`elettrico`],maxT:450,pizza:37,sep:true,set:{tonda:[450,400,2],romana:[300,300,6],teglia:[280,300,7]},lid:true,real:true,heat:`15–20`,timerOnly:true,tray:33,src:`https://www.necchishop.com/prodotto/necchi-pizza-genio/`},
   {id:`necchi-nk9022`,brand:`Necchi`,name:`Forno per Pizza NK9022`,k:`fornetto`,fuel:[`elettrico`],maxT:400,pizza:34,sep:true,src:`https://www.necchishop.com/prodotto/necchi-forno-per-pizza/`},
   /* Effeuno: elettrici fino a 500–509 °C, napoletana in 90 secondi: i tempi sono quelli del forno a gas. */
   {id:`effeuno-p134h`,brand:`Effeuno`,name:`P134H 509 PRO`,k:`portatile`,fuel:[`elettrico`],maxT:509,pizza:34,sep:true,src:`https://www.effeuno.biz/products/p134h-509-pro-forno-elettrico-per-pizza-fino-a-509c`},
@@ -1497,12 +1500,34 @@ function params(cfg){
   return {S,F,O,hyd,salt,oil,sugar,ball,gcm2,egg,potato,tz,yk,adapt};
 }
 
-/* cottura: quella del tipo di forno; con un modello che ha le impostazioni del produttore (set) si aggiungono quelle */
+/* programma del produttore per lo stile (tonda, romana o teglia), se il modello ne ha uno */
+function setOf(sk,m){
+  if(!m||!m.set) return null;
+  const k=sk===`teglia`?`teglia`:sk===`romana`?`romana`:`tonda`, v=m.set[k];
+  return v?{k,top:v[0],bot:v[1],min:v[2]}:null;
+}
+/* cottura: quella del tipo di forno; con un modello che ha il programma del produttore (set) valgono temperature e tempi di quello */
 function bakeInfo(ok,sk,m){
-  const out=bakeBase(ok,sk,m);
-  if(m&&m.set){ const k=sk===`teglia`?`teglia`:sk===`romana`?`romana`:`tonda`, v=m.set[k];
-    if(v) return {...out,pre:`${out.pre} Il produttore consiglia per ${k===`tonda`?`la pizza tonda`:k===`romana`?`la romana`:`la teglia`}: resistenza superiore a ${v[0]} °C e inferiore a ${v[1]} °C, cottura ${v[2]}.`}; }
-  return out;
+  const v=setOf(sk,m);
+  return v?bakeSet(ok,v,m):bakeBase(ok,sk,m);
+}
+function bakeSet(ok,v,m){
+  const who=v.k===`tonda`?`la pizza tonda`:v.k===`romana`?`la romana`:`la pizza in teglia`;
+  const ready=m.real?` Inforna solo quando la temperatura reale (REAL) è arrivata a quella impostata (SET)${m.heat?`: di solito ${m.heat} minuti`:``}.`:``;
+  const pre=`Accendi il tuo ${m.brand} ${m.name} con le impostazioni del produttore per ${who}: resistenza superiore a ${v.top} °C e inferiore a ${v.bot} °C.${m.lid?` Tieni il coperchio inserito nella porta: la pietra si scalda prima e in modo uniforme.`:``}${ready}`;
+  const shut=m.lid?` e richiudi subito il coperchio`:``, timer=m.timerOnly?`<p>Il timer del forno è solo un promemoria: allo scadere il forno resta acceso.</p>`:``;
+  if(v.k===`teglia`){
+    const big=Math.max(state.tw,state.th)>m.pizza-2, mozz=Math.max(2,v.min-3);
+    return {per:v.min+3, timer:v.min,
+      pre:`${pre} Usa una teglia che stia sulla pietra con almeno 2 cm di margine${m.tray?` (per esempio ${m.tray} × ${m.tray} cm)`:``}.`,
+      how:`<p>Condisci solo con pomodoro, sale e un filo d'olio. Metti la teglia al centro della pietra${shut} e cuoci ${mozz} minuti.</p><p>Poi aggiungi la mozzarella, richiudi e cuoci ancora ${v.min-mozz} minuti, circa ${v.min} in tutto. È pronta quando il fondo è dorato: sollevala con una spatola per controllare.</p>${timer}`,
+      ...(big?{warn:`Una teglia da ${state.tw} × ${state.th} cm non entra: nel tuo ${m.brand} ${m.name} la pizza più grande è di circa ${m.pizza} cm. Usa una teglia che stia sulla pietra con almeno 2 cm di margine${m.tray?` (per esempio ${m.tray} × ${m.tray} cm)`:``} e indica le sue misure.`}:{})};
+  }
+  const next=m.real?`<p>Prima della pizza successiva aspetta che la temperatura reale torni vicina a quella impostata.</p>`:``;
+  if(v.k===`romana`) return {per:v.min+2, timer:v.min, pre,
+    how:`<p>Inforna al centro della pietra${shut}. Cuoci circa ${v.min} minuti; se un lato colora prima, gira la pizza a metà cottura. È pronta quando i bordi sono dorati e il fondo croccante.</p><p>Per la romana stendi bene sottile: è lo spessore che la rende croccante.</p>${next}${timer}`};
+  return {per:v.min+2, timer:v.min, pre,
+    how:`<p>Inforna al centro della pietra${shut}. Cuoci circa ${v.min} minuti, girando la pizza di mezzo giro a metà cottura. È pronta quando il cornicione è gonfio e maculato.</p>${next}${timer}`};
 }
 function bakeBase(ok,sk,m){
   const r=sk===`romana`, t=sk===`teglia`;
@@ -2594,6 +2619,8 @@ function proofSignal(ch){
   if(ch.proof===`fermo`||ch.proof===`meta`||ch.rise===`uguale`) return `under`;
   return null;
 }
+/* forni con il programma del produttore (Necchi Pizza Genio): consigli con le sue temperature e i suoi tempi */
+const setCook=x=>`Usa il programma del produttore (sopra ${x.set.top} °C, sotto ${x.set.bot} °C)${x.real?` e inforna solo quando la temperatura reale è arrivata a quella impostata`:``}: ${x.teglia?`la teglia`:`la pizza`} deve cuocere in circa ${x.set.min} minuti.`;
 const FAULT_OVEN={
   casa:x=>({t:`Forno più caldo`,p:`Nel forno di casa la pizza cuoce lenta e si asciuga: serve il massimo calore, tutto insieme.`,ch:{k:`note`,step:`preriscaldo`,txt:`Accendi il forno 15 minuti prima del solito: ${x.oven===`casa_teglia`?`la teglia capovolta`:x.oven===`casa_acciaio`?`l'acciaio`:`la pietra`} deve essere rovente.`}}),
 };
@@ -2614,7 +2641,7 @@ const FAULTS={
       if(x.home) a.push(FAULT_OVEN.casa(x),{t:`Calore anche da sopra`,p:`Nel forno di casa la pizza resta troppo a lungo dentro e si asciuga: con il grill la parte di sopra cuoce più in fretta.`,ch:{k:`note`,step:`cottura`,txt:x.teglia?`Cuoci prima sul ripiano più basso (10–12 minuti), poi sposta al centro con la mozzarella per 5–8 minuti.`:x.oven===`casa_teglia`?`Accendi il grill per gli ultimi 3 minuti, con la pizza in alto.`:`Accendi il grill a metà cottura, con ${x.oven===`casa_acciaio`?`l'acciaio`:`la pietra`} a 10 cm dalla resistenza.`}});
       if(proofSignal(x.checks)===`under`) a.push({t:`Più lievito`,p:`Un impasto ancora giovane in forno resta compatto e gommoso.`,ch:x.direct?{k:`yk`,f:1.15}:null});
       if(x.hyd+2<=x.maxHyd&&x.hyd<70) a.push({t:`Un po' più d'acqua`,p:`Con più acqua l'impasto si gonfia meglio in forno e viene più leggero.`,ch:{k:`hyd`,d:2}});
-      if(!x.home) a.push({t:`Cottura breve e calda`,p:`La pizza diventa gommosa se resta in forno troppo a lungo a calore basso.`,ch:{k:`note`,step:`cottura`,txt:x.teglia?`Tieni il forno sui 280–300 °C e controlla che il fondo dori in 8–10 minuti.`:x.romana?`Porta la pietra a 330–380 °C: la romana deve cuocere in 2–3 minuti (4–6 nel fornetto), così diventa croccante senza seccare.`:x.oven===`fornetto`?`Inforna solo con la pietra ben calda: la pizza deve cuocere in 3–4 minuti, non di più.`:`Inforna con la platea a circa 430 °C: la pizza deve cuocere in 60–90 secondi. Se ci mette di più, aspetta che la pietra si scaldi.`}});
+      if(!x.home) a.push({t:`Cottura breve e calda`,p:`La pizza diventa gommosa se resta in forno troppo a lungo a calore basso.`,ch:{k:`note`,step:`cottura`,txt:x.set?setCook(x):x.teglia?`Tieni il forno sui 280–300 °C e controlla che il fondo dori in 8–10 minuti.`:x.romana?`Porta la pietra a 330–380 °C: la romana deve cuocere in 2–3 minuti (4–6 nel fornetto), così diventa croccante senza seccare.`:x.oven===`fornetto`?`Inforna solo con la pietra ben calda: la pizza deve cuocere in 3–4 minuti, non di più.`:`Inforna con la platea a circa 430 °C: la pizza deve cuocere in 60–90 secondi. Se ci mette di più, aspetta che la pietra si scaldi.`}});
       if(x.level>=3&&x.pk===`giornata`) a.push({t:`Farina meno forte, o più ore`,p:`Una farina forte con poche ore di lievitazione dà una pizza tenace. Prova la farina per pizza, oppure una lievitazione di 24 ore.`,ch:null});
       return a; }},
     {id:`acida`,label:`Sa di lievito o di alcol`,sub:`Odore forte, pizza pesante`,fix:x=>[
@@ -2638,19 +2665,20 @@ const FAULTS={
       {t:`Più calore da sopra`,p:`Il fondo cuoce più in fretta della parte di sopra: il grill bilancia.`,ch:{k:`note`,step:`cottura`,txt:x.teglia?`Sposta prima la teglia sul ripiano centrale (dopo 8–10 minuti invece di 12) così il fondo non brucia.`:`Accendi il grill da metà cottura. Se il fondo brucia ancora, sposta la ${x.oven===`casa_acciaio`?`piastra`:`pietra`} un ripiano più su.`}}]:[
       {t:`Pietra meno calda`,p:`Con la parte alta più fredda della platea il fondo brucia prima che la pizza cuocia sopra.`,ch:{k:`note`,step:`cottura`,txt:x.oven===`legna`?`Inforna lontano dalla brace e misura la platea: circa ${x.romana?`350`:x.teglia?`290`:`430`} °C, non di più. Alza la fiamma poco prima di infornare.`:x.electric?(x.sep?`Abbassa di 30–50 °C la resistenza inferiore e tieni alta quella superiore.`:`Abbassa leggermente il termostato e aspetta un minuto prima di infornare: la pietra è troppo rovente.`):`Prima di infornare abbassa la fiamma per un minuto, poi rialzala con la pizza dentro. Pietra a circa ${x.romana?`350`:x.teglia?`290`:`400`} °C.`}}]},
     {id:`cruda`,label:`Fondo crudo o centro bagnato`,sub:``,fix:x=>[
-      ...(x.home?[FAULT_OVEN.casa(x)]:[{t:`Pietra in temperatura`,p:`Ogni pizza raffredda la pietra: serve qualche minuto per recuperare.`,ch:{k:`note`,step:`cottura`,txt:x.electric?`Tra una pizza e l'altra lascia il forno chiuso 2–3 minuti perché la pietra recuperi calore (controlla con il termometro).`:`Tra una pizza e l'altra aspetta 1–2 minuti con la fiamma alta e misura la pietra.`}}]),
+      ...(x.home?[FAULT_OVEN.casa(x)]:[{t:`Pietra in temperatura`,p:`Ogni pizza raffredda la pietra: serve qualche minuto per recuperare.`,ch:{k:`note`,step:`cottura`,txt:x.real?`Tra una pizza e l'altra tieni il forno chiuso finché la temperatura reale torna vicina a quella impostata.`:x.electric?`Tra una pizza e l'altra lascia il forno chiuso 2–3 minuti perché la pietra recuperi calore (controlla con il termometro).`:`Tra una pizza e l'altra aspetta 1–2 minuti con la fiamma alta e misura la pietra.`}}]),
       {t:`Condimento più leggero`,p:`Troppa mozzarella o pomodoro bagnano il centro e rallentano la cottura.`,ch:{k:`note`,step:`condimento`,txt:`Scola bene la mozzarella e mettine meno al centro. Pomodoro: un mestolino per pizza.`}}]},
     {id:`pallida`,label:`Pallida, poco colorata`,sub:``,fix:x=>{
       const a=[];
       if(x.home) a.push(FAULT_OVEN.casa(x),{t:`Grill alla fine`,p:`Il colore viene dal calore di sopra.`,ch:{k:`note`,step:`cottura`,txt:`Accendi il grill per gli ultimi 2 minuti, controllando che ${x.teglia?`la superficie`:`il cornicione`} non bruci.`}});
       if(x.home&&x.oil<3) a.push({t:`Un po' d'olio in più`,p:`L'olio aiuta la pizza a colorire nel forno di casa.`,ch:{k:`oil`,d:1}});
       if(proofSignal(x.checks)===`over`) a.push({t:`Meno lievito`,p:`Un impasto andato oltre ha consumato gli zuccheri che danno colore.`,ch:x.direct?{k:`yk`,f:.85}:null});
+      if(!a.length&&x.set) a.push({t:`Forno più caldo`,p:`${x.real?`Inforna solo quando la temperatura reale è arrivata a quella impostata (sopra ${x.set.top} °C, sotto ${x.set.bot} °C)`:`Controlla di avere sopra ${x.set.top} °C e sotto ${x.set.bot} °C`}. Se resta pallida, ${x.set.top<(x.maxT||0)?`alza di 20–30 °C la resistenza superiore`:`lasciala in forno 20–30 secondi in più`}.`,ch:null});
       if(!a.length) a.push({t:`Forno più caldo`,p:`Misura la pietra: serve circa ${x.romana?`350–380`:x.teglia?`280–300`:x.oven===`fornetto`?`380–400`:`430`} °C.`,ch:null});
       return a; }},
     {id:`secca`,label:`Secca o biscottata`,sub:`Si sbriciola, dura`,fix:x=>[
       ...(x.home?[FAULT_OVEN.casa(x)]:[]),
       ...(x.home&&x.oil<3?[{t:`Un po' d'olio in più`,p:`Nel forno di casa l'olio tiene morbido l'impasto.`,ch:{k:`oil`,d:1}}]:[]),
-      ...(x.home?[]:[{t:`Cottura più breve`,p:`Un forno caldo cuoce in fretta: qualche secondo di troppo basta a seccarla.`,ch:{k:`note`,step:`cottura`,txt:x.teglia?`Sforna appena il fondo è dorato e la mozzarella sciolta, senza prolungare.`:x.romana?`Sforna appena i bordi sono dorati (2–3 minuti, o 4–5 nel fornetto): oltre diventa un cracker.`:x.oven===`fornetto`?`Sforna appena il cornicione è dorato, anche dopo 3 minuti.`:`Sforna appena il cornicione è gonfio e maculato: di solito bastano 60–90 secondi.`}}]),
+      ...(x.home?[]:[{t:`Cottura più breve`,p:`Un forno caldo cuoce in fretta: qualche secondo di troppo basta a seccarla.`,ch:{k:`note`,step:`cottura`,txt:x.teglia?`Sforna appena il fondo è dorato e la mozzarella sciolta, senza prolungare.`:x.set?`Il programma dura circa ${x.set.min} minuti, ma sforna appena ${x.romana?`i bordi sono dorati`:`il cornicione è gonfio e maculato`}, anche prima.`:x.romana?`Sforna appena i bordi sono dorati (2–3 minuti, o 4–5 nel fornetto): oltre diventa un cracker.`:x.oven===`fornetto`?`Sforna appena il cornicione è dorato, anche dopo 3 minuti.`:`Sforna appena il cornicione è gonfio e maculato: di solito bastano 60–90 secondi.`}}]),
       ...(x.hyd+2<=x.maxHyd?[{t:`Un po' più d'acqua`,p:`Un impasto più idratato resta morbido anche con una cottura lunga.`,ch:{k:`hyd`,d:2}}]:[])]},
   ],
   pane:[
@@ -4181,6 +4209,9 @@ function outlook(){
   if(S.bun) return `${S.desc} Escono lucidi e dorati; premuti con un dito tornano su piano piano.`;
   if(S.bread) return `${S.desc} Quando è cotto la crosta è ben dorata e, se bussi sotto, suona vuoto.`;
   if(S.teglia) return `${S.desc} Il fondo esce dorato e croccante grazie all'olio; sopra resta soffice.`;
+  // la romana non ha cornicione: nei forni caldi esce sottile, con il bordo dorato e qualche punto scuro
+  const hot=[`legna`,`portatile`,`fornetto`].includes(state.oven);
+  if(state.style===`romana`&&hot) return `${S.desc} Con il tuo forno: bordo basso e dorato con qualche punto scuro, fondo croccante.`;
   const o={legna:`cornicione gonfio con le macchie scure “leopardate”`,portatile:`cornicione gonfio con le macchie scure “leopardate”`,fornetto:`bordo con qualche macchia scura e fondo asciutto`,casa_acciaio:`fondo croccante con qualche punto scuro, bordo dorato`,casa_pietra:`fondo cotto e asciutto, bordo dorato con poche macchie`,casa_teglia:`bordo dorato e uniforme, fondo più morbido. Le macchie scure col forno di casa non vengono`}[state.oven]||``;
   return `${S.desc}${o?` Con il tuo forno: ${o}.`:``}`;
 }
@@ -4753,7 +4784,7 @@ function ovenModelHtml(){
   const L=OVEN_MODELS.filter(m=>ok(m.k)), m=modelOf(state), brands=[...new Set(L.map(x=>x.brand))];
   const fuels=x=>x.fuel.map(f=>FUEL_LBL[f]).join(`, `);
   const sel=`<label class="fld" for="oven-model">Marca e modello, se lo sai<select id="oven-model"><option value="">Non è tra questi, o non lo so</option>${brands.map(b=>`<optgroup label="${esc(b)}">${L.filter(x=>x.brand===b).map(x=>`<option value="${x.id}"${m&&m.id===x.id?` selected`:``}>${esc(b)} ${esc(x.name)} (${fuels(x)})</option>`).join(``)}</optgroup>`).join(``)}</select></label>`;
-  const info=m?`<div class="fsel"><div class="fsel-h"><b>${esc(m.brand)} ${esc(m.name)}</b><em class="tag">${hotElectric(m)?`elettrico ad alta temperatura`:esc(OVENS[m.k].name)}</em></div><ul><li>Combustibile: <b>${fuels(m)}</b></li><li>Fino a <b>${m.maxT} °C</b></li><li>Pizza fino a circa <b>${m.pizza} cm</b>: panetti fino a ${ballMaxFor(m)} g</li>${m.sep!=null?`<li>${m.sep?`Resistenza sopra e sotto regolabili a parte`:`Un solo termostato per sopra e sotto`}</li>`:``}${m.set&&m.set.tonda?`<li>Il produttore consiglia per la tonda: sopra ${m.set.tonda[0]} °C, sotto ${m.set.tonda[1]} °C</li>`:``}${hotElectric(m)?`<li>Arriva alle temperature di un forno a gas: uso i suoi tempi di cottura, senza fiamma</li>`:``}</ul>${m.src?`<a class="ext" href="${esc(m.src)}" target="_blank" rel="noopener">Pagina del produttore ↗</a>`:``}</div>`
+  const info=m?`<div class="fsel"><div class="fsel-h"><b>${esc(m.brand)} ${esc(m.name)}</b><em class="tag">${hotElectric(m)?`elettrico ad alta temperatura`:esc(OVENS[m.k].name)}</em></div><ul><li>Combustibile: <b>${fuels(m)}</b></li><li>Fino a <b>${m.maxT} °C</b></li><li>Pizza fino a circa <b>${m.pizza} cm</b>: panetti fino a ${ballMaxFor(m)} g</li>${m.sep!=null?`<li>${m.sep?`Resistenza sopra e sotto regolabili a parte`:`Un solo termostato per sopra e sotto`}</li>`:``}${m.set&&m.set.tonda?`<li>Il produttore consiglia per la tonda: sopra ${m.set.tonda[0]} °C, sotto ${m.set.tonda[1]} °C</li>`:``}${hotElectric(m)?(m.set?`<li>Uso i programmi del produttore: temperature sopra e sotto e tempi di cottura per tonda, romana e teglia</li>`:`<li>Arriva alle temperature di un forno a gas: uso i suoi tempi di cottura, senza fiamma</li>`):``}</ul>${m.src?`<a class="ext" href="${esc(m.src)}" target="_blank" rel="noopener">Pagina del produttore ↗</a>`:``}</div>`
     :`<p class="hint">Se il tuo forno per pizza è in elenco, adatto temperatura, grandezza della pizza e consigli di cottura. Altrimenti scegli il tipo qui sotto.</p>`;
   return `<div class="card">${sel}${info}</div><h3 class="sect">${m?`Il tipo di forno`:`Oppure scegli il tipo di forno`}</h3>`;
 }
@@ -6230,6 +6261,7 @@ function faultCtx(){
   const P=params(state), pl=R&&R.pl||{}, m=modelOf(state);
   return {cat:catOf(state.style),style:state.style,oven:state.oven,home:state.oven.startsWith(`casa`),teglia:!!P.S.teglia,romana:state.style===`romana`,shape:P.S.shape||null,
     steam:!!P.S.steam,soft:!!P.S.soft,electric:state.oven===`fornetto`||hotElectric(m),sep:!!(m&&m.sep),
+    set:catOf(state.style)===`pizza`?setOf(state.style,m):null,real:!!(m&&m.real),maxT:m?m.maxT:null,
     direct:!pl.pref,pk:R&&R.pk,hyd:P.hyd,maxHyd:P.S.bun?80:P.F.maxHyd,oil:P.oil,tz:P.tz,tzOk:tzAllowed(P.S),level:P.F.level,
     room:state.room,fridge:state.fridge,fridgeH:pl.fridgeH||0,yk:P.yk,checks:cookChecks(),steps:(R&&R.steps||[]).map(s=>s.key)};
 }

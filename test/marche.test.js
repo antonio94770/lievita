@@ -293,6 +293,73 @@ test(`forni Necchi ed Effeuno: elettrici ad alta temperatura con i tempi del for
   assert.equal(a.run(`state.oven`), `fornetto`);
 });
 
+test(`Necchi Pizza Genio: cottura con i programmi del produttore, senza tempi del forno a gas in contraddizione`, () => {
+  const a = app();
+  const step = k => J(a.run(`R.steps.find(s=>s.key==='${k}')`));
+  const advice = ids => a.run(`diagnose(${JSON.stringify(ids)}, faultCtx()).map(x=>x.t+' '+x.p+' '+(x.ch&&x.ch.txt||'')).join(' ')`);
+  // tonda: 450/400 °C, circa 2 minuti, mezzo giro a metà; coperchio e REAL/SET nel preriscaldo
+  setup(a, `classica`);
+  a.run(`requestChange({k:'ovenModel',v:'necchi-genio'}); R=compute()`);
+  let pre = step(`preriscaldo`).body, cot = step(`cottura`);
+  assert.match(pre, /superiore a 450 °C e inferiore a 400 °C/);
+  assert.match(pre, /coperchio/);
+  assert.match(pre, /REAL.*SET.*15–20 minuti/);
+  assert.doesNotMatch(pre, /fiamma|400–450 °C/);
+  assert.equal(cot.timer, 2);
+  assert.match(cot.body, /circa 2 minuti/);
+  assert.match(cot.body, /mezzo giro/);
+  assert.match(cot.body, /solo un promemoria/);
+  assert.doesNotMatch(cot.body, /60–90 secondi|ogni 20–30 secondi/);
+  let txt = advice([`gommosa`, `secca`, `pallida`, `cruda`]);
+  assert.match(txt, /sopra 450 °C, sotto 400 °C/);
+  assert.match(txt, /circa 2 minuti/);
+  assert.match(txt, /20–30 secondi in più/, `a 450 °C non si può alzare la resistenza`);
+  assert.match(txt, /temperatura reale torna vicina/);
+  assert.doesNotMatch(txt, /60–90 secondi|430 °C/);
+  // contemporanea: stesso programma della tonda
+  setup(a, `contemporanea`);
+  a.run(`requestChange({k:'ovenModel',v:'necchi-genio'}); R=compute()`);
+  assert.match(step(`preriscaldo`).body, /450 °C e inferiore a 400 °C/);
+  // romana: 300/300 °C, circa 6 minuti; niente 330–380 °C né 2–3 minuti
+  setup(a, `romana`);
+  a.run(`requestChange({k:'ovenModel',v:'necchi-genio'}); R=compute()`);
+  pre = step(`preriscaldo`).body; cot = step(`cottura`);
+  assert.match(pre, /300 °C e inferiore a 300 °C/);
+  assert.equal(cot.timer, 6);
+  assert.match(cot.body, /circa 6 minuti/);
+  assert.doesNotMatch(pre + cot.body, /330–380 °C|2–3 minuti/);
+  // la romana non promette il cornicione gonfio e leopardato dei forni caldi
+  assert.doesNotMatch(a.run(`outlook()`), /cornicione gonfio|leopardat/);
+  assert.match(a.run(`outlook()`), /bordo basso e dorato/);
+  txt = advice([`gommosa`, `secca`, `pallida`]);
+  assert.match(txt, /circa 6 minuti/);
+  assert.match(txt, /alza di 20–30 °C la resistenza superiore/);
+  assert.doesNotMatch(txt, /2–3 minuti|330–380|350–380/);
+  // teglia: programma dedicato, nessun invito al forno di casa; mozzarella dopo 4 minuti, 7 in tutto
+  setup(a, `teglia`, `state.tn=1; state.tw=33; state.th=33;`);
+  a.run(`requestChange({k:'ovenModel',v:'necchi-genio'}); R=compute()`);
+  pre = step(`preriscaldo`).body; cot = step(`cottura`);
+  assert.match(pre, /superiore a 280 °C e inferiore a 300 °C/);
+  assert.match(pre, /33 × 33 cm/);
+  assert.equal(cot.timer, 7);
+  assert.match(cot.body, /cuoci 4 minuti/);
+  assert.match(cot.body, /mozzarella/);
+  assert.match(cot.body, /circa 7 in tutto/);
+  assert.ok(!a.run(`R.W.some(w=>/rende meglio nel forno di casa|non entra/.test(w.t))`));
+  // una teglia troppo grande per la pietra da 37 cm è ancora segnalata
+  setup(a, `teglia`, `state.tn=1; state.tw=30; state.th=40;`);
+  a.run(`requestChange({k:'ovenModel',v:'necchi-genio'}); R=compute()`);
+  assert.ok(a.run(`R.W.some(w=>/30 × 40 cm non entra/.test(w.t))`));
+  assert.ok(!a.run(`R.W.some(w=>/rende meglio nel forno di casa/.test(w.t))`));
+  // la scheda del modello dice che si usano i programmi del produttore
+  assert.match(a.run(`pgOven()`), /programmi del produttore/);
+  // un elettrico senza programmi (Effeuno) resta con i tempi del forno a gas
+  setup(a, `classica`);
+  a.run(`requestChange({k:'ovenModel',v:'effeuno-p134h'}); R=compute()`);
+  assert.match(step(`cottura`).body, /60–90 secondi/);
+  assert.match(a.run(`pgOven()`), /tempi di cottura, senza fiamma/);
+});
+
 test(`segnalazioni su GitHub: il modulo delle issue si apre già compilato, con i campi del modello`, () => {
   const a = app();
   setup(a, `classica`, `state.flour='media'; state.flourProd='caputo-pizzeria'`);
