@@ -1416,7 +1416,7 @@ const state = {
   prepMode:`plan`, prepClock:`08:00`, prepFrom:0, startedYeast:null, startedPhase:`impasto`, startedBulk:false, startedRise:null, startedFeel:null, nightOk:false, warm:false, batch:{flour:0,water:0,yeast:0,started:0,cold:0},
   style:`contemporanea`, flour:`media`, flourMix:null, flourProd:null, flourProt:null, flourT:null, oven:`casa_acciaio`, ovenModel:null, plan:null, yeast:`fresco`, mixer:false,
   over:{}, notes:{},
-  n:4, tw:30, th:40, tn:1, room:20, fridge:4,
+  n:4, tw:30, th:40, tn:1, bakeTogether:null, room:20, fridge:4,
   dinner:(()=>{const d=new Date(); d.setDate(d.getDate()+1); d.setHours(20,0,0,0); return d;})(),
   link:null, editing:null, customOpen:false
 };
@@ -1506,10 +1506,76 @@ function setOf(sk,m){
   const k=sk===`teglia`?`teglia`:sk===`romana`?`romana`:`tonda`, v=m.set[k];
   return v?{k,top:v[0],bot:v[1],min:v[2]}:null;
 }
-/* cottura: quella del tipo di forno; con un modello che ha il programma del produttore (set) valgono temperature e tempi di quello */
-function bakeInfo(ok,sk,m){
+/* ---------- divisione, formatura e cotture multiple (dal 10 dicembre 2026) ----------
+   Quando si fanno più pani o più teglie (es. 2 pagnotte da 900 g o 2 teglie 37×37) aumentano sia i tempi di
+   divisione/formatura sia quelli di cottura se il forno non può cuocerli insieme (o se l'utente sceglie una
+   infornata per volta). bakeTogether: null = scelta consigliata per forno e stile, true = insieme, false = a turni. */
+function shapeH(P,n){
+  const S=P.S, k=n!=null?n:(S.teglia?state.tn:state.n);
+  if(S.bun) return k<=8?.25:Math.min(40,15+Math.ceil((k-8)/4)*5)/60;
+  if(S.bread) return k<=1?.25:Math.min(45,15+(k-1)*5)/60;
+  if(S.teglia) return k<=1?.25:Math.min(30,15+(k-1)*5)/60;
+  return k<=6?.25:Math.min(35,15+Math.ceil((k-6)/4)*5)/60;
+}
+function stesDurFor(S,bk,n){
+  const k=n!=null?n:(S.teglia?state.tn:state.n);
+  if(S.bun) return bk&&bk.together&&k>9?15:10;
+  if(S.bread) return bk&&bk.cap>1&&k>1?15:10;
+  if(S.teglia) return bk&&bk.cap>1&&k>1?Math.min(45,30+(Math.min(k,bk.cap)-1)*5):30;
+  return 15;
+}
+/* opzioni di cottura multipla per stile, quantità e forno: dice se ha senso chiedere all'utente se cuoce insieme */
+function bakeOptInfo(cfg){
+  const P=params(cfg), S=P.S, ok=cfg.oven, bt=cfg.bakeTogether;
+  if(S.teglia){
+    const tn=cfg.tn??state.tn;
+    if(tn<=1) return {show:false,canTogether:false,together:false,cap:1,batches:1,whyNo:null};
+    if(ok===`fornetto`||ok===`portatile`) return {show:true,canTogether:false,together:false,cap:1,batches:tn,whyNo:`In questo forno entra una teglia per volta (${tn} infornate).`};
+    const def=ok===`legna`, together=bt==null?def:!!bt, cap=together?Math.min(tn,2):1;
+    return {show:true,canTogether:true,together,cap,batches:Math.ceil(tn/cap),whyNo:null};
+  }
+  if(S.bun){
+    const n=cfg.n??state.n, baseCap=P.ball>130?6:(S.cap||9);
+    if(n<=baseCap) return {show:false,canTogether:false,together:false,cap:baseCap,batches:1,whyNo:null};
+    const oven=OVENS[ok]&&OVENS[ok].cats.includes(`bun`)?ok:`casa_teglia`;
+    const def=oven===`legna`, together=bt==null?def:!!bt, cap=together?baseCap*2:baseCap;
+    return {show:true,canTogether:true,together,cap,batches:Math.ceil(n/cap),whyNo:null};
+  }
+  if(S.bread){
+    const n=cfg.n??state.n, piece=P.ball;
+    if(n<=1) return {show:false,canTogether:false,together:false,cap:1,batches:1,whyNo:null};
+    let oven=OVENS[ok]&&OVENS[ok].cats.includes(`pane`)?ok:`casa_teglia`;
+    if(S.ovens&&!S.ovens.includes(oven)) oven=`casa_teglia`;
+    if(oven===`pentola`&&S.shape!==`boule`) oven=`casa_teglia`;
+    if(oven===`pentola`) return {show:true,canTogether:false,together:false,cap:1,batches:n,whyNo:`Nella pentola di ghisa si cuoce un pane per volta (${n} infornate).`};
+    const baseCap=oven===`legna`?Math.max(S.cap||2,6):(S.cap||2);
+    // su pietra o acciaio di casa due pagnotte grandi (>= 700 g) di solito non entrano fianco a fianco
+    const def=oven===`legna`?true:(baseCap<=1?false:((oven===`casa_pietra`||oven===`casa_acciaio`)&&piece>=700?false:true));
+    const together=bt==null?def:!!bt, cap=together?Math.max(baseCap,2):1;
+    return {show:true,canTogether:true,together,cap,batches:Math.ceil(n/cap),whyNo:null};
+  }
+  return {show:false,canTogether:false,together:false,cap:1,batches:1,whyNo:null};
+}
+/* cottura: quella del tipo di forno; con un modello che ha il programma del produttore (set) valgono temperature e tempi di quello.
+   Per la teglia con più teglie calcola anche infornate, pausa e durata totale in base a forno e scelta bakeTogether. */
+function bakeInfo(ok,sk,m,cfg){
   const v=setOf(sk,m);
-  return v?bakeSet(ok,v,m):bakeBase(ok,sk,m);
+  const res=v?bakeSet(ok,v,m):bakeBase(ok,sk,m);
+  if(sk!==`teglia`) return res;
+  const tn=(cfg&&cfg.tn)??state.tn, bt=cfg&&`bakeTogether` in cfg?cfg.bakeTogether:state.bakeTogether;
+  const canTog=ok!==`fornetto`&&ok!==`portatile`;
+  const def=ok===`legna`, together=canTog&&tn>1&&(bt==null?def:!!bt);
+  const cap=together?Math.min(tn,2):1, batches=Math.ceil(tn/cap);
+  let per=res.per, how=res.how;
+  if(together&&ok.startsWith(`casa`)){
+    per+=4;
+    if(ok===`casa_teglia`) how=`<p>Condisci solo con pomodoro, sale e un filo d'olio. Inforna le teglie su due ripiani (basso e centrale) per circa 12–14 minuti, scambiandole a metà così entrambe dorano bene sotto.</p><p>Poi aggiungi la mozzarella e cuoci altri 6–8 minuti, tenendole d'occhio.</p>`;
+    else how=`<p>Condisci solo con pomodoro, sale e un filo d'olio. Con una sola ${ok===`casa_pietra`?`pietra`:`piastra`}, metti la prima teglia ${ok===`casa_pietra`?`sulla pietra`:`sull'acciaio`} in basso e la seconda sul ripiano centrale; dopo 6–7 minuti scambiale così entrambe prendono calore dal fondo.</p><p>Quando il fondo è dorato, aggiungi la mozzarella e finisci la cottura per altri 6–8 minuti.</p>`;
+  }
+  const gap=batches>1?(ok===`casa_pietra`||ok===`casa_acciaio`?5:3):0;
+  const total=batches*per+(batches-1)*gap;
+  if(batches>1) how+=`<p>${cap===1?`Una teglia per volta`:`${cap} teglie per volta`}: ${batches} infornate da circa ${per} minuti${gap?` (con ${gap} minuti di pausa perché il forno torni in temperatura)`:``}. La prima è pronta all'ora scelta; stendi e condisci la successiva circa 25 minuti prima di infornarla.</p>`;
+  return {...res,per,how,batches,gap,total,cap,together};
 }
 function bakeSet(ok,v,m){
   const who=v.k===`tonda`?`la pizza tonda`:v.k===`romana`?`la romana`:`la pizza in teglia`;
@@ -1663,10 +1729,10 @@ function buildMidPlan(P,cfg,now){
   const X=midPhase(cfg), S=P.S, bread=!!S.bread, bun=!!S.bun, teglia=!!S.teglia, tonda=!bread&&!teglia;
   if(!midPhaseKeys(cfg.style).includes(X)) return {ok:false,pk:`mid`,reason:`Scegli a che punto è l’impasto.`};
   const room=state.room, fr=state.fridge, T0=Number(cfg.prepFrom), e=Math.max(0,(now-T0)/H), D=midDur(P), rise=cfg.startedRise||null;
-  const bk=bread?breadBakeInfo(cfg.oven,S,P.ball,state.n):bakeInfo(cfg.oven,cfg.style,modelOf(cfg));
-  const stesDur=bread?10:teglia?30:15, tail=bread?(stesDur+bk.total)/60+bk.cool:(stesDur+bk.per)/60;
+  const bk=bread?breadBakeInfo(cfg.oven,S,P.ball,state.n,cfg.bakeTogether):bakeInfo(cfg.oven,cfg.style,modelOf(cfg),cfg);
+  const stesDur=stesDurFor(S,bk,teglia?state.tn:state.n), tail=bread?(stesDur+bk.total)/60+bk.cool:(stesDur+bk.per)/60;
   const want=state.dinner.getTime()-tail*H;     // quando stendere (o incidere) per essere pronti all'ora scelta
-  const sh=[D.shape,.25,room], bulkA=tonda?D.Abulk:D.Af;
+  const sh=[D.shape,shapeH(P),room], bulkA=tonda?D.Abulk:D.Af;
   // l'impasto in frigo in un blocco (teglia, pane, bun sempre; la pizza tonda se l'utente lo dice) o in panetti
   const balls=tonda&&!(X===`frigo`&&cfg.startedBulk);
   // età massima dell'impasto quando si stende o si inforna: quella che regge la farina (i bun una notte)
@@ -1878,24 +1944,27 @@ function lateStart(mix,pre,Fh,Fh0,now,lead=0,fromMode=false,o={}){
 /* ---------- pane: cottura e percorso (vedi docs/pane.md) ---------- */
 /* Bun: teglia sulla griglia centrale, forno statico 180–200 °C, niente vapore. Tempo dal peso: 9 + 0,09 × g
    (110 g → 19 minuti, 80 g → 16), come le ricette raccolte (15–25 minuti a 180–190 °C per 70–120 g). */
-function bunBakeInfo(ok,S,piece,n){
+function bunBakeInfo(ok,S,piece,n,bakeTogether){
   const warn=[];
   let oven=OVENS[ok]&&OVENS[ok].cats.includes(`bun`)?ok:`casa_teglia`;
   if(oven!==ok) warn.push(`Questo forno non è adatto ai panini: uso le indicazioni del forno di casa con la teglia.`);
   const legna=oven===`legna`, T=S.bakeT, per=Math.round(clamp(9+0.09*piece,10,26));
   // per teglia: in una teglia da forno di casa (circa 42 × 34 cm) entrano 3 × 3 dischi da 8–9 cm a 4–5 cm di distanza
-  const cap=piece>130?6:S.cap||9, batches=Math.ceil(n/cap), gap=3, total=batches*per+(batches-1)*gap;
+  const baseCap=piece>130?6:S.cap||9, bt=bakeTogether===undefined?state.bakeTogether:bakeTogether;
+  const together=n>baseCap&&(bt==null?legna:!!bt);
+  const cap=together?baseCap*2:baseCap, batches=Math.ceil(n/cap), gap=3, total=batches*per+(batches-1)*gap;
   const preheat=legna?120:25, oil=S.fat===`olio`;
   const pre=legna?`Il forno a legna va usato quando cala, anche dopo le pizze: togli la brace, passa uno straccio umido sulla platea e aspetta che scenda a circa ${T}–${T+20} °C.`
+    :together?`Accendi il forno ventilato a ${T-20} °C per cuocere due teglie insieme (ripiano medio-basso e medio-alto).${oven!==`casa_teglia`?` Togli la pietra o l'acciaio: i panini si cuociono sulle teglie.`:``}`
     :`Accendi il forno statico a ${T} °C con la griglia al centro.${oven!==`casa_teglia`?` Togli la pietra o l'acciaio, o lasciali sul ripiano più basso: i panini si cuociono sulla teglia, e sopra una piastra rovente il fondo zuccherato brucerebbe.`:``} Se il tuo forno cuoce bene solo ventilato, usa ${T-20} °C.`;
-  let how=OL([`${legna?`Metti la teglia sulla platea, lontano dalla bocca, e chiudi.`:`Inforna la teglia sulla griglia centrale.`} Cuoci circa <b>${per} minuti</b>, senza vapore.`,`Dopo 10 minuti controlla: con latte${S.egg?`, uova`:``} e zucchero colorano in fretta. Se scuriscono troppo, copri con l'alluminio o abbassa di 10 °C.`,`Appena sfornati spennellali con un velo di ${oil?`olio o di latte`:`burro fuso`}: la crosta resta morbida.`]);
+  let how=OL([`${legna?`Metti la teglia sulla platea, lontano dalla bocca, e chiudi.`:together?`Inforna le due teglie su due ripiani, scambiandole a metà cottura.`:`Inforna la teglia sulla griglia centrale.`} Cuoci circa <b>${per} minuti</b>, senza vapore.`,`Dopo 10 minuti controlla: con latte${S.egg?`, uova`:``} e zucchero colorano in fretta. Se scuriscono troppo, copri con l'alluminio o abbassa di 10 °C.`,`Appena sfornati spennellali con un velo di ${oil?`olio o di latte`:`burro fuso`}: la crosta resta morbida.`]);
   how+=`<p><b>Sono cotti</b> quando sono dorati sopra e sotto e, battuti sul fondo, suonano un po' vuoti (al centro 90–93 °C). Meglio un minuto in più: crudi dentro si afflosciano.</p>`;
 
-  if(batches>1) how+=`<p>Una teglia per volta (${cap} panini, ${batches} infornate). Le altre aspettano in frigo, coperte: toglile 10 minuti prima e spennellale solo allora.</p>`;
-  return {per,batches,gap,total,cool:.5,T1:T,T2:T,steamMin:null,dry:0,timer:per,preheat,pre,how,warn:warn.join(` `)||null,oven,cap};
+  if(batches>1) how+=`<p>${together?`Due teglie per volta (${cap} panini, ${batches} infornate)`:`Una teglia per volta (${cap} panini, ${batches} infornate)`}. Le altre aspettano in frigo, coperte: toglile 10 minuti prima e spennellale solo allora.</p>`;
+  return {per,batches,gap,total,cool:.5,T1:T,T2:T,steamMin:null,dry:0,timer:per,preheat,pre,how,warn:warn.join(` `)||null,oven,cap,together};
 }
-function breadBakeInfo(ok,S,piece,n){
-  if(S.bun) return bunBakeInfo(ok,S,piece,n);
+function breadBakeInfo(ok,S,piece,n,bakeTogether){
+  if(S.bun) return bunBakeInfo(ok,S,piece,n,bakeTogether);
   const warn=[], stampo=S.shape===`stampo`;
   let oven=OVENS[ok]&&OVENS[ok].cats.includes(`pane`)?ok:`casa_teglia`;
   if(oven!==ok) warn.push(`Questo forno è pensato per la pizza: per il pane uso le indicazioni del forno di casa.`);
@@ -1903,11 +1972,16 @@ function breadBakeInfo(ok,S,piece,n){
   if(oven===`pentola`&&S.shape!==`boule`){ oven=`casa_teglia`; warn.push(stampo?`Lo stampo non va nella pentola: cuoci nel forno sul ripiano centrale, con la bacinella d'acqua per il vapore se indicata.`:`Nella pentola tonda entra bene solo la pagnotta: ${S.shape===`filone`?`i filoncini`:`la ciabatta`} vanno sulla teglia, con la bacinella d'acqua per il vapore.`); }
   if(oven===`pentola`&&piece>1200) warn.push(`Un pane da ${Math.round(piece)} g è grande per una pentola da 24–26 cm: controlla che ci stia con qualche centimetro di margine, o dividi l'impasto.`);
   const pot=oven===`pentola`, legna=oven===`legna`;
+  const bt=bakeTogether===undefined?state.bakeTogether:bakeTogether;
+  const baseCap=legna?Math.max(S.cap||2,6):(S.cap||2);
+  const defTog=pot?false:legna?true:(baseCap<=1?false:((oven===`casa_pietra`||oven===`casa_acciaio`)&&piece>=700?false:true));
+  const together=!pot&&n>1&&(bt==null?defTog:!!bt);
+  const cap=pot?1:n<=1?baseCap:(together?Math.max(baseCap,2):1);
   // ultimi minuti a sportello socchiuso solo per i pani grandi (da 800 g): un pane piccolo si seccherebbe
   const dry=piece>=800?(S.dry===true?10:S.dry||0):0;
-  const per=Math.round(clamp((S.soft?15+0.03*piece:14+0.035*piece)*(S.shape===`ciabatta`?.85:1),15,65))+dry;
-  const cap=legna?Math.max(S.cap||2,6):(S.cap||2);
-  const batches=pot?n:Math.ceil(n/cap), gap=pot?10:5;
+  const extraT=together&&!legna&&piece>=700?4:0;   // due pagnotte grandi insieme nel forno di casa richiedono qualche minuto in più
+  const per=Math.round(clamp((S.soft?15+0.03*piece:14+0.035*piece)*(S.shape===`ciabatta`?.85:1),15,65))+dry+extraT;
+  const batches=pot?n:Math.ceil(n/cap), gap=pot?10:(oven===`casa_pietra`||oven===`casa_acciaio`?10:5);
   const total=batches*per+(batches-1)*gap;
   const cool=S.soft?1.5:piece<=450?1:piece>1100?3:2;
   const T1=pot?250:S.bakeT, T2=S.steam?S.bakeT-20:S.bakeT;
@@ -1936,8 +2010,8 @@ function breadBakeInfo(ok,S,piece,n){
     how=OL([on?`Fai scivolare il pane ${oven===`casa_pietra`?`sulla pietra`:`sull'acciaio`} tenendolo per la carta forno, con una teglia capovolta o una pala. La carta regge di solito 220–230 °C: se il forno è più caldo, sfilala quando togli l'acqua.`:`Metti la teglia con il pane sulla griglia centrale.`,`Subito versa un bicchiere d'acqua bollente (o i cubetti) nella teglia sul fondo e chiudi in fretta, con il viso lontano dal vapore: il pane si gonfia meglio e la crosta viene lucida.`,`Dopo <b>${steamMin} minuti</b> togli la teglia dell'acqua e fai uscire il vapore aprendo un attimo. Abbassa a <b>${T2} °C</b> e ${finish||`cuoci altri ${per-steamMin} minuti; gli ultimi 5 puoi tenere lo sportello socchiuso, per una crosta più croccante.`}`]);
   }
   how+=`<p><b>È cotto</b> quando la crosta è ben colorita e, battuto sul fondo, suona vuoto (al centro ${S.soft?`92–95`:`96–98`} °C).</p>`;
-  if(batches>1) how+=`<p>${pot?`Un pane per volta nella pentola`:`${cap} pani per volta`}: ${batches} infornate da circa ${per} minuti. Gli altri aspettano in frigo.${pot?` Tra un pane e l'altro riporta il forno a 250 °C con la pentola chiusa dentro per 10 minuti. Ogni pane si capovolge e si incide appena prima di calarlo.`:` Incidi ogni infornata appena prima di metterla in forno.`}</p>`;
-  return {per,batches,gap,total,cool,T1,T2,steamMin,dry,timer:steamMin||per,preheat,pre,how,warn:warn.join(` `)||null,oven,cap};
+  if(batches>1) how+=`<p>${pot?`Un pane per volta nella pentola`:cap===1?`Un pane per volta`:`${cap} pani per volta`}: ${batches} infornate da circa ${per} minuti. Gli altri aspettano in frigo.${pot?` Tra un pane e l'altro riporta il forno a 250 °C con la pentola chiusa dentro per 10 minuti. Ogni pane si capovolge e si incide appena prima di calarlo.`:oven===`casa_pietra`||oven===`casa_acciaio`?` Tra un'infornata e l'altra lascia tornare in temperatura la ${oven===`casa_pietra`?`pietra`:`piastra`} per ${gap} minuti. Incidi ogni pane appena prima di infornarlo.`:` Incidi ogni infornata appena prima di metterla in forno.`}</p>`;
+  return {per,batches,gap,total,cool,T1,T2,steamMin,dry,timer:steamMin||per,preheat,pre,how,warn:warn.join(` `)||null,oven,cap,together};
 }
 const CHILL_H=1.5;                                // ore di frigo del pane formato, prima di cuocerlo (le ricette: 1–2)
 const BUN_YCAP=4;                               // tetto del lievito fresco nei bun, in % sulla farina
@@ -1951,9 +2025,9 @@ const WARM_T=27;
 function warmSplit(G,room,bk,S,P){
   if(room>=WARM_T-1) return null;                 // casa già calda: il posto caldo non aiuta
   const pre=bk.oven===`legna`?0:bk.preheat/60;     // con il forno a legna il posto caldo è il forno di casa
-  const M=mixH(P), A=Math.max(.5,Math.ceil((pre-.25)*4)/4), B=G-M-.25-A;
+  const M=mixH(P), sh=shapeH(P), A=Math.max(.5,Math.ceil((pre-sh)*4)/4), B=G-M-sh-A;
   if(B<1-1e-9) return null;
-  const ph=[[`impasto`,M,room],[`puntata`,B,WARM_T],[`formatura`,.25,room],[`appretto`,A,room]];
+  const ph=[[`impasto`,M,room],[`puntata`,B,WARM_T],[`formatura`,sh,room],[`appretto`,A,room]];
   return yeastPct(heqOf(ph,room,true)*(P.F.ferm||1))*(S.yeastK||2)<=3+1e-9?ph:null;
 }
 function warmMin(room,bk,S,P){
@@ -1965,8 +2039,8 @@ function warmMin(room,bk,S,P){
    di puntata breve + appretto), formatura la sera, frigo SHAPED_H ore (65–135%, almeno 8), poi in forno freddo.
    Il lievito segue dalle ore equivalenti. Calcolato, da provare in cucina (docs/pane.md). */
 const SHAPED_H=14;
-function shapedNight(stesStart,room,fr,M,pieghe,now,lead,fromMode,anchor=null,noYeast=false){
-  const B=clamp(q(3/fT(room)),2,4.5), pre=M+B+.25, mix0=stesStart-(pre+SHAPED_H)*H;
+function shapedNight(stesStart,room,fr,M,pieghe,now,lead,fromMode,anchor=null,noYeast=false,sh=.25){
+  const B=clamp(q(3/fT(room)),2,4.5), pre=M+B+sh, mix0=stesStart-(pre+SHAPED_H)*H;
   let {mix,Fh,shiftNote}=anchor!=null?{mix:mix0,Fh:SHAPED_H,shiftNote:null}:avoidNight(mix0,pre,SHAPED_H,now,lead), lsFlag=false;
   if(anchor!=null){
     const ls=lateStart(mix0,pre,SHAPED_H,SHAPED_H,now,lead,fromMode,{anchor,floor:8,noYeast});
@@ -1981,19 +2055,19 @@ function shapedNight(stesStart,room,fr,M,pieghe,now,lead,fromMode,anchor=null,no
     ({mix,Fh,shiftNote}=ls); lsFlag=!!ls.lateStart;
   } else if(firstNight(mix-lead*H,mix+pre*H)!==null) return {ok:false};
   const note=`Formi il pane la sera e lo lasci in frigo nel cestino per la notte: al mattino va in forno freddo, senza altri passaggi.`;
-  return {ok:true,shapedNight:true,lateStart:lsFlag,phases:[[`impasto`,M,room],[`puntata`,B,room],[`formatura`,.25,room],[`frigobreve`,Fh,fr]],shiftNote:shiftNote?note+` `+shiftNote:note};
+  return {ok:true,shapedNight:true,lateStart:lsFlag,phases:[[`impasto`,M,room],[`puntata`,B,room],[`formatura`,sh,room],[`frigobreve`,Fh,fr]],shiftNote:shiftNote?note+` `+shiftNote:note};
 }
 function buildBreadPlan(pk,P,cfg,now,realNow){
   if(!BREAD_PLANS.includes(pk)) return {ok:false,pk,reason:`Per il pane sono disponibili la lievitazione in giornata e quella con una notte in frigo.`};
   const S=P.S, room=state.room, fr=state.fridge, bun=!!S.bun;
-  const bk=breadBakeInfo(cfg.oven,S,P.ball,state.n);
+  const bk=breadBakeInfo(cfg.oven,S,P.ball,state.n,cfg.bakeTogether);
   const tzLead=P.tz?TZ.lead:0;                    // il tangzhong si prepara un'ora prima di impastare, poi si raffredda
   const potLead=P.potato>0?POTATO.lead:0;         // le patate da lessare e raffreddare
-  const aut=autH(P), M=mixH(P);                  // autolisi prima di impastare, poi un impasto più corto
+  const aut=autH(P), M=mixH(P), sh=shapeH(P);     // autolisi prima di impastare, poi un impasto più corto; formatura scala con n
   const lead=Math.max(tzLead,potLead,weighH(P)+aut); // pesata e tangzhong stanno nell'attesa più lunga; da sole pesata e autolisi sono tempo in più
   const leadTxt=potLead?`, più un'ora e mezza per lessare e raffreddare le patate`:tzLead?`, più un'ora per il tangzhong`:`, più ${Math.round(lead*60)} minuti per pesare gli ingredienti${aut?` e far riposare farina e acqua`:``}`;
   const tFirst=state.dinner.getTime();            // pane pronto da tagliare, già raffreddato
-  const coolStart=tFirst-bk.cool*H, cottStart=coolStart-bk.total*MIN, stesDur=10, stesStart=cottStart-stesDur*MIN;
+  const coolStart=tFirst-bk.cool*H, cottStart=coolStart-bk.total*MIN, stesDur=stesDurFor(S,bk,state.n), stesStart=cottStart-stesDur*MIN;
   const pieghe=!!S.fold||P.hyd>=HYD_FOLD;
   // pagnotte: dopo l'appretto un po' di frigo nel cestino. Freddo l'impasto è più sodo: si capovolge senza
   // allargarsi e si incide con un taglio netto (Zambelli, video del 2023: 2 ore). Da provare in cucina, vedi docs/pane.md
@@ -2038,20 +2112,20 @@ function buildBreadPlan(pk,P,cfg,now,realNow){
     const C=chill&&G-chill>=3?chill:0, Gr=G-C;
     // nel pane la prima lievitazione è la più lunga: circa il 55% del tempo dopo impasto e formatura.
     // Nei bun le due lievitazioni si equivalgono (1,5 + 1,5 ore nelle ricette a 20–21 °C)
-    let B=bun?clamp(q((Gr-M-.25)*.5),1,2.5):clamp(q((Gr-M-.25)*.55),1,4.5);
-    A=Gr-M-.25-B;
-    phases=[[`impasto`,M,room],[`puntata`,B,room],[`formatura`,.25,room],[`appretto`,A,room]];
+    let B=bun?clamp(q((Gr-M-sh)*.5),1,2.5):clamp(q((Gr-M-sh)*.55),1,4.5);
+    A=Gr-M-sh-B;
+    phases=[[`impasto`,M,room],[`puntata`,B,room],[`formatura`,sh,room],[`appretto`,A,room]];
     if(C) phases.push([`frigobreve`,C,fr]);
     // Bun al fresco: il 4% è provato in 3 ore a 20–21 °C (Malati di Pizza). Sotto quelle ore equivalenti
     // il tetto del lievito non basta più: allunghiamo puntata e appretto fino a tornarci, al massimo 6 ore;
     // oltre si propone la notte in frigo o un punto più caldo. Stima da provare in cucina (docs/bun.md).
     const heq0=heqOf(phases,room,true)*(P.F.ferm||1);
     if(bun&&heq0<BUN_REF_HEQ-1e-9&&yeastPct(heq0)*(S.yeastK||2)>BUN_YCAP){
-      const f=(BUN_REF_HEQ/(P.F.ferm||1)/fT(room)-M-.25)/(B+A), G2=M+.25+(B+A)*f;
+      const f=(BUN_REF_HEQ/(P.F.ferm||1)/fT(room)-M-sh)/(B+A), G2=M+sh+(B+A)*f;
       const s2=stesStart-G2*H-lead*H;
       if(G2>6||s2<now||anchor!=null||firstNight(s2,coolStart)!==null) return {ok:false,pk,reason:`A ${room} °C l'impasto dei panini cresce piano: anche con il massimo di lievito (${num(BUN_YCAP)}%) servirebbero circa ${fmtDur(Math.ceil(G2*4)/4+lead)} prima della cottura${G2>6?``:`, e non ci stanno prima dell'orario scelto senza lavorare di notte`}. Scegli la notte in frigo, un orario più tardi, oppure fai lievitare in un punto più caldo (il forno spento con la luce accesa) e indica quella temperatura.`};
-      B=q(B*f); A=q(G2-M-.25-B);
-      phases=[[`impasto`,M,room],[`puntata`,B,room],[`formatura`,.25,room],[`appretto`,A,room]];
+      B=q(B*f); A=q(G2-M-sh-B);
+      phases=[[`impasto`,M,room],[`puntata`,B,room],[`formatura`,sh,room],[`appretto`,A,room]];
     }
     }
   } else {
@@ -2067,7 +2141,7 @@ function buildBreadPlan(pk,P,cfg,now,realNow){
     const lo={floor:8,preMin:M+Math.max(1,B0-.5),bulk:B0};
     let mix, Fh, fail=null, ch=chill;
     for(const c of chill?[chill,0]:[0]){
-      const Fh0=24-pre-.25-A-c;
+      const Fh0=24-pre-sh-A-c;
       ch=c; fail=null; Fh=Fh0; B=B0;
       if(anchor!=null){
         const ls=lateStart(stesStart-24*H,pre,Fh0,Fh0,now,lead,fromMode,{...lo,anchor,noYeast:startedYeastG(cfg)!=null});
@@ -2086,14 +2160,14 @@ function buildBreadPlan(pk,P,cfg,now,realNow){
     if(chill&&!ch&&!fail) shiftNote=(shiftNote?shiftNote+` `:``)+`Per lasciare al frigo almeno 8 ore, dopo l’appretto il pane va in forno senza passare dal frigo.`;
     // pane tondo nel cestino: se la formatura dopo il frigo cadrebbe di notte (il pane per pranzo) o non c'è tempo,
     // si forma la sera e passa la notte in frigo già formato, poi va in forno freddo (vedi shapedNight)
-    const shapeAt=stesStart-(ch+A+.25)*H;
+    const shapeAt=stesStart-(ch+A+sh)*H;
     if(chill&&(fail||nightAt(shapeAt))){
-      const sh=shapedNight(stesStart,room,fr,M,pieghe,now,lead,fromMode,anchor,startedYeastG(cfg)!=null);
-      if(sh.ok){ ({phases,shiftNote}=sh); A=0; isShapedNight=true; lsFlag=!!sh.lateStart; }
-      else if(fail) return {ok:false,pk,reason:sh.reason||fail};
+      const sni=shapedNight(stesStart,room,fr,M,pieghe,now,lead,fromMode,anchor,startedYeastG(cfg)!=null,sh);
+      if(sni.ok){ ({phases,shiftNote}=sni); A=0; isShapedNight=true; lsFlag=!!sni.lateStart; }
+      else if(fail) return {ok:false,pk,reason:sni.reason||fail};
     } else if(fail) return {ok:false,pk,reason:fail};
     if(!phases){
-      phases=[[`impasto`,M,room],[`puntata`,B,room],[`frigo`,Fh,fr],[`formatura`,.25,room],[`appretto`,A,room]];
+      phases=[[`impasto`,M,room],[`puntata`,B,room],[`frigo`,Fh,fr],[`formatura`,sh,room],[`appretto`,A,room]];
       if(ch) phases.push([`frigobreve`,ch,fr]);
     }
   }
@@ -2134,16 +2208,16 @@ function buildPlan(pk,P,cfg,now){
   if((cfg.method||`diretto`)!==`diretto`) return buildPrefermentPlan(pk,P,cfg,now);
   if(pk===`prefermento`) return {ok:false,pk,reason:`Scegli biga o poolish per questo percorso.`};
   const S=P.S, room=state.room, fr=state.fridge, teglia=!!S.teglia;
-  const bk=bakeInfo(cfg.oven,cfg.style,modelOf(cfg));
+  const bk=bakeInfo(cfg.oven,cfg.style,modelOf(cfg),cfg);
   const tFirst=state.dinner.getTime();
   const cottStart=tFirst-bk.per*MIN;
-  const stesDur=teglia?30:15;
+  const stesDur=stesDurFor(S,bk,teglia?state.tn:state.n);
   const stesStart=cottStart-stesDur*MIN;
   const pieghe=teglia||P.hyd>=HYD_FOLD;
   const A=teglia?clamp(q(4/fT(room)),3.5,6):clamp(q(4/fT(room)),2,6); // la massa della teglia esce fredda dal frigo: almeno 3,5 h
   let phases, shiftNote=null, lsFlag=false;
   const fromMode=cfg.prepMode===`from`||cfg.prepMode===`now`;
-  const W=weighH(P)+autH(P), M=mixH(P);           // pesata e autolisi prima di impastare
+  const W=weighH(P)+autH(P), M=mixH(P), sh=shapeH(P); // pesata e autolisi prima di impastare; staglio scala con quantità
   const anchor=startedAt(cfg);
   if(anchor!=null) now=anchor-W*H;
   if(pk===`giornata`){
@@ -2165,13 +2239,13 @@ function buildPlan(pk,P,cfg,now){
     }
     if(anchor==null) G=Math.floor(G*4)/4;
     const B=clamp(q(G*0.3),1,2.5);
-    phases=[[`impasto`,M,room],[`puntata`,B,room],[`staglio`,.25,room],[`appretto`,G-M-.25-B,room]];
+    phases=[[`impasto`,M,room],[`puntata`,B,room],[`staglio`,sh,room],[`appretto`,G-M-sh-B,room]];
   } else {
     const tot=PLANS[pk].h;
     const B0=pieghe?2:1.5;
     let B=B0;
-    const pre=teglia?M+B:M+B+.25;
-    let Fh=tot-pre-A-(teglia?.25:0); const Fh0=Fh;
+    const pre=teglia?M+B:M+B+sh;
+    let Fh=tot-pre-A-(teglia?sh:0); const Fh0=Fh;
     // con una notte in frigo (24 ore) partendo tardi bastano 8 ore di frigo; la puntata può scendere di mezz'ora
     const lo={...(pk===`h24`?{floor:8}:{}),preMin:pre-.5,bulk:B0};
     let mix;
@@ -2188,8 +2262,8 @@ function buildPlan(pk,P,cfg,now){
       }
     }
     phases = teglia
-      ? [[`impasto`,M,room],[`puntata`,B,room],[`frigo`,Fh,fr],[`staglio`,.25,room],[`appretto`,A,room]]
-      : [[`impasto`,M,room],[`puntata`,B,room],[`staglio`,.25,room],[`frigo`,Fh,fr],[`appretto`,A,room]];
+      ? [[`impasto`,M,room],[`puntata`,B,room],[`frigo`,Fh,fr],[`staglio`,sh,room],[`appretto`,A,room]]
+      : [[`impasto`,M,room],[`puntata`,B,room],[`staglio`,sh,room],[`frigo`,Fh,fr],[`appretto`,A,room]];
   }
   const ys=applyStartedYeast(phases,room,teglia,cfg,P,(P.S.yeastK||1)*P.yk,tFirst,`la prima pizza sarà pronta`);
   if(ys.reason) return {ok:false,pk,reason:ys.reason};
@@ -2371,7 +2445,7 @@ function prefermentNightActions(pl,P){
     t=end;
   }
   actions.push([pl.stesStart-P.O.preheat*MIN,pl.stesStart-P.O.preheat*MIN+MIN],
-    [pl.stesStart,pl.tFirst+pl.bk.per*((P.S.teglia?state.tn:state.n)-1)*MIN]);
+    [pl.stesStart,pl.tFirst+(P.S.teglia?(pl.bk.total-pl.bk.per):pl.bk.per*(state.n-1))*MIN]);
   // Controllo esatto del confine delle 23, anche per azioni di pochi minuti.
   return actions.filter(([s,e])=>nightAt(s)||(at(s,23)>=s&&at(s,23)<e)).length;
 }
@@ -2441,15 +2515,15 @@ function buildPrefermentPlan(pk,P,cfg,now){
   if(state.room<16||state.room>26) return fail(`L'impasto finale con prefermento è supportato solo tra 16 e 26 °C in casa.`);
   const hyd=biga?45:100;
   if(P.hyd-p.pct*hyd/100<5) return fail(`Resta troppo poca acqua per l'impasto finale: riduci la percentuale di prefermento o aumenta l'idratazione.`);
-  const bk=bakeInfo(cfg.oven,cfg.style,modelOf(cfg)), teglia=!!P.S.teglia, room=state.room;
-  const tFirst=state.dinner.getTime(), cottStart=tFirst-bk.per*MIN, stesDur=teglia?30:15, stesStart=cottStart-stesDur*MIN;
+  const bk=bakeInfo(cfg.oven,cfg.style,modelOf(cfg),cfg), teglia=!!P.S.teglia, room=state.room;
+  const tFirst=state.dinner.getTime(), cottStart=tFirst-bk.per*MIN, stesDur=stesDurFor(P.S,bk,teglia?state.tn:state.n), stesStart=cottStart-stesDur*MIN;
   // Stima iniziale da validare: più farina prefermentata accorcia l'appretto.
   const B=biga?q(1/fT(room)):q(clamp(1/fT(room),.75,2)), suggestedOut=prefermentRest(P,p,room,actual?actual.yp:undefined), A=p.out||suggestedOut;
   if(p.out&&(A<suggestedOut*.5||A>suggestedOut*1.5)) return fail(`Il tempo finale scelto (${fmtDur(A)}) è troppo lontano dalla stima di ${fmtDur(suggestedOut)} a ${room} °C. Usa 0 per il suggerimento o resta tra ${fmtDur(suggestedOut*.5)} e ${fmtDur(suggestedOut*1.5)}. Per cambiare molto l’orario, modifica le ore in frigo o l’ora della cena.`);
   const phases=existing?[[`impasto`,.5,room],[`puntata`,B,room]]:[[`prefermento`,.25,p.temp],...(p.long?[[`bigafrigo`,p.cold,state.fridge]]:[]),[`maturazione`,p.hours,p.temp],...(p.warm?[[`bigafrigo`,p.cold,state.fridge],[`acclimata`,1,room]]:[]),[`impasto`,.5,room],[`puntata`,B,room]];
   // Teglia: massa in frigo e staglio dopo; tonde: panetti prima del freddo.
   if(p.fridge>0&&teglia) phases.push([`frigo`,p.fridge,state.fridge]);
-  phases.push([`staglio`,.25,room]);
+  phases.push([`staglio`,shapeH(P),room]);
   if(p.fridge>0&&!teglia){
     if(biga) phases.push([`avvio`,1,room]);
     phases.push([`frigo`,p.fridge,state.fridge]);
@@ -2804,7 +2878,7 @@ function startedCfg(c){
 }
 function prefConfig(c){ const p=prefermentSettings(c); return {method:p.method,prefPct:p.pct,prefTemp:p.temp,prefHours:p.setHours,prefFridge:p.fridge,prefOut:p.out,prefAdd:p.add,prefKind:p.kind,prepMode:c.prepMode||`plan`,prepClock:c.prepClock||`08:00`,prepFrom:Number(c.prepFrom)||0,startedYeast:c.prepMode===`started`&&Number(c.startedYeast)>0?Number(c.startedYeast):null,...startedCfg(c),batch:clone(c.batch||{flour:0,water:0,yeast:0,started:0,cold:0})}; }
 function rememberForm(){
-  mem.last={...prefConfig(state),style:state.style,flour:state.flour,flourMix:clone(state.flourMix),flourProd:state.flourProd||null,flourProt:state.flourProt??null,flourT:state.flourT??null,oven:state.oven,ovenModel:state.ovenModel||null,yeast:state.yeast,mixer:state.mixer,n:state.n,tw:state.tw,th:state.th,tn:state.tn,room:state.room,fridge:state.fridge,plan:state.plan,nightOk:!!state.nightOk,warm:!!state.warm,dinner:+state.dinner};
+  mem.last={...prefConfig(state),style:state.style,flour:state.flour,flourMix:clone(state.flourMix),flourProd:state.flourProd||null,flourProt:state.flourProt??null,flourT:state.flourT??null,oven:state.oven,ovenModel:state.ovenModel||null,yeast:state.yeast,mixer:state.mixer,n:state.n,tw:state.tw,th:state.th,tn:state.tn,bakeTogether:state.bakeTogether??null,room:state.room,fridge:state.fridge,plan:state.plan,nightOk:!!state.nightOk,warm:!!state.warm,dinner:+state.dinner};
   persist();
 }
 /* le ultime scelte all'avvio: l'ora della cena solo se è ancora nel futuro */
@@ -2822,7 +2896,7 @@ function restoreForm(last){
    Vale solo se le impostazioni sono ancora quelle: cambiandole si prepara un piano nuovo.
    La preparazione non scade da sola: finisce con "Ho finito" o quando l'utente la interrompe. */
 const COOK_STORE=`lievita.cook`;
-function cookCfg(){ return {...prefConfig(state),style:state.style,flour:state.flour,flourMix:mixCfg(state),flourProd:state.flourProd||null,flourProt:state.flourProt??null,flourT:state.flourT??null,oven:state.oven,ovenModel:state.ovenModel||null,plan:state.plan,yeast:state.yeast,mixer:state.mixer,n:state.n,tw:state.tw,th:state.th,tn:state.tn,room:state.room,fridge:state.fridge,over:clone(state.over),dinner:+state.dinner,nightOk:!!state.nightOk,warm:!!state.warm}; }
+function cookCfg(){ return {...prefConfig(state),style:state.style,flour:state.flour,flourMix:mixCfg(state),flourProd:state.flourProd||null,flourProt:state.flourProt??null,flourT:state.flourT??null,oven:state.oven,ovenModel:state.ovenModel||null,plan:state.plan,yeast:state.yeast,mixer:state.mixer,n:state.n,tw:state.tw,th:state.th,tn:state.tn,bakeTogether:state.bakeTogether??null,room:state.room,fridge:state.fridge,over:clone(state.over),dinner:+state.dinner,nightOk:!!state.nightOk,warm:!!state.warm}; }
 function savedCook(){
   let s=null; try{ s=JSON.parse(localStorage.getItem(COOK_STORE)||`null`); }catch(e){}
   return s&&s.cfg&&Number.isFinite(s.t0)?s:null;
@@ -2831,7 +2905,7 @@ function savedCook(){
    quando il primo passaggio era già da fare. Aprirla prima solo per guardare non blocca il piano. */
 function cookBusy(s){ return !!s&&(Array.isArray(s.done)&&s.done.some(Boolean)||Number.isFinite(s.started)); }
 // le preparazioni salvate prima di nuove opzioni non le contengono
-function sameCookCfg(s){ const c=cookCfg(); for(const k of [`nightOk`,`warm`,`prepFrom`,`startedYeast`,`startedPhase`,`startedBulk`,`startedRise`,`startedFeel`,`flourMix`,`flourProd`,`flourProt`,`flourT`,`ovenModel`]) if(!(k in s.cfg)) delete c[k]; return JSON.stringify(s.cfg)===JSON.stringify(c); }
+function sameCookCfg(s){ const c=cookCfg(); for(const k of [`nightOk`,`warm`,`prepFrom`,`startedYeast`,`startedPhase`,`startedBulk`,`startedRise`,`startedFeel`,`flourMix`,`flourProd`,`flourProt`,`flourT`,`ovenModel`,`bakeTogether`]) if(!(k in s.cfg)) delete c[k]; return JSON.stringify(s.cfg)===JSON.stringify(c); }
 function activeCook(){ const s=savedCook(); return cookBusy(s)&&sameCookCfg(s)?s:null; }
 function planNow(){ const s=activeCook(); return s?s.t0:Date.now(); }
 function resumeCook(){
@@ -2880,6 +2954,10 @@ function compute(){
   if(!P.S.bun&&state.over.hyd!=null&&state.over.hyd>P.F.maxHyd) W.push({w:1,t:`Hai impostato il ${state.over.hyd}% di idratazione: con ${P.F.short} di solito si sta sotto il ${P.F.maxHyd}%. Si può fare, ma l'impasto sarà difficile da ${bread?`formare`:`stendere`}.`});
   if(P.O.maxT<350&&[`classica`,`contemporanea`,`canotto`].includes(state.style)) W.push({w:0,t:`Nel forno di casa non si arriva ai 430 °C della pizzeria: la pizza verrà buona ma diversa dall'originale.${state.oven!==`casa_acciaio`?` Con una piastra d'acciaio ti avvicini molto.`:``}`});
   if(pl.bk.warn) W.push({w:1,t:pl.bk.warn});
+  if(P.S.teglia&&state.tn>1){
+    if(pl.bk.batches>1) W.push({w:0,t:`Le ${state.tn} teglie si cuociono ${pl.bk.cap===1?`una per volta`:`${pl.bk.cap} per volta`}: ${pl.bk.batches} infornate (${fmtDur(pl.bk.total/60)} in tutto). La prima è pronta alle ${hm(pl.tFirst)}.`});
+    else if(pl.bk.together&&state.oven.startsWith(`casa`)) W.push({w:0,t:`Cuoci ${state.tn} teglie insieme su due ripiani: scambiale a metà cottura perché colorino bene entrambe.`});
+  }
   const om=modelOf(state);
   if(!bread&&!P.S.teglia&&(state.oven===`fornetto`||om)){
     // la pietra limita la pizza: 240 g su 31 cm, in proporzione all'area (ballMaxFor)
@@ -2948,7 +3026,7 @@ function readyList(r){
   // oltre all'impasto
   if(!bread){
     const q=toppingQty(), rom=q.rom;
-    add(buy,`pomodoro`,`Pomodori pelati o passata`,g(q.tom),teglia?`per una margherita in teglia`:many?`per ${n} margherite`:`per una margherita`);
+    add(buy,`pomodoro`,`Pomodori pelati o passata`,g(q.tom),teglia?(many?`per ${n} teglie margherita`:`per una margherita in teglia`):many?`per ${n} margherite`:`per una margherita`);
     add(buy,`mozzarella`,`Fiordilatte (mozzarella)`,g(q.mozz),`ben sgocciolata`);
     add(buy,`basilico`,`Basilico fresco`,``,`qualche foglia`);
     if(!teglia&&!rom) add(buy,`semola`,`Semola rimacinata per stendere`,`circa ${g(r10(40+n*15))}`,`anche farina normale`);
@@ -2976,7 +3054,7 @@ function readyList(r){
   if(!bread&&!teglia) add(tools,`cassetta`,`Contenitori con coperchio per ${n} ${many?`panetti`:`panetto`}`,``,`o una cassetta per pizza, o piatti coperti con la pellicola`);
   add(tools,`pellicola`,`Pellicola per alimenti`,``,`o coperchi`);
   add(tools,`tarocco`,`Tarocco (spatola di plastica)`,``,`per staccare e dividere l'impasto`);
-  if(teglia) add(tools,`teglia`,`${state.tn>1?`${state.tn} teglie`:`Teglia`} ${state.tw}×${state.th} cm`,``,`in ferro blu o alluminio`);
+  if(teglia) add(tools,`teglia`,`${state.tn>1?`${state.tn} teglie`:`Teglia`} ${state.tw}×${state.th} cm`,``,pl.bk.batches>1?`in ferro blu o alluminio · ${pl.bk.batches} infornate (con una sola teglia aspetti che intiepidisca e la riungi)`:`in ferro blu o alluminio`);
   if(!bread&&state.style===`romana`) add(tools,`mattarello`,`Mattarello`);
   if(!bread&&!teglia){
     if(oven===`casa_pietra`) add(tools,`pietra`,`Pietra refrattaria`);
@@ -3192,7 +3270,7 @@ function makeSteps(pl,P,I){
           `Per ogni panetto porta i bordi al centro, giralo con la chiusura sotto e fallo ruotare sul piano con le mani a coppa, finché è liscio e teso.`,
           `Mettili distanziati in un contenitore unto con coperchio${next===`frigo`?`, e subito in frigorifero`:prefAvvio?`: restano fuori dal frigo per il riposo del prossimo passaggio`:``}.`]);
       }
-      steps.push({key:k,title:teglia?(hasFridge?`Fuori dal frigo: forma la palla`:`Forma la palla`):next===`frigo`?`Panetti e frigo`:fromFridge?`Fuori dal frigo: forma i panetti`:`Forma i panetti`,start:s,end:e,hands:true,body:b});
+      steps.push({key:k,title:teglia?(hasFridge?(I.n>1?`Fuori dal frigo: dividi e forma le palle`:`Fuori dal frigo: forma la palla`):(I.n>1?`Dividi e forma le palle`:`Forma la palla`)):next===`frigo`?`Panetti e frigo`:fromFridge?`Fuori dal frigo: forma i panetti`:`Forma i panetti`,start:s,end:e,hands:true,body:b});
     }
     if(k===`frigo`){
       if(pl.pref){
@@ -3203,7 +3281,7 @@ function makeSteps(pl,P,I){
     }
     if(k===`appretto`){
       const after=fromFridge&&!teglia;
-      steps.push({key:k,title:after?`Togli i panetti dal frigo`:`Seconda lievitazione (appretto)`,start:s,end:e,hands:after,body:`<p>${after?`Tira fuori i panetti e lasciali coperti`:`Lascia ${teglia?`la palla coperta`:`i panetti coperti`}`} a ${state.room} °C per circa ${fmtDur(d)}: ${teglia?`deve gonfiarsi e quasi raddoppiare`:`devono gonfiarsi e quasi raddoppiare`}. Se fa più caldo del previsto, controlla già dalle ${tAt(Math.max(s,e-60*MIN))}.</p>${readyTest}`});
+      steps.push({key:k,title:after?`Togli i panetti dal frigo`:`Seconda lievitazione (appretto)`,start:s,end:e,hands:after,body:`<p>${after?`Tira fuori i panetti e lasciali coperti`:`Lascia ${teglia?(I.n>1?`le palle coperte`:`la palla coperta`):`i panetti coperti`}`} a ${state.room} °C per circa ${fmtDur(d)}: ${teglia&&I.n===1?`deve gonfiarsi e quasi raddoppiare`:`devono gonfiarsi e quasi raddoppiare`}. Se fa più caldo del previsto, controlla già dalle ${tAt(Math.max(s,e-60*MIN))}.</p>${readyTest}`});
     }
     t=e;
   }
@@ -3212,12 +3290,16 @@ function makeSteps(pl,P,I){
   steps.push({key:`preriscaldo`,title:state.oven===`legna`?`Accendi il forno a legna`:`Accendi il forno`,start:pl.stesStart-O.preheat*MIN,end:pl.stesStart,hands:true,body:`<p>${pl.bk.pre}</p>`});
   const cond=[`Condisci in fretta: un velo di pomodoro e la mozzarella scolata. Meno ingredienti, meglio cuoce.`,`Scuoti via la semola in più, passa la pizza sulla pala e inforna subito: se aspetta, si attacca.`];
   let sb;
-  if(teglia) sb=OL([`Ungi la teglia con 1–2 cucchiai d'olio.`,`Adagia l'impasto e allargalo con i polpastrelli fino agli angoli. Se si ritira, aspetta 10 minuti e riprova.`,`Lascialo riposare in teglia 20–30 minuti, poi condisci e inforna.`]);
+  if(teglia){
+    if(I.n>1&&pl.bk.batches===1) sb=OL([`Ungi le ${I.n} teglie con 1–2 cucchiai d'olio ciascuna.`,`Adagia ogni impasto nella sua teglia e allargalo con i polpastrelli fino agli angoli. Se si ritira, aspetta 10 minuti e riprova.`,`Lasciale riposare in teglia 20–30 minuti, poi condisci e inforna insieme.`]);
+    else if(I.n>1) sb=OL([`Ungi ${pl.bk.cap>1?`le prime ${pl.bk.cap} teglie`:`la prima teglia`} con 1–2 cucchiai d'olio.`,`Adagia l'impasto e allargalo con i polpastrelli fino agli angoli. Se si ritira, aspetta 10 minuti e riprova.`,`Lasciala riposare 20–30 minuti, poi condisci e inforna. Stendi ${pl.bk.cap>1?`le teglie dell'infornata successiva`:`la teglia successiva`} circa 25 minuti prima di infornarla (intanto le altre palle aspettano coperte, in frigo se fa caldo).`]);
+    else sb=OL([`Ungi la teglia con 1–2 cucchiai d'olio.`,`Adagia l'impasto e allargalo con i polpastrelli fino agli angoli. Se si ritira, aspetta 10 minuti e riprova.`,`Lascialo riposare in teglia 20–30 minuti, poi condisci e inforna.`]);
+  }
   else if(romana) sb=OL([`Spolvera il piano di farina e stendi il panetto con il mattarello fino a 2–3 mm, quasi senza bordo.`,...cond])+`<p>Se in cottura fa bolle grandi, bucherella appena il centro con una forchetta.</p>`;
   else sb=OL([`Spolvera il piano di semola. Prendi un panetto con una spatola, senza schiacciarlo né arrotolarlo.`,`Con i polpastrelli premi dal centro verso fuori, lasciando un bordo di ${canotto?`2–3 cm: non toccarlo, lì si forma il canotto`:`1–2 cm`}.`,`Allargalo tirandolo piano con le mani, senza mattarello.`,...cond]);
   steps.push({key:`stesura`,title:teglia?`Stendi in teglia`:`Stendi e condisci`,start:pl.stesStart,end:pl.cottStart,hands:true,timer:teglia?25:null,body:sb});
   const nn=teglia?state.tn:state.n;
-  steps.push({key:`cottura`,title:`Cuoci`,start:pl.cottStart,end:pl.cottStart+pl.bk.per*nn*MIN,first:pl.cottStart+pl.bk.per*MIN,hands:true,timer:pl.bk.timer,body:pl.bk.how+(teglia?``:`<p>Appena sfornata, un momento su una griglia: il fondo resta asciutto.${nn>1?` Mentre cuoce una pizza stendi la successiva: in tutto circa ${fmtDur(pl.bk.per*nn/60)}.`:``}</p>`)});
+  steps.push({key:`cottura`,title:`Cuoci`,start:pl.cottStart,end:pl.cottStart+(teglia?pl.bk.total:pl.bk.per*nn)*MIN,first:pl.cottStart+pl.bk.per*MIN,hands:true,timer:pl.bk.timer,body:pl.bk.how+(teglia?batchTimes(pl):`<p>Appena sfornata, un momento su una griglia: il fondo resta asciutto.${nn>1?` Mentre cuoce una pizza stendi la successiva: in tutto circa ${fmtDur(pl.bk.per*nn/60)}.`:``}</p>`)});
   steps.sort((a,b)=>a.start-b.start);
   return steps;
 }
@@ -3241,7 +3323,8 @@ function breadWarnings(P,pl,I,W){
   if(f===`integrale`&&k!==`integrale`) W.push({w:0,t:`Con sola farina integrale il pane cresce meno e resta più compatto: per una forma libera è più facile usare metà integrale e metà farina 0, o cuocerlo nello stampo.`});
   if(f===`semola`&&S.flour!==`semola`) W.push({w:0,t:`La semola rimacinata dà un pane giallo e fitto, con poca alveolatura: va benissimo, ma aspettati una mollica diversa da quella del ${S.name.toLowerCase()} classico.`});
   if(state.oven===`casa_teglia`&&S.steam&&S.shape!==`stampo`) W.push({w:0,t:`Con la sola teglia il pane viene buono, ma sotto colora meno. Se hai una pietra, un acciaio o una pentola di ghisa, la crosta del fondo migliora molto.`});
-  if(pl.bk.batches>1) W.push({w:0,t:`Il forno cuoce ${pl.bk.oven===`pentola`?`un pane per volta`:`${pl.bk.cap} pani per volta`}: le infornate sono ${pl.bk.batches}. Gli orari ne tengono conto, e intanto gli altri pani aspettano in frigo.`});
+  if(pl.bk.batches>1) W.push({w:0,t:`Il forno cuoce ${pl.bk.oven===`pentola`||pl.bk.cap===1?`un pane per volta`:`${pl.bk.cap} pani per volta`}: le infornate sono ${pl.bk.batches}. Gli orari ne tengono conto, e intanto gli altri pani aspettano in frigo.`});
+  else if(state.n>1&&P.ball>=700&&pl.bk.oven!==`legna`) W.push({w:0,t:`Cuoci ${state.n} ${breadUnit(S,state.n)} da ${g(P.ball)} insieme: controlla che ci stiano con almeno 4–5 cm di spazio tra loro, altrimenti scegli “Un pane per volta” nella pagina Quando o Forno.`});
 }
 /* Pesata: passaggio comune a pizza, pane e bun, prima dell'impasto (vedi WEIGH_MIN). Elenca le dosi da pesare adesso:
    con il tangzhong solo quello che resta, con un prefermento solo le dosi del rimpasto. */
@@ -4302,6 +4385,39 @@ function dinnerToday(){ return new Date(state.dinner).toDateString()===new Date(
 function pgWhen(){
   return `${qtyHtml()}<div id="when-avail">${whenAvail()}</div>`;
 }
+/* Scelta cottura insieme o a turni (per più pani, più teglie o più teglie di bun), in base al forno scelto. */
+function bakeTogetherHtml(){
+  const info=bakeOptInfo(state);
+  if(!info.show) return ``;
+  const S=STYLES[state.style], ov=ovenOf(state).name, teglia=!!S.teglia, bun=!!S.bun;
+  if(!info.canTogether) return `<div class="wsub"><span class="sub-t">Cottura (${esc(ov)})</span><p class="hint" style="margin:0">${info.whyNo} Gli orari del piano ne tengono conto.</p></div>`;
+  const btn=(v,lbl)=>`<button type="button" class="choice-b${info.together===v?` on`:``}" data-bake-tog="${v?1:0}" aria-pressed="${info.together===v}">${lbl}</button>`;
+  let bNo, bYes, hint;
+  if(teglia){
+    const b1=state.tn, b2=Math.ceil(state.tn/2);
+    bNo=`Una per volta (${b1} infornate)`;
+    bYes=`Insieme${state.oven.startsWith(`casa`)?` su due ripiani`:``} (${b2} ${b2>1?`infornate`:`infornata`})`;
+    hint=state.oven===`legna`?`Nel forno a legna ampio possono entrare due teglie insieme; se è stretto, cuocile una per volta.`
+      :`Una teglia per volta cuoce in modo più uniforme${state.oven!==`casa_teglia`?` sulla pietra o sull'acciaio`:``}; insieme fai prima ma vanno scambiate a metà cottura.`;
+  } else if(bun){
+    const bc=params(state).ball>130?6:(S.cap||9), b1=Math.ceil(state.n/bc), b2=Math.ceil(state.n/(bc*2));
+    bNo=`Una teglia per volta (${b1} infornate)`;
+    bYes=`Due teglie insieme (${b2} ${b2>1?`infornate`:`infornata`})`;
+    hint=state.oven===`legna`?`Nel forno a legna ampio possono entrare due teglie insieme.`
+      :`Una teglia per volta in statico cuoce più uniforme; due insieme richiedono il forno ventilato (−20 °C), scambiandole a metà.`;
+  } else {
+    const baseCap=state.oven===`legna`?Math.max(S.cap||2,6):(S.cap||2), cap2=Math.max(baseCap,2);
+    const b1=state.n, b2=Math.ceil(state.n/cap2);
+    bNo=`Un pane per volta (${b1} infornate)`;
+    bYes=`Insieme (${b2} ${b2>1?`infornate`:`infornata`})`;
+    hint=state.oven===`legna`?`Nel forno a legna entrano più pani insieme.`
+      :(state.oven===`casa_pietra`||state.oven===`casa_acciaio`)&&params(state).ball>=700
+        ?`Su pietra o acciaio di casa due pani grandi di solito non entrano fianco a fianco: scegli “Insieme” solo se la piastra è larga abbastanza (con 4–5 cm di spazio tra loro).`
+        :`Scegli “Insieme” se nel tuo forno entrano con almeno 4–5 cm di spazio tra loro; altrimenti “Un pane per volta” allunga i tempi di cottura e anticipa l'inizio.`;
+  }
+  return `<div class="wsub"><span class="sub-t">Puoi cuocerl${teglia?`e`:`i`} insieme nel forno? <small style="font-weight:400;opacity:.8">(${esc(ov)})</small></span><div class="choice" role="group" aria-label="Cottura insieme o a turni">${btn(false,bNo)}${btn(true,bYes)}</div><p class="hint" style="margin:6px 0 0">${hint}</p></div>`;
+}
+function ovenTogHtml(){ const h=bakeTogetherHtml(); return h?`<div class="card" style="margin-top:14px">${h}</div>`:``; }
 /* Quante pizze, pani o panini: la prima scheda della pagina Quando. */
 function qtyHtml(){
   const S=STYLES[state.style];
@@ -4309,16 +4425,16 @@ function qtyHtml(){
     const P=params(state), fl=P.ball/(1+(P.hyd+P.salt+P.oil+P.sugar+P.egg+P.potato)/100);
     return `<div class="card"><div class="count-big"><span class="lbl">Quanti panini?</span><div class="stepper"><button type="button" data-step="-1" aria-label="Un panino in meno">−</button><output id="n-out">${state.n}</output><button type="button" data-step="1" aria-label="Un panino in più">+</button></div></div><div class="pizzas" id="pizzas">${ART.miniBun().repeat(Math.min(state.n,16))}</div>
       <div class="row"><label class="fld" for="bw">Peso di ogni panino, da crudo<input id="bw" type="number" inputmode="numeric" min="50" max="200" step="5" value="${P.ball}"><i>g</i></label></div>
-      <p class="hint">Ogni panino da ${g(P.ball)} richiede circa ${g(fl)} di farina e in forno diventa di circa ${S.diam}. ${S.flat?`Per lo smash burger bastano 70–90 g.`:`Per un burger da 150–180 g vanno bene 100–120 g; per lo smash 70–90 g.`}</p>${byFlourBox()}</div>`;
+      <p class="hint">Ogni panino da ${g(P.ball)} richiede circa ${g(fl)} di farina e in forno diventa di circa ${S.diam}. ${S.flat?`Per lo smash burger bastano 70–90 g.`:`Per un burger da 150–180 g vanno bene 100–120 g; per lo smash 70–90 g.`}</p><div id="bake-tog">${bakeTogetherHtml()}</div>${byFlourBox()}</div>`;
   }
   if(S.bread){
     const P=params(state), fl=P.ball/(1+(P.hyd+P.salt+P.oil+P.sugar)/100);
     return `<div class="card"><div class="count-big"><span class="lbl">Quanti pani?</span><div class="stepper"><button type="button" data-step="-1" aria-label="Un pane in meno">−</button><output id="n-out">${state.n}</output><button type="button" data-step="1" aria-label="Un pane in più">+</button></div></div><div class="pizzas" id="pizzas">${ART.miniBread().repeat(Math.min(state.n,16))}</div>
       <div class="row"><label class="fld" for="bw">Peso di ogni pane, da crudo<input id="bw" type="number" inputmode="numeric" min="150" max="1500" step="50" value="${P.ball}"><i>g</i></label></div>
-      <p class="hint">Ogni ${breadUnit(S,1)} da ${g(P.ball)} richiede circa ${g(fl)} di farina. In cottura perde circa il 10–15% del peso.${S.shape===`stampo`?` Uno stampo da plumcake di 25–30 cm contiene 700–800 g di impasto.`:S.shape===`boule`?` In una pentola di ghisa da 24–26 cm sta bene un pane fino a circa 1 kg.`:``}</p>${byFlourBox()}</div>`;
+      <p class="hint">Ogni ${breadUnit(S,1)} da ${g(P.ball)} richiede circa ${g(fl)} di farina. In cottura perde circa il 10–15% del peso.${S.shape===`stampo`?` Uno stampo da plumcake di 25–30 cm contiene 700–800 g di impasto.`:S.shape===`boule`?` In una pentola di ghisa da 24–26 cm sta bene un pane fino a circa 1 kg.`:``}</p><div id="bake-tog">${bakeTogetherHtml()}</div>${byFlourBox()}</div>`;
   }
   return S.teglia
-    ?`<div class="card"><div class="row"><label class="fld" for="tw">Larghezza teglia<input id="tw" type="number" inputmode="numeric" min="15" max="60" value="${state.tw}"><i>cm</i></label><label class="fld" for="th">Lunghezza teglia<input id="th" type="number" inputmode="numeric" min="15" max="80" value="${state.th}"><i>cm</i></label><label class="fld" for="tn">Quante teglie<input id="tn" type="number" inputmode="numeric" min="1" max="6" value="${state.tn}"></label></div><p class="hint">Misura il fondo della teglia, non il bordo esterno. Una teglia da forno di casa è di solito circa 30×40 cm.</p></div>`
+    ?`<div class="card"><div class="row"><label class="fld" for="tw">Larghezza teglia<input id="tw" type="number" inputmode="numeric" min="15" max="60" value="${state.tw}"><i>cm</i></label><label class="fld" for="th">Lunghezza teglia<input id="th" type="number" inputmode="numeric" min="15" max="80" value="${state.th}"><i>cm</i></label><label class="fld" for="tn">Quante teglie<input id="tn" type="number" inputmode="numeric" min="1" max="6" value="${state.tn}"></label></div><p class="hint">Misura il fondo della teglia, non il bordo esterno. Una teglia da forno di casa è di solito circa 30×40 cm.</p><div id="bake-tog">${bakeTogetherHtml()}</div></div>`
     :`<div class="card"><div class="count-big"><span class="lbl">Quante pizze?</span><div class="stepper"><button type="button" data-step="-1" aria-label="Una pizza in meno">−</button><output id="n-out">${state.n}</output><button type="button" data-step="1" aria-label="Una pizza in più">+</button></div></div><div class="pizzas" id="pizzas">${ART.mini().repeat(Math.min(state.n,16))}</div><p class="hint">Calcola una pizza a persona: i panetti sono da circa ${params(state).ball} g.</p>${byFlourBox()}</div>`;
 }
 /* Come si organizza l'utente: dall'ora in cui è pronto (plan, day), da quando può iniziare (now, from)
@@ -4537,7 +4653,7 @@ function pgRoom(){
 function pgOven(){
   return `  ${isBun()?`<p class="hint">I bun si cuociono su una teglia nel forno di casa, senza vapore: pietra e acciaio non servono.</p>`:isBread()?`<p class="hint">Per il pane serve vapore nei primi minuti di cottura: ti spiego come farlo con una teglia d'acqua sul fondo. Con la pentola di ghisa il vapore lo fa il pane da solo.</p>`:``}
   ${STYLES[state.style].ovens?`<p class="hint">Per ${STYLES[state.style].name.toLowerCase()} mostro solo i forni adatti: la forma non entra nella pentola di ghisa${state.style===`pugliese`?`, e il forno a legna è quello tradizionale`:``}.</p>`:``}
-  ${ovenModelHtml()}<div class="opts small">${Object.entries(OVENS).filter(([k,o])=>o.cats.includes(catOf(state.style))&&(!STYLES[state.style].ovens||STYLES[state.style].ovens.includes(k))).map(([k,o])=>opt(`oven`,k,k===state.oven,ART.oven(k),`<b>${o.name}</b>${o.sub?`<span class="ox">${o.sub}</span>`:``}<span class="ox">fino a ${o.maxT} °C</span>`)).join(``)}</div>`;
+  ${ovenModelHtml()}<div class="opts small">${Object.entries(OVENS).filter(([k,o])=>o.cats.includes(catOf(state.style))&&(!STYLES[state.style].ovens||STYLES[state.style].ovens.includes(k))).map(([k,o])=>opt(`oven`,k,k===state.oven,ART.oven(k),`<b>${o.name}</b>${o.sub?`<span class="ox">${o.sub}</span>`:``}<span class="ox">fino a ${o.maxT} °C</span>`)).join(``)}</div><div id="oven-tog">${ovenTogHtml()}</div>`;
 }
 function pgMixer(){
   return `<div class="opts two">${opt(`mixer`,`false`,!state.mixer,ART.mixer(false),`<b>A mano</b><span class="od">Bastano una ciotola e 10 minuti di pazienza.</span>`)}${opt(`mixer`,`true`,state.mixer,ART.mixer(true),`<b>Con l'impastatrice</b><span class="od">Più comodo con gli impasti molto idratati.</span>`)}</div>`;
@@ -5052,8 +5168,8 @@ function renderResults(){
   if($(`#view-new`).hidden) return;
   if(ui.page===LAST){ renderOut(); return; }
   const pl=$(`#plans`); if(pl) pl.innerHTML=plansHtml();
-  // pagina Quando: si ridisegnano solo le parti calcolate, non i campi in cui si sta scrivendo
-  for(const [id,fn] of [[`when-warn`,warnHtml],[`dinner-chips`,dinnerChips],[`when-sub`,whenSubHtml],[`ready-opts`,readyOptsHtml],[`when-checks`,checksHtml]]){ const el=$(`#`+id); if(el) el.innerHTML=fn(); }
+  // pagina Quando e Forno: si ridisegnano solo le parti calcolate, non i campi in cui si sta scrivendo
+  for(const [id,fn] of [[`when-warn`,warnHtml],[`dinner-chips`,dinnerChips],[`when-sub`,whenSubHtml],[`ready-opts`,readyOptsHtml],[`when-checks`,checksHtml],[`bake-tog`,bakeTogetherHtml],[`oven-tog`,ovenTogHtml]]){ const el=$(`#`+id); if(el) el.innerHTML=fn(); }
   renderLive(); renderNav();
 }
 function go(i){
@@ -5130,7 +5246,7 @@ function renderOut(){
       ${mid?`<details class="panel"><summary><h3>Dosi di riferimento <small>già nell’impasto</small></h3></summary><p class="why" style="margin-top:0">Gli ingredienti sono già nel tuo impasto: queste sono le dosi che l’app avrebbe usato, utili per confrontarle con le tue o per la prossima volta.</p>`:`<div class="panel"><h3>Ingredienti</h3>`}
         <table class="ing"><tbody>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join(``)}</tbody></table>
         ${pl.pref?prefIngredientsHtml(I,pl)+prefermentAdvice():``}
-        <p class="why">${pl.pref?.actual?`Lievito già presente nel preparato, conservato senza ricalcolarlo. Durata dei passaggi rimanenti: `:pl.pref?`Dose di lievito riferita ${pl.pref.warm?`alle ${fmtDur(pl.pref.hours)} della biga a ${pl.pref.temp} °C e alle ${fmtDur(pl.pref.cold)} in frigo`:`alle ${pl.pref.long?`${fmtDur(pl.pref.cold)} in frigo e alle `:``}${fmtDur(pl.pref.hours)} di maturazione del prefermento a ${pl.pref.temp} °C`}${pl.pref.addYp>0?`, più una piccola aggiunta al rimpasto calcolata per le fasi successive`:`; nessuna aggiunta nell’impasto finale`}. Durata totale del percorso: `:`Dose di lievito calcolata per `}${fmtDur(pl.total)}${pl.pref?``:` di lievitazione`}${pl.fridgeH?`, di cui ${fmtDur(pl.fridgeH)} in frigo a ${state.fridge} °C`:``}, con ${state.room} °C in casa. Il peso include un 2% in più per le perdite.${bread?` Tempi in forno: ${pl.bk.batches>1?`${pl.bk.batches} infornate da `:``}${pl.bk.per} minuti, poi ${fmtDur(pl.bk.cool)} di raffreddamento.`:``}</p>
+        <p class="why">${pl.pref?.actual?`Lievito già presente nel preparato, conservato senza ricalcolarlo. Durata dei passaggi rimanenti: `:pl.pref?`Dose di lievito riferita ${pl.pref.warm?`alle ${fmtDur(pl.pref.hours)} della biga a ${pl.pref.temp} °C e alle ${fmtDur(pl.pref.cold)} in frigo`:`alle ${pl.pref.long?`${fmtDur(pl.pref.cold)} in frigo e alle `:``}${fmtDur(pl.pref.hours)} di maturazione del prefermento a ${pl.pref.temp} °C`}${pl.pref.addYp>0?`, più una piccola aggiunta al rimpasto calcolata per le fasi successive`:`; nessuna aggiunta nell’impasto finale`}. Durata totale del percorso: `:`Dose di lievito calcolata per `}${fmtDur(pl.total)}${pl.pref?``:` di lievitazione`}${pl.fridgeH?`, di cui ${fmtDur(pl.fridgeH)} in frigo a ${state.fridge} °C`:``}, con ${state.room} °C in casa. Il peso include un 2% in più per le perdite.${bread?` Tempi in forno: ${pl.bk.batches>1?`${pl.bk.batches} infornate da `:``}${pl.bk.per} minuti, poi ${fmtDur(pl.bk.cool)} di raffreddamento.`:teglia&&I.n>1?` Tempi in forno: ${pl.bk.batches>1?`${pl.bk.batches} infornate da ${pl.bk.per} minuti (${fmtDur(pl.bk.total/60)} in tutto)`:`${I.n} teglie insieme in circa ${pl.bk.per} minuti`}.`:``}</p>
       ${mid?`</details>`:`</div>
       <details class="panel ready" id="ready-panel" open><summary><h3>Prima di partire <small id="ready-count">${readyCountText(R)}</small></h3></summary>${readyHtml(R)}</details>`}
       <div class="panel"><h3>Cosa aspettarti</h3><p class="why" style="margin-top:0">${outlook()}</p>${pc(exp)}</div>
@@ -5158,6 +5274,7 @@ function cfgNow(){ return {...prefConfig(state),style:state.style,flour:state.fl
 /* Cambiando stile si può passare dalla pizza al pane e viceversa: farina, forno, metodo e quantità
    si adattano alla nuova categoria. Tra due pani si passa alla farina consigliata per quel pane. */
 function switchStyle(v){
+  state.bakeTogether=null;
   const a=catOf(state.style), b=catOf(v), S=STYLES[v];
   if(b!==`pizza`){
     state.flour=S.flour;
@@ -5372,6 +5489,8 @@ document.addEventListener(`click`,e=>{
   }
   if(e.target.id===`pg-next`){ go(ui.page+1); return; }
   if(e.target.id===`pg-back`){ go(ui.page-1); return; }
+  const bt=e.target.closest(`[data-bake-tog]`);
+  if(bt){ state.bakeTogether=bt.dataset.bakeTog===`1`; renderResults(); rememberForm(); return; }
   const st=e.target.closest(`[data-step]`);
   if(st){ state.n=clamp(state.n+Number(st.dataset.step),1,30); $(`#n-out`).textContent=state.n; $(`#pizzas`).innerHTML=(isBun()?ART.miniBun():isBread()?ART.miniBread():ART.mini()).repeat(Math.min(state.n,16)); renderResults(); rememberForm(); return; }
   const dq=e.target.closest(`[data-dinner-at]`);
