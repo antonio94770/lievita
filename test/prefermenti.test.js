@@ -148,7 +148,7 @@ test('prefermenti: istruzioni, calendario, cucina e riepilogo riportano le due f
     assert.equal(r.steps.find(s=>s.key==='maturazione').hands,false);
     const final=r.steps.find(s=>s.key==='impasto');
     assert.match(final.body,method==='biga'?/Non aggiungere altro lievito/:/Aggiungi anche <b>[\d,]+ g<\/b> di lievito/);
-    assert.match(final.body,/Usa acqua a circa <b>\d+ °C<\/b>/);
+    assert.match(final.body,/Usa acqua <b>[^<]+<\/b> \(se hai un termometro, circa <b>\d+ °C<\/b>/);
     assert.ok(!final.body.includes('null'));
     a.run('renderOut(); openCook();');
     assert.match(a.element('#out').innerHTML,/Come dividere le dosi/);

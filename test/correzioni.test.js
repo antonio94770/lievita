@@ -155,12 +155,12 @@ test(`avvisi: idratazione e olio scelti dall'utente non vengono descritti come a
   assert.match(s.W.map(w => w.t).join(` `), /Idratazione abbassata/);
 });
 
-test(`bun: per pochi grammi di uova si sbatte un uovo e se ne pesa una parte`, () => {
+test(`bun: per dosi piccole di uova si usa 1 tuorlo invece di pesare un uovo sbattuto`, () => {
   const a = app();
   const r = setup(a, `bun`, `state.n=1; state.over={ball:50}`);
   const t = r.steps.map(s => s.body).join(` `);
-  assert.doesNotMatch(t, /di uova sbattute \(circa 1 uovo\)/);
-  assert.match(t, /sbatti 1 uovo e pesane solo questa parte/);
+  assert.doesNotMatch(t, /di uova sbattute|pesane solo questa parte/);
+  assert.match(t, /<b>1 tuorlo<\/b>/);
 });
 
 test(`smash: i panini per teglia stanno nella teglia con la distanza indicata`, () => {

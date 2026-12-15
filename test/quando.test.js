@@ -243,3 +243,79 @@ test(`pane per domani a pranzo: si forma la sera e passa la notte in frigo nel c
   const cena = a.run(`__t=${day0.getTime() + 9 * H}; state.dinner=new Date(${lunch + 6.5 * H}); state.plan='h24'; R=compute(); R.pl.phases.map(p=>p[0])`);
   assert.deepEqual(Array.from(cena), [`impasto`, `puntata`, `frigo`, `formatura`, `appretto`, `frigobreve`]);
 });
+
+test(`orari d'ufficio: in "So per quando mi serve" si scelgono inizio (giorno/ora) e disponibilità del giorno della cena`, () => {
+  const a = app();
+  const day0 = new Date(NOW); day0.setHours(0, 0, 0, 0);
+  const now14 = day0.getTime() + 14 * H;                // oggi alle 14:00
+  const start1830 = day0.getTime() + 18.5 * H;          // oggi alle 18:30 (fine ufficio)
+  const tomorrow20 = day0.getTime() + 24 * H + 20 * H;  // domani alle 20:00
+  const tomorrow17 = day0.getTime() + 24 * H + 17 * H;  // domani alle 17:00
+
+  // 1. Pizza domani alle 20: inizio da oggi alle 18:30, domani libero dalle 17:00 -> 24 ore funziona, giornata no, nessun blocco
+  setup(a, `contemporanea`, `state.room=20; state.fridge=4; state.oven='casa_acciaio';`);
+  a.run(`__t=${now14}; state.dinner=new Date(${tomorrow20}); state.prepMode='after'; state.prepFrom=${start1830}; state.dayFrom='17:00'; R=compute();`);
+  assert.equal(a.run(`timeBlock()`), null, `h24 funziona quindi la pagina non va bloccata`);
+  assert.equal(a.run(`R.plans.giornata.ok`), false, `dalle 17 alle 20 non ci sta la giornata`);
+  assert.equal(a.run(`R.pk`), `h24`);
+  assert.ok(a.run(`R.pl.begin`) >= start1830, `nessun passaggio prima delle 18:30 di oggi`);
+  // tutti i passaggi attivi del giorno della pizza sono >= domani alle 17:00
+  const pizzaSteps = a.run(`R.steps.filter(s=>s.hands && new Date(s.start).toDateString()===new Date(${tomorrow20}).toDateString())`);
+  assert.ok(pizzaSteps.length > 0);
+  for (const s of pizzaSteps) assert.ok(s.start >= tomorrow17, `${s.key} alle ${new Date(s.start).toTimeString()}`);
+  assert.match(a.run(`R.pl.shiftNote`), /17:00/);
+
+  // 2. Domani libero solo dalle 18:30 con pizza alle 20:00 -> troppo poco per 2h di appretto freddo, avviso chiaro
+  a.run(`state.dayFrom='18:30'; R=compute();`);
+  assert.equal(a.run(`R.plans.h24.ok`), false);
+  assert.match(a.run(`R.plans.h24.reason`), /18:30/);
+  assert.match(a.run(`timeBlock()`), /18:30/);
+
+  // 3. Pagnotta in pentola domani alle 20:00 con rientro alle 16:30 -> preheat alle 16:19 bloccato con orario consigliato; alle 20:30 passa a shapedNight!
+  setup(a, `pagnotta`, `state.oven='pentola'; state.n=1; state.room=20; state.fridge=4;`);
+  a.run(`__t=${now14}; state.dinner=new Date(${tomorrow20}); state.prepMode='after'; state.prepFrom=${start1830}; state.dayFrom='16:30'; state.plan='h24'; R=compute();`);
+  assert.equal(a.run(`R.plans.h24.ok`), false);
+  assert.match(a.run(`R.plans.h24.reason`), /accendere il forno/);
+  a.run(`state.dinner=new Date(${tomorrow20 + 0.5 * H}); R=compute();`);
+  assert.equal(a.run(`R.pk`), `h24`, a.run(`R.plans.h24.reason`));
+  assert.ok(a.run(`R.pl.shapedNight`), `usa la notte nel cestino per evitare formatura nel pomeriggio`);
+  assert.ok(a.run(`R.pl.begin`) >= start1830);
+  const breadDay2 = a.run(`R.steps.filter(s=>s.hands && new Date(s.start).toDateString()===new Date(${tomorrow20}).toDateString())`);
+  assert.ok(breadDay2.length > 0);
+  for (const s of breadDay2) assert.ok(s.start >= day0.getTime() + 24 * H + 16.5 * H, `${s.key}`);
+
+  // 4. Burger bun domani alle 20:30: inizio oggi dalle 18:30, domani dalle 17:00 -> funziona
+  setup(a, `bun`, `state.room=20; state.fridge=4;`);
+  a.run(`__t=${now14}; state.dinner=new Date(${tomorrow20 + 0.5 * H}); state.prepMode='after'; state.prepFrom=${start1830}; state.dayFrom='17:00'; state.plan='h24'; R=compute();`);
+  assert.equal(a.run(`R.pk`), `h24`, a.run(`R.plans.h24.reason`));
+  assert.ok(a.run(`R.pl.begin`) >= start1830);
+  const bunDay2 = a.run(`R.steps.filter(s=>s.hands && new Date(s.start).toDateString()===new Date(${tomorrow20}).toDateString())`);
+  for (const s of bunDay2) assert.ok(s.start >= tomorrow17, `${s.key}`);
+
+  // 5. Dopodomani sera (48 ore): posso decidere di partire domani alle 18:30
+  const afterTom20 = tomorrow20 + 24 * H, tom1830 = start1830 + 24 * H;
+  setup(a, `contemporanea`, `state.room=20; state.fridge=4;`);
+  a.run(`__t=${now14}; state.dinner=new Date(${afterTom20}); state.prepMode='after'; state.prepFrom=${tom1830}; state.dayFrom=null; R=compute();`);
+  assert.equal(a.run(`R.pk`), `h24`);
+  assert.ok(a.run(`R.pl.begin`) >= tom1830);
+
+  // 6. UI pagina Quando: con cena domani compaiono 3 scelte di inizio, input datetime-local e spunta giorno della cena
+  setup(a, `contemporanea`, `state.room=20; state.fridge=4;`);
+  a.run(`__t=${now14}; state.dinner=new Date(${tomorrow20}); state.prepMode='plan'; state.dayFrom=null; applyChange({k:'prepMode',v:'after'}); R=compute();`);
+  assert.equal(new Date(a.run(`state.prepFrom`)).getHours(), 18, `default alle 18:00 se è prima delle 18`);
+  const html1 = a.run(`whenAvail()`);
+  assert.match(html1, /data-val="after"/);
+  assert.match(html1, /id="prep-from"/);
+  assert.match(html1, /id="day-from-on"/);
+  assert.doesNotMatch(html1, /id="day-from"/);
+  a.run(`state.dayFrom='17:30'; R=compute();`);
+  const html2 = a.run(`whenAvail()`);
+  assert.match(html2, /id="day-from"/);
+  // se la cena è oggi, niente spunta del giorno dopo
+  a.run(`state.dinner=new Date(${day0.getTime() + 21 * H}); state.prepMode='plan'; R=compute();`);
+  assert.doesNotMatch(a.run(`whenAvail()`), /id="day-from-on"/);
+  // persistenza: restoreForm con prepFrom passato torna a plan, dayFrom resta
+  a.run(`restoreForm({prepMode:'after',prepFrom:${now14 - H},dayFrom:'17:30'});`);
+  assert.equal(a.run(`state.prepMode`), `plan`);
+  assert.equal(a.run(`state.dayFrom`), `17:30`);
+});

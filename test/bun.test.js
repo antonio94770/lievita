@@ -351,7 +351,7 @@ test(`bun: con poco latte libero la temperatura passa al tangzhong (tiepido) o a
   // casa molto calda con l'impastatrice: latte, uova e tangzhong freddi di frigo
   const c = bun(a, `brioche`, `state.room=28; state.mixer=true; state.plan='giornata'; state.dinner.setHours(18,0,0,0);`);
   assert.ok(c.I.coldExtras && c.I.waterT === 4);
-  assert.match(c.steps.find(s => s.key === `impasto`).body, /uova sbattute[^,]*fredde di frigo/);
+  assert.match(c.steps.find(s => s.key === `impasto`).body, /(uov[oa]|tuorl)[^,]*fredd[ioe] di frigo/);
   assert.match(c.steps.find(s => s.key === `tangzhong`).body, /Stendilo su un piatto[^]*mettilo in frigo/);
   // a 28 °C a mano basta il latte freddo: uova e tangzhong restano a temperatura di casa
   const m = bun(a, `bun`, `state.room=28; state.mixer=false; state.plan='giornata'; state.dinner.setHours(18,0,0,0);`);
@@ -479,20 +479,23 @@ test(`bun: varianti di liquido (latte, 50/50, solo acqua, bevanda vegetale) rego
   assert.equal(oa.plans.h24.ok, true);
 });
 
-test(`bun: scelta e confronto varianti nelle pagine Cosa e Ingredienti, conferma, reset e differenze`, () => {
+test(`bun: scelta e confronto varianti nella pagina Ingredienti (senza duplicati in Cosa), conferma, reset e differenze`, () => {
   const a = app();
-  // pagina Cosa: Potato roll presente, selettore liquidi e sesamo direttamente nella scelta, più tabella confronto
+  // pagina Cosa: Potato roll presente, sesamo e tabella confronto, ma NIENTE selettore liquidi duplicato
   bun(a, `potato_roll`, `state.room=20;`);
   a.run(`ui.page=PG.cosa; renderAll();`);
   const p0 = a.element(`#page`).innerHTML;
   assert.match(p0, /data-val="potato_roll"/);
-  assert.match(p0, /Che liquido usi\?/);
-  for (const k of [`latte`, `misto`, `acqua`, `vegetale`]) assert.match(p0, new RegExp(`data-bun-liq="${k}"`));
+  assert.doesNotMatch(p0, /Che liquido usi\?/);
+  assert.doesNotMatch(p0, /data-bun-liq=/);
   assert.match(p0, /Vuoi i semi di sesamo sopra\?/);
   assert.match(p0, /data-bun-sesame="true"/);
   assert.match(p0, /data-bun-sesame="false"/);
   assert.match(p0, /Non vuoi usare il latte al 100%/);
   assert.match(p0, /Bevanda vegetale/);
+  // nel piano, "Le tue scelte -> Liquidi" porta alla pagina Ingredienti (PG.ingr)
+  a.run(`ui.page=LAST; renderAll();`);
+  assert.match(a.element(`#out`).innerHTML, new RegExp(`<span>Liquidi<\\/span><b>[^<]+<button[^>]*data-page="${a.run(`PG.ingr`)}"`));
   // sesamo: potato_roll parte liscio (niente sesamo nella spesa né nei passaggi); attivandolo compare ovunque
   assert.equal(a.run(`R.P.sesame`), false);
   assert.ok(!a.run(`readyList(R).buy`).some(x => x.id === `sesamo`));
@@ -555,4 +558,63 @@ test(`bun: scelta e confronto varianti nelle pagine Cosa e Ingredienti, conferma
   assert.equal(a.run(`howVideo('tangzhong',howCtx()).id`), `RegGCKDQ6xs`);
   bun(a, `bun`, `state.over={liq:'latte',tz:true};`);
   assert.equal(a.run(`howVideo('tangzhong',howCtx()).id`), `C2q4j7qp6vk`);
+});
+
+test(`temperature pratiche per acqua e latte: fasce da cucina senza gradi scomodi e termometro facoltativo`, () => {
+  const a = app();
+  // bun h24 impastatrice a 22 °C: waterT = 15 °C -> fascia pratica "fresco", niente "a circa 15 °C" in tabella né "mescola latte freddo e scaldato"
+  const b15 = bun(a, `bun`, `state.room=22; state.fridge=4; state.mixer=true; state.plan='h24';`);
+  assert.equal(b15.I.waterT, 15);
+  a.run(`ui.page=LAST; renderAll();`);
+  const out = a.element(`#out`).innerHTML;
+  assert.match(out, /fresco \(dal frigo o tolto 20 min prima\)/);
+  assert.doesNotMatch(out, /a circa 15 °C/);
+  const pes = b15.steps.find(s => s.key === `pesata`).body;
+  assert.match(pes, /direttamente dal frigo oppure tolto 20–30 minuti prima/);
+  assert.match(pes, /se hai un termometro, sui 15 °C/);
+  assert.doesNotMatch(pes, /mescola latte freddo e scaldato/);
+  const tool = a.run(`readyList(R).tools.find(t=>t.id==='termometro')`);
+  assert.match(tool.note, /facoltativo/);
+  // 50/50 misto a 24 °C (waterT = 14 °C): accordo al plurale e latte di frigo + acqua di rubinetto
+  const m14 = bun(a, `potato_roll`, `state.room=24; state.fridge=4; state.mixer=true; state.plan='giornata';`);
+  assert.ok(m14.I.waterT >= 12 && m14.I.waterT <= 16, `${m14.I.waterT}`);
+  const pesM = m14.steps.find(s => s.key === `pesata`).body;
+  assert.match(pesM, /pesali per ultimi/);
+  assert.match(pesM, /latte di frigo e acqua fresca di rubinetto/);
+  // acqua pizza nelle 4 fasce: fredda di frigo (<=11), fresca di rubinetto (12-16), a temperatura di casa (17-25), tiepida (>=26)
+  assert.equal(a.run(`liqTempBand(8).short`), `fredda di frigo`);
+  assert.equal(a.run(`liqTempBand(14).short`), `fresca di rubinetto`);
+  assert.equal(a.run(`liqTempBand(20).short`), `a temperatura di casa`);
+  assert.equal(a.run(`liqTempBand(28).short`), `tiepida`);
+});
+
+test(`uova nei bun: a pezzi (uova intere e tuorli), mai a grammi da pesare`, () => {
+  const a = app();
+  // combinazioni più vicine: 1 tuorlo (20 g), 1 uovo intero (55 g), 1 uovo + 1 tuorlo (75 g), 2 uova intere (110 g)
+  assert.equal(a.run(`eggWords(eggPlan(20)).label`), `1 tuorlo`);
+  assert.equal(a.run(`eggWords(eggPlan(48)).label`), `1 uovo intero`);
+  assert.equal(a.run(`eggWords(eggPlan(73)).label`), `1 uovo intero + 1 tuorlo`);
+  assert.equal(a.run(`eggWords(eggPlan(105)).label`), `2 uova intere`);
+  // 6 smash (26 g teorici) -> 1 tuorlo, senza chiedere di pesare uova sbattute
+  const sm = bun(a, `smash`, `state.n=6; state.room=20;`);
+  assert.equal(sm.I.eggParts.whole, 0);
+  assert.equal(sm.I.eggParts.yolks, 1);
+  a.run(`ui.page=LAST; renderAll();`);
+  const outS = a.element(`#out`).innerHTML;
+  assert.match(outS, /<td>1 tuorlo<\/td>/);
+  assert.doesNotMatch(outS, /uova sbattute|da un uovo sbattuto/i);
+  assert.match(sm.steps.find(s => s.key === `pesata`).body, /<b>1 tuorlo<\/b>/);
+  assert.match(sm.steps.find(s => s.key === `impasto`).body, /<b>1 tuorlo<\/b>/);
+  // 6 bun Malati di Pizza (168 g -> ~73 g) -> 1 uovo intero + 1 tuorlo
+  const mp = bun(a, `bun`, `state.n=6; state.over.ball=168; state.room=20;`);
+  assert.equal(mp.I.eggParts.whole, 1);
+  assert.equal(mp.I.eggParts.yolks, 1);
+  a.run(`ui.page=LAST; renderAll();`);
+  assert.match(a.element(`#out`).innerHTML, /<td>1 uovo intero \+ 1 tuorlo<\/td>/);
+  assert.equal(a.run(`readyList(R).buy.find(x=>x.id==='uova').qty`), `3`);
+  // 8 brioche (~105 g) -> 2 uova intere
+  const br = bun(a, `brioche`, `state.n=8; state.room=20;`);
+  assert.equal(br.I.eggParts.whole, 2);
+  assert.equal(br.I.eggParts.yolks, 0);
+  assert.match(br.steps.find(s => s.key === `pesata`).body, /<b>2 uova intere<\/b>/);
 });

@@ -1462,7 +1462,7 @@ const STEP_NAMES = {tangzhong:`Prepara il tangzhong`,patate:`Lessa le patate`,pe
 
 const state = {
   method:`diretto`, prefPct:50, prefTemp:18, prefHours:18, prefFridge:0, prefOut:0, prefAdd:false, prefKind:`corta`,
-  prepMode:`plan`, prepClock:`08:00`, prepFrom:0, startedYeast:null, startedPhase:`impasto`, startedBulk:false, startedRise:null, startedFeel:null, nightOk:false, warm:false, batch:{flour:0,water:0,yeast:0,started:0,cold:0},
+  prepMode:`plan`, prepClock:`08:00`, prepFrom:0, dayFrom:null, startedYeast:null, startedPhase:`impasto`, startedBulk:false, startedRise:null, startedFeel:null, nightOk:false, warm:false, batch:{flour:0,water:0,yeast:0,started:0,cold:0},
   style:`contemporanea`, flour:`media`, flourMix:null, flourProd:null, flourProt:null, flourT:null, oven:`casa_acciaio`, ovenModel:null, plan:null, yeast:`fresco`, mixer:false,
   over:{}, notes:{},
   n:4, tw:30, th:40, tn:1, bakeTogether:null, room:20, fridge:4,
@@ -1880,7 +1880,7 @@ function buildMidPlan(P,cfg,now){
 }
 function preparationWindow(cfg,now){
   const mode=cfg.prepMode||`plan`;
-  if(![`plan`,`now`,`from`,`day`,`existing`,`started`].includes(mode)) return {ok:false,reason:`Scegli quando puoi iniziare la preparazione.`};
+  if(![`plan`,`now`,`from`,`after`,`day`,`existing`,`started`].includes(mode)) return {ok:false,reason:`Scegli quando puoi iniziare la preparazione.`};
   if(mode===`started`&&midPhase(cfg)){
     const t=Number(cfg.prepFrom), X=midPhase(cfg), mx=midMaxH(X);
     if(!Number.isFinite(t)||t<=0) return {ok:false,reason:`Indica da quando l’impasto è a questo punto.`};
@@ -1897,12 +1897,23 @@ function preparationWindow(cfg,now){
     return {ok:true,start:t};
   }
   // da un'ora precisa, anche nei giorni prima (se è già passata, da adesso)
-  if(mode===`from`) return {ok:true,start:Math.max(now,Number(cfg.prepFrom)||0)};
+  if(mode===`from`||mode===`after`) return {ok:true,start:Math.max(now,Number(cfg.prepFrom)||0)};
   if(mode!==`day`) return {ok:true,start:now};
   const match=/^(\d{2}):(\d{2})$/.exec(cfg.prepClock||`08:00`);
   if(!match||+match[1]>23||+match[2]>59) return {ok:false,reason:`Inserisci un’ora valida da cui puoi iniziare, il giorno stesso.`};
   const d=new Date(state.dinner); d.setHours(+match[1],+match[2],0,0);
   return {ok:true,start:Math.max(now,d.getTime())};
+}
+/* Ora da cui l'utente è disponibile il giorno della cena (es. rientro dall'ufficio): nessun passaggio attivo prima.
+   Vale solo con cena in un giorno futuro e modalità plan/after (con "day" comanda già prepClock). */
+function dinnerDayStart(cfg,realNow){
+  const mode=cfg.prepMode||`plan`;
+  if(!cfg.dayFrom||![`plan`,`after`].includes(mode)) return null;
+  if(new Date(state.dinner).toDateString()===new Date(realNow).toDateString()) return null;
+  const m=/^(\d{2}):(\d{2})$/.exec(cfg.dayFrom);
+  if(!m||+m[1]>23||+m[2]>59) return null;
+  const d=new Date(state.dinner); d.setHours(+m[1],+m[2],0,0);
+  return d.getTime();
 }
 /* --- da un'ora d'inizio a quando può essere pronto ---
    Per ogni lievitazione cerca, a passi di 15 minuti, l'ora più vicina in cui il percorso si può fare partendo
@@ -2150,24 +2161,33 @@ function buildBreadPlan(pk,P,cfg,now,realNow){
   // pagnotte: dopo l'appretto un po' di frigo nel cestino. Freddo l'impasto è più sodo: si capovolge senza
   // allargarsi e si incide con un taglio netto (Zambelli, video del 2023: 2 ore). Da provare in cucina, vedi docs/pane.md
   const chill=!bun&&S.shape===`boule`?CHILL_H:0;
-  const fromMode=cfg.prepMode===`from`||cfg.prepMode===`now`;
+  const fromMode=cfg.prepMode===`from`||cfg.prepMode===`now`||cfg.prepMode===`after`;
+  const dayResume=dinnerDayStart(cfg,realNow);
+  const beforeLbl=now>realNow+MIN?`prima di quando puoi iniziare (${when(now)})`:`che è già passato`;
+  const startLbl=now>realNow+MIN?`partendo ${when(now)}`:`partendo adesso`;
   // ho già iniziato: l'impasto è partito all'ora indicata, e il piano parte da lì (vedi startedAt)
   const anchor=startedAt(cfg);
   if(anchor!=null) now=anchor-lead*H;
   let phases=null, shiftNote=null, A, isShapedNight=false, lsFlag=false;
   if(pk===`giornata`){
-    const avail=(stesStart-now)/H-lead;
+    const gNow=dayResume!=null&&anchor==null?Math.max(now,dayResume):now;
+    const avail=(stesStart-gNow)/H-lead;
     // con poco tempo, se l'utente ha un posto caldo, la prima lievitazione si fa lì (vedi warmSplit)
     const wMin=state.warm&&!bun?warmMin(room,bk,S,P):null;
     if(avail<3&&!(wMin!=null&&avail>=wMin)){
       if(tFirst<=realNow) return {ok:false,pk,short:true,reason:`L'orario scelto è già passato.`};
       const need=wMin??3;
-      const earliest=Math.ceil((now+(need+lead)*H+(tFirst-stesStart))/(15*MIN))*15*MIN;
+      const earliest=Math.ceil((gNow+(need+lead)*H+(tFirst-stesStart))/(15*MIN))*15*MIN;
       return {ok:false,pk,short:true,earliest,reason:`Non c'è abbastanza tempo: ${wMin!=null?`anche con la prima lievitazione al caldo l'impasto ha bisogno di almeno ${fmtDur(need)} prima della cottura`:`l'impasto deve lievitare almeno 3 ore`}${leadTxt}, poi servono cottura e raffreddamento. ${bun?`I panini possono essere pronti`:`Il pane può essere pronto`} al più presto ${when(earliest)}.`};
+    }
+    const preAt=stesStart-bk.preheat*MIN;
+    if(dayResume!=null&&preAt<dayResume){
+      const ear=Math.ceil((dayResume+bk.preheat*MIN+(tFirst-stesStart))/(15*MIN))*15*MIN;
+      return {ok:false,pk,short:true,earliest:ear,reason:`Per avere ${bun?`i panini pronti`:`il pane pronto`} ${when(tFirst)} dovresti accendere il forno alle ${hm(preAt)}, prima di quando sei disponibile (${hm(dayResume)}). Sposta l'orario almeno ${when(ear)} oppure anticipa quando sei disponibile.`};
     }
     if(avail<3){
       const G=anchor==null?Math.floor(avail*4)/4:avail, start=stesStart-G*H-lead*H, fn=anchor!=null?null:firstNight(start,coolStart);
-      if(fn!==null&&start>now) return {ok:false,pk,reason:`In giornata ${nightAt(start)?`dovresti iniziare di notte, ${when(start)}`:`alcuni passaggi cadrebbero di notte (dalle ${hm(fn)})`}. Scegli la notte in frigo oppure un orario più tardi.`};
+      if(fn!==null&&start>gNow) return {ok:false,pk,reason:`In giornata ${nightAt(start)?`dovresti iniziare di notte, ${when(start)}`:`alcuni passaggi cadrebbero di notte (dalle ${hm(fn)})`}. Scegli la notte in frigo oppure un orario più tardi.`};
       phases=warmSplit(G,room,bk,S,P); A=phases[3][1];
     } else {
     // i bun sono impasti piccoli e ricchi: in giornata al massimo 4 ore, come le ricette raccolte (2,5–5 ore)
@@ -2183,7 +2203,7 @@ function buildBreadPlan(pk,P,cfg,now,realNow){
       const morning=(new Date(fn).getHours()>=23 ? at(fn,7,1) : at(fn,7))+30*MIN;
       const G2=(stesStart-morning)/H-lead;
       if(G2>=3) G=Math.min(G2,bun?4:8);
-      else if(start>now&&!(fromMode&&nightAt(now)&&nightAt(start))) return {ok:false,pk,reason:`In giornata ${nightAt(start)?`dovresti iniziare di notte, ${when(start)}`:`alcuni passaggi cadrebbero di notte (dalle ${hm(fn)})`}${stesStart>=morning?`: dalle 7:30 non c'è tempo per farlo lievitare almeno 3 ore`:``}. Scegli la notte in frigo oppure un altro orario.`};
+      else if(start>gNow&&!(fromMode&&nightAt(gNow)&&nightAt(start))) return {ok:false,pk,reason:`In giornata ${nightAt(start)?`dovresti iniziare di notte, ${when(start)}`:`alcuni passaggi cadrebbero di notte (dalle ${hm(fn)})`}${stesStart>=morning?`: dalle 7:30 non c'è tempo per farlo lievitare almeno 3 ore`:``}. Scegli la notte in frigo oppure un altro orario.`};
     }
     if(anchor==null) G=Math.floor(G*4)/4;
     // il frigo breve solo se a temperatura di casa restano almeno 3 ore
@@ -2201,7 +2221,7 @@ function buildBreadPlan(pk,P,cfg,now,realNow){
     if(bun&&heq0<BUN_REF_HEQ-1e-9&&yeastPct(heq0)*(S.yeastK||2)>BUN_YCAP){
       const f=(BUN_REF_HEQ/(P.F.ferm||1)/fT(room)-M-sh)/(B+A), G2=M+sh+(B+A)*f;
       const s2=stesStart-G2*H-lead*H;
-      if(G2>6||s2<now||anchor!=null||firstNight(s2,coolStart)!==null) return {ok:false,pk,reason:`A ${room} °C l'impasto dei panini cresce piano: anche con il massimo di lievito (${num(BUN_YCAP)}%) servirebbero circa ${fmtDur(Math.ceil(G2*4)/4+lead)} prima della cottura${G2>6?``:`, e non ci stanno prima dell'orario scelto senza lavorare di notte`}. Scegli la notte in frigo, un orario più tardi, oppure fai lievitare in un punto più caldo (il forno spento con la luce accesa) e indica quella temperatura.`};
+      if(G2>6||s2<gNow||anchor!=null||firstNight(s2,coolStart)!==null) return {ok:false,pk,reason:`A ${room} °C l'impasto dei panini cresce piano: anche con il massimo di lievito (${num(BUN_YCAP)}%) servirebbero circa ${fmtDur(Math.ceil(G2*4)/4+lead)} prima della cottura${G2>6?``:`, e non ci stanno prima dell'orario scelto senza lavorare di notte`}. Scegli la notte in frigo, un orario più tardi, oppure fai lievitare in un punto più caldo (il forno spento con la luce accesa) e indica quella temperatura.`};
       B=q(B*f); A=q(G2-M-sh-B);
       phases=[[`impasto`,M,room],[`puntata`,B,room],[`formatura`,sh,room],[`appretto`,A,room]];
     }
@@ -2213,18 +2233,40 @@ function buildBreadPlan(pk,P,cfg,now,realNow){
       const rd=rawDairy.length>1?rawDairy.slice(0,-1).join(`, `)+` e `+rawDairy[rawDairy.length-1]:rawDairy[0];
       return {ok:false,pk,reason:`I panini con ${rd} passano la notte in frigo crudi: serve un frigo a 5 °C o meno, misurato con un termometro sul ripiano centrale. A ${num(fr)} °C scegli la lievitazione in giornata, oppure abbassa la temperatura del frigo.`};
     }
+    if(dayResume!=null){
+      const preAt=stesStart-bk.preheat*MIN;
+      if(preAt<dayResume){
+        const ear=Math.ceil((dayResume+bk.preheat*MIN+(tFirst-stesStart))/(15*MIN))*15*MIN;
+        return {ok:false,pk,reason:`Per avere ${bun?`i panini pronti`:`il pane pronto`} ${when(tFirst)} dovresti accendere il forno alle ${hm(preAt)}, prima di quando sei disponibile (${hm(dayResume)}). Sposta l'orario almeno ${when(ear)} oppure anticipa quando sei disponibile.`};
+      }
+    }
     const B0=bun?1:pieghe?2:1.5, pre=M+B0;
     let B=B0;
     // il pane formato con l'impasto freddo ci mette di più; i panini piccoli si scaldano prima
-    A=bun?clamp(q(2.5/fT(room)),1.5,3.5):clamp(q(3.5/fT(room)),2.5,5);
+    const A0=bun?clamp(q(2.5/fT(room)),1.5,3.5):clamp(q(3.5/fT(room)),2.5,5);
+    A=A0;
     const bulkStart=mix=>mix-lead*H;
     // partendo tardi basta una notte in frigo di almeno 8 ore; la puntata con le pieghe può scendere di mezz'ora,
     // e se non basta il pane va in forno senza il frigo breve nel cestino: quell'ora e mezza passa alla notte in frigo
     const lo={floor:8,preMin:M+Math.max(1,B0-.5),bulk:B0};
-    let mix, Fh, fail=null, ch=chill;
+    let mix, Fh, fail=null, ch=chill, dayNote=null;
     for(const c of chill?[chill,0]:[0]){
-      const Fh0=24-pre-sh-A-c;
-      ch=c; fail=null; Fh=Fh0; B=B0;
+      let Ause=A0, dNote=null;
+      ch=c; fail=null; B=B0;
+      const shapeAt0=stesStart-(c+A0+sh)*H;
+      if(dayResume!=null&&shapeAt0<dayResume){
+        const minA=bun?1.5:2;
+        const availA=Math.floor(((stesStart-dayResume)/H-c-sh)*4)/4;
+        if(availA<minA){
+          const ear=Math.ceil((dayResume+(minA+c+sh)*H+(tFirst-stesStart))/(15*MIN))*15*MIN;
+          fail=`Il giorno ${bun?`dei panini`:`del pane`}, riprendendo alle ${hm(dayResume)}, non c'è abbastanza tempo per formare e far lievitare (servono almeno ${fmtDur(minA+sh)} prima di ${bun?`spennellare e infornare`:`incidere e infornare`}). Sposta l'orario almeno ${when(ear)}, oppure anticipa quando sei disponibile.`;
+          continue;
+        }
+        Ause=availA;
+        if(Ause<A0-1e-9) dNote=`Il giorno ${bun?`dei panini`:`del pane`} riprendi alle ${hm(dayResume)}: il frigo si allunga un po' e l'ultima lievitazione dura ${fmtDur(Ause)} invece di ${fmtDur(A0)} (il lievito si adegua).`;
+      }
+      const Fh0=24-pre-sh-Ause-c;
+      Fh=Fh0; A=Ause; dayNote=dNote;
       if(anchor!=null){
         const ls=lateStart(stesStart-24*H,pre,Fh0,Fh0,now,lead,fromMode,{...lo,anchor,noYeast:startedYeastG(cfg)!=null});
         if(ls){ ({mix,Fh,shiftNote}=ls); lsFlag=true; }
@@ -2234,12 +2276,13 @@ function buildBreadPlan(pk,P,cfg,now,realNow){
         if(bulkStart(mix)<now){
           const ls=lateStart(stesStart-24*H,pre,Fh0,Fh0,now,lead,fromMode,lo);
           if(ls){ ({mix,Fh,shiftNote}=ls); lsFlag=!!ls.lateStart; B=ls.pre-M; }
-          else fail=`Dovresti iniziare ${when(bulkStart(mix))}, che è già passato, e partendo adesso il frigo sarebbe troppo corto (meno di 8 ore) o le pieghe finirebbero dopo mezzanotte. Scegli un orario più tardi.`;
+          else fail=`Dovresti iniziare ${when(bulkStart(mix))}, ${beforeLbl}, e ${startLbl} il frigo sarebbe troppo corto (meno di 8 ore) o le pieghe finirebbero dopo mezzanotte. Scegli un orario più tardi.`;
         }
       }
       if(!fail) break;
     }
-    if(chill&&!ch&&!fail) shiftNote=(shiftNote?shiftNote+` `:``)+`Per lasciare al frigo almeno 8 ore, dopo l’appretto il pane va in forno senza passare dal frigo.`;
+    if(dayNote&&!fail) shiftNote=[shiftNote,dayNote].filter(Boolean).join(` `)||null;
+    if(chill&&!ch&&!fail) shiftNote=(shiftNote?shiftNote+` `:``)+`Per lasciare al frigo almeno 8 ore${dayResume!=null?` e rispettare l'orario del giorno del pane`:``}, dopo l’appretto il pane va in forno senza passare dal frigo.`;
     // pane tondo nel cestino: se la formatura dopo il frigo cadrebbe di notte (il pane per pranzo) o non c'è tempo,
     // si forma la sera e passa la notte in frigo già formato, poi va in forno freddo (vedi shapedNight)
     const shapeAt=stesStart-(ch+A+sh)*H;
@@ -2288,7 +2331,7 @@ function buildPlan(pk,P,cfg,now){
   now=window.start;
   if(P.S.bread) return buildBreadPlan(pk,P,cfg,now,realNow);
   if(cfg.prepMode===`existing`&&(cfg.method||`diretto`)===`diretto`) return {ok:false,pk,reason:`Hai già un prefermento: scegli biga o poolish nella pagina Dettagli e indica come lo hai preparato.`};
-  if((cfg.method||`diretto`)!==`diretto`) return buildPrefermentPlan(pk,P,cfg,now);
+  if((cfg.method||`diretto`)!==`diretto`) return buildPrefermentPlan(pk,P,cfg,now,realNow);
   if(pk===`prefermento`) return {ok:false,pk,reason:`Scegli biga o poolish per questo percorso.`};
   const S=P.S, room=state.room, fr=state.fridge, teglia=!!S.teglia;
   const bk=bakeInfo(cfg.oven,cfg.style,modelOf(cfg),cfg);
@@ -2297,18 +2340,27 @@ function buildPlan(pk,P,cfg,now){
   const stesDur=stesDurFor(S,bk,teglia?state.tn:state.n);
   const stesStart=cottStart-stesDur*MIN;
   const pieghe=teglia||P.hyd>=HYD_FOLD;
-  const A=teglia?clamp(q(4/fT(room)),3.5,6):clamp(q(4/fT(room)),2,6); // la massa della teglia esce fredda dal frigo: almeno 3,5 h
+  let A=teglia?clamp(q(4/fT(room)),3.5,6):clamp(q(4/fT(room)),2,6); // la massa della teglia esce fredda dal frigo: almeno 3,5 h
   let phases, shiftNote=null, lsFlag=false;
-  const fromMode=cfg.prepMode===`from`||cfg.prepMode===`now`;
+  const fromMode=cfg.prepMode===`from`||cfg.prepMode===`now`||cfg.prepMode===`after`;
+  const dayResume=dinnerDayStart(cfg,realNow);
+  const beforeLbl=now>realNow+MIN?`prima di quando puoi iniziare (${when(now)})`:`che è già passato`;
+  const startLbl=now>realNow+MIN?`partendo ${when(now)}`:`partendo adesso`;
   const W=weighH(P)+autH(P), M=mixH(P), sh=shapeH(P); // pesata e autolisi prima di impastare; staglio scala con quantità
   const anchor=startedAt(cfg);
   if(anchor!=null) now=anchor-W*H;
   if(pk===`giornata`){
-    const avail=(stesStart-now)/H-W;
+    const gNow=dayResume!=null&&anchor==null?Math.max(now,dayResume):now;
+    const avail=(stesStart-gNow)/H-W;
     if(avail<3){
       if(tFirst<=realNow) return {ok:false,pk,short:true,reason:`L'orario scelto è già passato.`};
-      const earliest=Math.ceil((now+(3+W)*H+(tFirst-stesStart))/(15*MIN))*15*MIN;
+      const earliest=Math.ceil((gNow+(3+W)*H+(tFirst-stesStart))/(15*MIN))*15*MIN;
       return {ok:false,pk,short:true,earliest,reason:`Non c'è abbastanza tempo: servono ${Math.round(W*60)} minuti per pesare gli ingredienti${autH(P)?` e far riposare farina e acqua`:``}, l'impasto deve lievitare almeno 3 ore, poi servono stesura e cottura. La prima pizza può essere pronta al più presto ${when(earliest)}.`};
+    }
+    const preAt=stesStart-bk.preheat*MIN;
+    if(dayResume!=null&&preAt<dayResume){
+      const ear=Math.ceil((dayResume+bk.preheat*MIN+(tFirst-stesStart))/(15*MIN))*15*MIN;
+      return {ok:false,pk,short:true,earliest:ear,reason:`Per avere la pizza ${when(tFirst)} dovresti accendere il forno alle ${hm(preAt)}, prima di quando sei disponibile (${hm(dayResume)}). Sposta la cena almeno ${when(ear)} oppure anticipa quando sei disponibile.`};
     }
     if(anchor!=null&&avail>8+1e-9) return {ok:false,pk,reason:startedLate(anchor,8,tFirst-stesStart,`la prima pizza sarebbe pronta`)};
     let G=Math.min(8,avail);
@@ -2318,12 +2370,31 @@ function buildPlan(pk,P,cfg,now){
       const morning=(new Date(fn).getHours()>=23 ? at(fn,7,1) : at(fn,7))+30*MIN;
       const G2=(stesStart-morning)/H-W;
       if(G2>=3) G=Math.min(G2,8);
-      else if(start>now&&!(fromMode&&nightAt(now)&&nightAt(start))) return {ok:false,pk,reason:`In giornata ${nightAt(start)?`dovresti iniziare di notte, ${when(start)}`:`alcuni passaggi cadrebbero di notte (dalle ${hm(fn)})`}${stesStart>=morning?`: dalle 7:30 non c'è tempo per farlo lievitare almeno 3 ore`:``}. Scegli una lievitazione più lunga oppure un altro orario.`};
+      else if(start>gNow&&!(fromMode&&nightAt(gNow)&&nightAt(start))) return {ok:false,pk,reason:`In giornata ${nightAt(start)?`dovresti iniziare di notte, ${when(start)}`:`alcuni passaggi cadrebbero di notte (dalle ${hm(fn)})`}${stesStart>=morning?`: dalle 7:30 non c'è tempo per farlo lievitare almeno 3 ore`:``}. Scegli una lievitazione più lunga oppure un altro orario.`};
     }
     if(anchor==null) G=Math.floor(G*4)/4;
     const B=clamp(q(G*0.3),1,2.5);
     phases=[[`impasto`,M,room],[`puntata`,B,room],[`staglio`,sh,room],[`appretto`,G-M-sh-B,room]];
   } else {
+    let dayNote=null;
+    if(dayResume!=null){
+      const preAt=stesStart-bk.preheat*MIN;
+      if(preAt<dayResume){
+        const ear=Math.ceil((dayResume+bk.preheat*MIN+(tFirst-stesStart))/(15*MIN))*15*MIN;
+        return {ok:false,pk,reason:`Per avere la pizza ${when(tFirst)} dovresti accendere il forno alle ${hm(preAt)}, prima di quando sei disponibile (${hm(dayResume)}). Sposta la cena almeno ${when(ear)} oppure anticipa l'orario del giorno della pizza.`};
+      }
+      const outAt=stesStart-(A+(teglia?sh:0))*H;
+      if(outAt<dayResume){
+        const minA=teglia?3:2;
+        const availA=Math.floor(((stesStart-dayResume)/H-(teglia?sh:0))*4)/4;
+        if(availA<minA){
+          const ear=Math.ceil((dayResume+(minA+(teglia?sh:0))*H+(tFirst-stesStart))/(15*MIN))*15*MIN;
+          return {ok:false,pk,reason:`Togliendo ${teglia?`l'impasto`:`i panetti`} dal frigo alle ${hm(dayResume)} non c'è abbastanza tempo per l'ultima lievitazione (servono almeno ${fmtDur(minA)} prima di stendere). Sposta la cena almeno ${when(ear)}, oppure anticipa l'orario del giorno della pizza.`};
+        }
+        if(availA<A-1e-9) dayNote=`Il giorno della pizza togli ${teglia?`l'impasto`:`i panetti`} dal frigo alle ${hm(dayResume)}: il frigo si allunga un po' e l'ultima lievitazione dura ${fmtDur(availA)} invece di ${fmtDur(A)} (il lievito si adegua).`;
+        A=availA;
+      }
+    }
     const tot=PLANS[pk].h;
     const B0=pieghe?2:1.5;
     let B=B0;
@@ -2340,10 +2411,11 @@ function buildPlan(pk,P,cfg,now){
       ({mix,Fh,shiftNote}=avoidNight(stesStart-tot*H,pre,Fh,now,W));
       if(mix-W*H<now){
         const ls=lateStart(stesStart-tot*H,pre,Fh0,Fh0,now,W,fromMode,lo);
-        if(!ls) return {ok:false,pk,reason:`Dovresti iniziare ${when(mix-W*H)}, che è già passato, e partendo adesso il frigo sarebbe troppo corto o le pieghe finirebbero dopo mezzanotte. Scegli un orario più tardi o una lievitazione più corta.`};
+        if(!ls) return {ok:false,pk,reason:`Dovresti iniziare ${when(mix-W*H)}, ${beforeLbl}, e ${startLbl} il frigo sarebbe troppo corto o le pieghe finirebbero dopo mezzanotte. Scegli un orario più tardi o una lievitazione più corta.`};
         ({mix,Fh,shiftNote}=ls); lsFlag=!!ls.lateStart; B=B0-(pre-ls.pre);
       }
     }
+    if(dayNote) shiftNote=[shiftNote,dayNote].filter(Boolean).join(` `)||null;
     phases = teglia
       ? [[`impasto`,M,room],[`puntata`,B,room],[`frigo`,Fh,fr],[`staglio`,sh,room],[`appretto`,A,room]]
       : [[`impasto`,M,room],[`puntata`,B,room],[`staglio`,sh,room],[`frigo`,Fh,fr],[`appretto`,A,room]];
@@ -2366,6 +2438,31 @@ function buildPlan(pk,P,cfg,now){
    Le altre dosi si calcolano dalla farina già arrotondata, così le percentuali restano quasi quelle della ricetta. */
 /* Ghiaccio tritato al posto di una parte dell'acqua, quando l'acqua dovrebbe essere sotto i 4 °C (al massimo il 30%). */
 const ICE={melt:80,max:.3};
+/* Uova a pezzi (intere e tuorli), mai a grammi da pesare: un uovo medio pesa circa 55 g, un tuorlo circa 20 g.
+   Sceglie la combinazione più vicina tra 1 tuorlo (20 g), 1 uovo intero (55 g), 1 uovo intero + 1 tuorlo (75 g),
+   2 uova intere (110 g), ecc. */
+const EGG={whole:55,yolk:20};
+function eggPlan(rawG){
+  if(!(rawG>0)) return null;
+  let best=null;
+  const maxW=Math.max(1,Math.ceil(rawG/EGG.whole)+1);
+  for(let w=0;w<=maxW;w++) for(const y of [0,1]){
+    if(w===0&&y===0) continue;
+    const g=w*EGG.whole+y*EGG.yolk, d=Math.abs(g-rawG);
+    if(!best||d<best.d-1e-9) best={whole:w,yolks:y,g,count:w+y,d};
+  }
+  return {whole:best.whole,yolks:best.yolks,g:best.g,count:best.count};
+}
+function eggWords(ep){
+  if(!ep) return null;
+  const {whole:w,yolks:y,count}=ep;
+  const wTxt=w===1?`1 uovo intero`:w>1?`${w} uova intere`:``;
+  const yTxt=y===1?`1 tuorlo`:y>1?`${y} tuorli`:``;
+  const label=w&&y?`${wTxt} + ${yTxt}`:wTxt||yTxt;
+  const short=w&&y?`${wTxt} e ${yTxt}`:label;
+  const cold=w===0?(y===1?`freddo di frigo`:`freddi di frigo`):y>0?`freddi di frigo`:w===1?`freddo di frigo`:`fredde di frigo`;
+  return {label,short,cold,count,onlyYolk:w===0&&y>0,whole:w,yolks:y};
+}
 function roundG(x){ if(!(x>0)) return 0; return x<50?Math.round(x):x<1000?Math.round(x/5)*5:Math.round(x/10)*10; }
 function ingredients(P,pl,cfg){
   const teglia=!!P.S.teglia;
@@ -2383,7 +2480,8 @@ function ingredients(P,pl,cfg){
   const potG=useFlakes?0:roundG(flour*potato/100);
   const hydEff=useFlakes?P.hyd+potato*POT_FLAKES.water:P.hyd;
   const waterG=roundG(flour*P.hyd/100)+extraLiqG;
-  const I={n,piece,total,ddt,flour,water:waterG,hydEff,salt:Math.round(flour*P.salt/100),oil:roundG(flour*P.oil/100),sugar:Math.round(flour*sugar/100),egg:roundG(flour*egg/100),potato:potG,flakes:flakesG,yeast:flour*ypct/100,ypct,waterT:null};
+  const eggParts=egg>0?eggPlan(flour*egg/100):null;
+  const I={n,piece,total,ddt,flour,water:waterG,hydEff,salt:Math.round(flour*P.salt/100),oil:roundG(flour*P.oil/100),sugar:Math.round(flour*sugar/100),egg:eggParts?eggParts.g:0,eggParts,potato:potG,flakes:flakesG,yeast:flour*ypct/100,ypct,waterT:null};
   if(P.S.bun){
     const q=P.liq||`latte`;
     I.milk=q===`latte`?I.water:q===`misto`?roundG(I.water/2):0;
@@ -2467,10 +2565,36 @@ function remixWaterT(I,prefTemp,room,mixer,flourT){
   const raw=((23-dT)*(Cp+Cf+Cw)-Cp*prefTemp-Cf*fT0)/Cw;
   return {raw,t:Math.round(clamp(raw,4,35))};
 }
+/* Fasce pratiche da cucina per la temperatura di acqua e liquidi: in casa 3–5 °C di scarto sul liquido spostano
+   l'impasto di 1–2 °C appena, quindi non serve inseguire gradi scomodi (es. latte a 15 °C). I °C restano nel motore
+   (I.waterT / I.remixT.t) e vengono mostrati solo come nota facoltativa per chi usa il termometro. */
+function liqTempBand(t,opt={}){
+  const q=opt.bun?(opt.liq||`latte`):`acqua`;
+  const fem=q===`acqua`||q===`vegetale`, pl=q===`misto`;
+  const adj=(m,f,p)=>pl?p:fem?f:m;
+  if(t<=11){
+    const s=adj(`freddo di frigo`,`fredda di frigo`,`freddi di frigo`);
+    return {band:`cold`,short:s,tag:s,tip:`direttamente dal frigo (se hai un termometro, circa ${t} °C)`};
+  }
+  if(t<=16){
+    if(q===`acqua`) return {band:`cool`,short:`fresca di rubinetto`,tag:`fresca di rubinetto`,tip:`fresca di rubinetto — non serve misurarla al grado (se hai un termometro, sui ${t} °C)`};
+    if(q===`misto`) return {band:`cool`,short:`freschi (latte di frigo e acqua di rubinetto)`,tag:`freschi`,tip:`usa latte di frigo e acqua fresca di rubinetto — qualche grado di scarto non cambia il risultato (se hai un termometro, sui ${t} °C)`};
+    const s=adj(`fresco (dal frigo o tolto 20 min prima)`,`fresca (dal frigo o tolta 20 min prima)`,`freschi`);
+    return {band:`cool`,short:s,tag:adj(`fresco`,`fresca`,`freschi`),tip:`${adj(`usalo`,`usala`,`usali`)} direttamente dal frigo oppure ${adj(`tolto`,`tolta`,`tolti`)} 20–30 minuti prima — qualche grado di scarto non cambia il risultato (se hai un termometro, sui ${t} °C)`};
+  }
+  if(t<=25){
+    const tip=q===`acqua`?`a temperatura di casa (o dal rubinetto appena stemperata — qualche grado di scarto non cambia il risultato; se hai un termometro, sui ${t} °C)`
+      :q===`misto`?`a temperatura di casa (latte tolto dal frigo circa un'ora prima e acqua a temperatura di casa — non serve il grado esatto; se hai un termometro, sui ${t} °C)`
+      :`a temperatura di casa (${adj(`tolto`,`tolta`,`tolti`)} dal frigo circa un'ora prima, o ${adj(`scaldato`,`scaldata`,`scaldati`)} 10 secondi — non serve il grado esatto; se hai un termometro, sui ${t} °C)`;
+    return {band:`room`,short:`a temperatura di casa`,tag:`a temp. di casa`,tip};
+  }
+  const s=adj(`tiepido`,`tiepida`,`tiepidi`);
+  return {band:`warm`,short:s,tag:s,tip:`${s} al tatto, mai bollente (sopra i 40 °C il lievito si indebolisce; se hai un termometro, sui ${t} °C)`};
+}
 /* Percorsi indiretti limitati: ipotesi e fonti in docs/prefermenti.md.
    La curva degli impasti diretti NON viene usata per la maturazione del prefermento. */
 const METHODS={diretto:`Impasto diretto`,biga:`Biga`,poolish:`Poolish`};
-const PREP_MODES={plan:`Posso preparare anche nei giorni prima`,now:`Posso iniziare da adesso`,from:`Posso iniziare da un’ora precisa`,day:`Preparo solo il giorno stesso`,existing:`Ho già preparato biga o poolish`,started:`Ho già iniziato`};
+const PREP_MODES={plan:`Posso preparare anche nei giorni prima`,now:`Posso iniziare da adesso`,from:`Posso iniziare da un’ora precisa`,after:`Posso iniziare da giorno e ora precisi`,day:`Preparo solo il giorno stesso`,existing:`Ho già preparato biga o poolish`,started:`Ho già iniziato`};
 /* Domini supportati. Poolish 8–18 h e 18–24 °C (tabelle italiane); biga 14–20 h e 16–20 °C (Giorilli 16 h a 18–20 °C,
    testimonianze in docs/ricerca/testimonianze-prefermenti.json). Revisioni in docs/prefermenti.md. */
 const PREF_LIMITS={biga:{pct:[50,100],temp:[16,20],hours:[14,20],fridge:18,fridgeAdd:24,ref:18,hyd:45,long:{temp:[18,20],hours:[22,26],cold:24,coldRange:[20,28],ref:24},frigo:{temp:[21,26],hours:[16,20],coldRange:[14,22],ref:18}},poolish:{pct:[30,50],temp:[18,24],hours:[8,18],fridge:24,ref:14,hyd:100}};
@@ -2589,7 +2713,7 @@ function suggestPreferment(cfg,now){
   if(best){ best.I=ingredients(P,best.pl,best.cfg); best.noFridge=bestNoFridge&&bestNoFridge.pl!==best.pl?bestNoFridge:null; }
   return best||{ok:false,reason:reason||`Nessun percorso compatibile: controlla disponibilità, temperatura, farina e ora della cena.`};
 }
-function buildPrefermentPlan(pk,P,cfg,now){
+function buildPrefermentPlan(pk,P,cfg,now,realNow){
   const p=prefermentSettings(cfg), biga=p.method===`biga`, existing=cfg.prepMode===`existing`;
   const fail=reason=>({ok:false,pk,reason});
   if(pk!==`prefermento`) return fail(`Con biga o poolish usa il percorso “Con prefermento”.`);
@@ -2647,6 +2771,18 @@ function buildPrefermentPlan(pk,P,cfg,now){
   // la pesata del rimpasto: mentre il prefermento matura; con un preparato già pronto è tempo in più prima
   const W=existing?weighH(P):0, begin=mixStart-W*H;
   if(begin<now) return fail(`${existing?`Dovresti pesare gli ingredienti dell’impasto finale`:`Dovresti preparare ${biga?`la biga`:`il poolish`}`} ${when(begin)}, prima di quando puoi iniziare (${when(now)}). ${cfg.prepMode===`day`?`Questo percorso non entra nel giorno della pizza. Scegli un metodo più breve o preparalo prima.`:`Riduci le ore di frigo se previste, scegli un percorso più breve o sposta la cena più avanti.`}`);
+  const dayResume=dinnerDayStart(cfg,realNow??now);
+  if(dayResume!=null){
+    const dStr=new Date(state.dinner).toDateString(), acts=[stesStart-bk.preheat*MIN,stesStart];
+    let cur=mixStart;
+    for(const [k,d] of phases){
+      if([`prefermento`,`impasto`,`staglio`].includes(k)) acts.push(cur);
+      if(k===`bigafrigo`||k===`frigo`) acts.push(cur+d*H);
+      cur+=d*H;
+    }
+    const early=acts.filter(t=>new Date(t).toDateString()===dStr&&t<dayResume).sort((a,b)=>a-b)[0];
+    if(early!=null) return fail(`Con questi tempi dovresti intervenire il giorno della pizza alle ${hm(early)}, prima di quando sei disponibile (${hm(dayResume)}). Modifica le ore in frigo o di riposo nella pagina Dettagli, sposta la cena più avanti oppure anticipa l’orario del giorno della pizza.`);
+  }
   // Dose fresca sulla farina del prefermento: biga 1% a 18 °C/18h;
   // poolish 5 g fresco/350 g farina a 12h (Ooni), riferimento termico assunto 20 °C.
   // Correzione termica limitata ai campi sopra; ipotesi dichiarate nella documentazione.
@@ -2993,7 +3129,7 @@ function startedCfg(c){
   const ph=c.prepMode===`started`&&midPhaseKeys(c.style).includes(c.startedPhase)?c.startedPhase:`impasto`, m=c.prepMode===`started`&&ph!==`impasto`;
   return {startedPhase:c.prepMode===`started`?ph:null,startedBulk:m&&ph===`frigo`?!!c.startedBulk:false,startedRise:m?c.startedRise||null:null,startedFeel:m?c.startedFeel||null:null};
 }
-function prefConfig(c){ const p=prefermentSettings(c); return {method:p.method,prefPct:p.pct,prefTemp:p.temp,prefHours:p.setHours,prefFridge:p.fridge,prefOut:p.out,prefAdd:p.add,prefKind:p.kind,prepMode:c.prepMode||`plan`,prepClock:c.prepClock||`08:00`,prepFrom:Number(c.prepFrom)||0,startedYeast:c.prepMode===`started`&&Number(c.startedYeast)>0?Number(c.startedYeast):null,...startedCfg(c),batch:clone(c.batch||{flour:0,water:0,yeast:0,started:0,cold:0})}; }
+function prefConfig(c){ const p=prefermentSettings(c); return {method:p.method,prefPct:p.pct,prefTemp:p.temp,prefHours:p.setHours,prefFridge:p.fridge,prefOut:p.out,prefAdd:p.add,prefKind:p.kind,prepMode:c.prepMode||`plan`,prepClock:c.prepClock||`08:00`,prepFrom:Number(c.prepFrom)||0,dayFrom:c.dayFrom||null,startedYeast:c.prepMode===`started`&&Number(c.startedYeast)>0?Number(c.startedYeast):null,...startedCfg(c),batch:clone(c.batch||{flour:0,water:0,yeast:0,started:0,cold:0})}; }
 function rememberForm(){
   mem.last={...prefConfig(state),style:state.style,flour:state.flour,flourMix:clone(state.flourMix),flourProd:state.flourProd||null,flourProt:state.flourProt??null,flourT:state.flourT??null,oven:state.oven,ovenModel:state.ovenModel||null,yeast:state.yeast,mixer:state.mixer,n:state.n,tw:state.tw,th:state.th,tn:state.tn,bakeTogether:state.bakeTogether??null,room:state.room,fridge:state.fridge,plan:state.plan,nightOk:!!state.nightOk,warm:!!state.warm,dinner:+state.dinner};
   persist();
@@ -3003,6 +3139,7 @@ function restoreForm(last){
   const {dinner,prepFrom,...rest}=last||{}; Object.assign(state,rest);
   if(Number.isFinite(dinner)&&dinner>Date.now()) state.dinner=new Date(dinner);
   state.prepFrom=Number.isFinite(prepFrom)&&prepFrom>Date.now()?prepFrom:0;
+  if(state.prepMode===`after`&&!state.prepFrom) state.prepMode=`plan`;
   // l'impasto già iniziato vale finché è recente; poi si torna a pianificare
   if(state.prepMode===`started`){ if(Number.isFinite(prepFrom)&&prepFrom>Date.now()-midMaxH(midPhase(state))*H) state.prepFrom=prepFrom; else state.prepMode=`plan`; }
   if(state.plan===`mid`) state.plan=null;
@@ -3022,7 +3159,7 @@ function savedCook(){
    quando il primo passaggio era già da fare. Aprirla prima solo per guardare non blocca il piano. */
 function cookBusy(s){ return !!s&&(Array.isArray(s.done)&&s.done.some(Boolean)||Number.isFinite(s.started)); }
 // le preparazioni salvate prima di nuove opzioni non le contengono
-function sameCookCfg(s){ const c=cookCfg(); for(const k of [`nightOk`,`warm`,`prepFrom`,`startedYeast`,`startedPhase`,`startedBulk`,`startedRise`,`startedFeel`,`flourMix`,`flourProd`,`flourProt`,`flourT`,`ovenModel`,`bakeTogether`]) if(!(k in s.cfg)) delete c[k]; return JSON.stringify(s.cfg)===JSON.stringify(c); }
+function sameCookCfg(s){ const c=cookCfg(); for(const k of [`nightOk`,`warm`,`prepFrom`,`dayFrom`,`startedYeast`,`startedPhase`,`startedBulk`,`startedRise`,`startedFeel`,`flourMix`,`flourProd`,`flourProt`,`flourT`,`ovenModel`,`bakeTogether`]) if(!(k in s.cfg)) delete c[k]; return JSON.stringify(s.cfg)===JSON.stringify(c); }
 function activeCook(){ const s=savedCook(); return cookBusy(s)&&sameCookCfg(s)?s:null; }
 function planNow(){ const s=activeCook(); return s?s.t0:Date.now(); }
 function resumeCook(){
@@ -3138,7 +3275,7 @@ function readyList(r){
     if(state.yeast===`secco`) add(buy,`lievito`,`Lievito di birra secco`,gy(yTot),`${Math.max(1,Math.ceil(yTot/7))} ${yTot>7?`bustine`:`bustina`} da 7 g; controlla la scadenza`);
     else add(buy,`lievito`,`Lievito di birra fresco`,gy(yTot),`${Math.max(1,Math.ceil(yTot/25))} ${yTot>25?`cubetti`:`cubetto`} da 25 g, compatto e color nocciola; controlla la scadenza`);
   }
-  if(I.egg>0){ const e=Math.ceil(I.egg/50)+(S.fat===`olio`?0:1); add(buy,`uova`,`Uova`,`${e}`,`${g(I.egg)} nell'impasto${S.fat===`olio`?``:`, più uno per spennellare`}`); }
+  if(I.eggParts){ const ew=eggWords(I.eggParts), brush=S.fat!==`olio`, e=ew.count+(brush?1:0); add(buy,`uova`,`Uova`,`${e}`,`${ew.short} nell'impasto${brush?`, più 1 uovo per spennellare`:``}`); }
   else if(bun&&S.fat!==`olio`) add(buy,`uova`,`Uova`,`1`,`per spennellare`);
   if(I.potato>0) add(buy,`patate`,`Patate farinose`,g(r10(I.potato*1.15)),`da lessare e schiacciare: ne servono ${g(I.potato)}`);
   if(I.flakes>0) add(buy,`fiocchi`,`Fiocchi di patate (purè secco)`,g(I.flakes),`solo patate negli ingredienti, senza sale né latte`);
@@ -3170,7 +3307,7 @@ function readyList(r){
   // attrezzatura
   const small=pl.pref?Math.min(...[I.pref.yeast,I.final.yeast].filter(y=>y>0))<(state.yeast===`secco`?.7:2):!!yeastSol(I.yeast,I.water-(I.tz?I.tz.liquid:0));
   add(tools,`bilancia`,`Bilancia digitale`,``,small?(pl.pref?`per il lievito serve una bilancia da 0,01 g`:`per il lievito una da 0,01 g aiuta; senza, nel passaggio Impasta ti spieghiamo come scioglierlo e dosarlo`):`al grammo`);
-  add(tools,`termometro`,`Termometro da cucina`,``,`consigliato: per ${bun?bunLiqWords(P,I).art:`l'acqua`}${pl.pref?``:` a circa ${I.waterT} °C`}, il frigo e l'impasto`);
+  add(tools,`termometro`,`Termometro da cucina`,``,`facoltativo: utile per misurare il frigo e l'impasto${pl.pref?``:I.waterT!=null?` (e, se vuoi, ${bun?bunLiqWords(P,I).art:`l'acqua`} sui ${I.waterT} °C)`:``}`);
   add(tools,`ciotola`,state.mixer?`Impastatrice con il gancio`:`Ciotola grande`,``,state.mixer?``:`per impastare`);
   if(pl.pref&&!actual) add(tools,`barattolo`,`Ciotola o contenitore con coperchio per ${pl.pref.method===`biga`?`la biga`:`il poolish`}`,``,`deve poter triplicare`);
   if(I.tz) add(tools,`pentolino`,`Pentolino e frusta`,``,`per il tangzhong`);
@@ -3485,16 +3622,18 @@ function weighStep(pl,P,I,mix){
       if(freeVeg>0) it(g(freeVeg),`di bevanda vegetale`,`soia o avena senza zucchero`);
     }
     else it(g(liq),liqName,S.soft?`se vuoi, metà può essere latte`:``);
-    if(I.egg>0){ const ne=I.egg/55; it(g(I.egg),`di uova sbattute`,ne<.8?`sbatti 1 uovo e pesane solo questa parte: il resto serve per spennellare`:`${ne<1.3?`circa 1 uovo`:ne<1.7?`1 uovo e 1 tuorlo`:`circa ${Math.round(ne)} uova`}: sbattile e pesa solo questa parte`); }
+    if(I.eggParts){ const ew=eggWords(I.eggParts); li.push(`<li><b>${ew.short}</b> <small>${ew.count>1?`uova medie`:`uovo medio`}, ${I.coldExtras?ew.cold:`a temperatura di casa`}${ew.yolks?`; l'albume che avanza non serve nell'impasto`:``}</small></li>`); }
     if(I.potato>0) it(g(I.potato),`di patate lesse schiacciate`,I.coldExtras?`fredde di frigo`:`a temperatura di casa`);
     it(g(I.sugar),`di zucchero`,S.bread&&!bun?`o miele`:``);
     it(g(I.salt),`di sale`);
     it(ys?`${ys.G} g`:gy(I.yeast),`di ${yName}`,ys?`è pochissimo: quando impasti lo sciogli e ne usi solo una parte`:``);
     it(g(I.oil),bun?(oil?`d'olio`:`di burro`):S.soft?`d'olio o burro`:`d'olio extravergine`,bun&&!oil?`tagliato a pezzetti, così si ammorbidisce`:``);
   }
-  const lwFree=bun?(P.liq===`misto`&&freeAqua===0?bunLiqWords({liq:`latte`},I):P.liq===`misto`&&freeMilk===0?bunLiqWords({liq:`acqua`},I):lw):null;
-  const Liq=bun?lwFree.Art:`L'acqua`, pron=bun?lwFree.pron:`pesala`, mixW=bun?lwFree.mix:`acqua fredda e calda`;
-  const liqTip=I.ice?`L'acqua fredda di frigo e il ghiaccio pesali per ultimi, appena prima di impastare.`:`${Liq} ${pron} per ultimo${temp!=null?`, a circa <b>${temp} °C</b>: se serve mescola ${mixW}${bun&&temp>=32?` (tiepido al tatto, mai bollente: sopra i 40 °C il lievito si indebolisce)`:``}`:``}.`;
+  const freeLiqKind=bun?(P.liq===`misto`&&freeAqua===0?`latte`:P.liq===`misto`&&freeMilk===0?`acqua`:P.liq):`acqua`;
+  const lwFree=bun?bunLiqWords({liq:freeLiqKind},I):null;
+  const Liq=bun?lwFree.Art:`L'acqua`, pron=bun?lwFree.pron:`pesala`;
+  const lastW=freeLiqKind===`acqua`||freeLiqKind===`vegetale`?`ultima`:freeLiqKind===`misto`?`ultimi`:`ultimo`;
+  const liqTip=I.ice?`L'acqua fredda di frigo e il ghiaccio pesali per ultimi, appena prima di impastare.`:`${Liq} ${pron} per ${lastW}${temp!=null?`: ${liqTempBand(temp,{bun,liq:freeLiqKind}).tip}`:``}.`;
   const body=`<p>Prepara tutto sul piano prima di iniziare, così non dimentichi niente.</p><ul>${li.join(``)}</ul>${tz?`<p>Farina e ${bun?lw.short:`liquido`} del tangzhong li hai già usati: qui pesi solo il resto.</p>`:``}${pref?`<p>Il prefermento non si pesa: lo userai tutto.</p>`:``}<ul><li>Premi <b>tara</b> sulla bilancia prima di ogni ingrediente.</li><li>Sale e lievito in due ciotoline separate: il sale rallenta il lievito.</li><li>${liqTip}</li></ul>`;
   const aut=(pl.autLead||0)*H;
   return {key:`pesata`,title:`Pesa gli ingredienti`,start:mix-aut-pl.weighLead*H,end:mix-aut,hands:true,body};
@@ -3568,7 +3707,8 @@ function makeBunSteps(pl,P,I){
       const lwFree=P.liq===`misto`&&freeAqua===0?bunLiqWords({liq:`latte`},I):P.liq===`misto`&&freeMilk===0?bunLiqWords({liq:`acqua`},I):lw;
       // poco lievito: soluzione nel liquido libero, più concentrata se il liquido libero (dopo il tangzhong) è poco
       const ysTxt=ys?`Il lievito è troppo poco da pesare. Sciogli ${ys.G} g di lievito in ${ys.L} g ${lwFree.of} e usa <b>${ys.X} g</b> di ${lwFree.that} (il resto non serve): ${lwFree.art} da aggiungere scende così a <b>${g(roundG(free-ys.W))}</b>.`:null;
-      const into=[I.tz?tzTxt(I):null,`la farina${I.flakes>0?` mescolata con i fiocchi di patate`:``}`,`${lwFree.art}${ys?` e la soluzione di lievito`:` con il lievito sciolto (<b>${gy(I.yeast)}</b>)`}`,I.egg>0?`le uova sbattute (<b>${g(I.egg)}</b>) ${I.coldExtras?`fredde di frigo`:`a temperatura ambiente`}`:null,I.potato>0?`le patate`:null].filter(Boolean).join(`, `);
+      const eggIn=I.eggParts?(()=>{ const ew=eggWords(I.eggParts); return `<b>${ew.short}</b> ${I.coldExtras?ew.cold:`a temperatura ambiente`}`; })():null;
+      const into=[I.tz?tzTxt(I):null,`la farina${I.flakes>0?` mescolata con i fiocchi di patate`:``}`,`${lwFree.art}${ys?` e la soluzione di lievito`:` con il lievito sciolto (<b>${gy(I.yeast)}</b>)`}`,eggIn,I.potato>0?`le patate`:null].filter(Boolean).join(`, `);
       const fat=oil?`l'olio (<b>${g(I.oil)}</b>) a filo, poco alla volta`:`il burro (<b>${g(I.oil)}</b>) un pezzetto alla volta`;
       const b=OL([ysTxt,
         `Nella ciotola${state.mixer?` dell'impastatrice`:``} metti ${into}.${pr?` Se vuoi il giallo tipico dei potato roll americani, aggiungi un pizzico minuscolo di curcuma nella farina.`:``}`,
@@ -4534,7 +4674,7 @@ function pgStyle(){
   const pick=`<div class="opts two cat-pick">${opt(`cat`,`pizza`,cat===`pizza`,ART.style(`contemporanea`),`<b>Pizza</b><span class="od">Napoletana, contemporanea, canotto, romana, in teglia.</span>`)}${opt(`cat`,`pane`,cat===`pane`,ART.bread(`pagnotta`),`<b>Pane</b><span class="od">Pagnotta, filoncini, ciabatta, siciliano, pugliese, semola, integrale, pan bauletto.</span>`)}${opt(`cat`,`bun`,cat===`bun`,ART.bun(`bun`),`<b>Burger bun</b><span class="od">Bun al latte, potato roll, smash burger, brioche e all'olio.</span>`)}</div>`;
   const list=Object.entries(STYLES).filter(([k])=>catOf(k)===cat).map(([k,s])=>{const i=INFO.style[k];
     return opt(`style`,k,k===state.style,ART.style(k,null,k===state.style&&cat===`bun`?params(state).sesame:null),`<span class="ot"><b>${s.name}</b>${lvl(i.lvl)}</span><span class="od">${s.desc}</span>${pc(i)}`);}).join(``);
-  return `${pick}<h3 class="sect">${cat===`bun`?`Che bun vuoi?`:cat===`pane`?`Che pane vuoi?`:`Che pizza vuoi?`}</h3><div class="opts">${list}</div>${cat===`bun`?`${bunLiqBoxHtml({noPot:true})}${bunSesameHtml()}${bunCompareHtml()}`:cat===`pane`?breadCompareHtml():``}`;
+  return `${pick}<h3 class="sect">${cat===`bun`?`Che bun vuoi?`:cat===`pane`?`Che pane vuoi?`:`Che pizza vuoi?`}</h3><div class="opts">${list}</div>${cat===`bun`?`${bunSesameHtml()}${bunCompareHtml()}`:cat===`pane`?breadCompareHtml():``}`;
 }
 /* orari delle scorciatoie: la pizza alle 20; pane e bun a pranzo (12:30) e a cena (19:00), già pronti */
 function dinnerAt(add,h=20,m=0){ const d=new Date(); d.setDate(d.getDate()+add); d.setHours(h,m,0,0); return d; }
@@ -4573,12 +4713,15 @@ function timeBlock(mode){
   if(mode===`existing`) return null;
   // impasto ripreso a metà: l'ora deve stare tra la più vicina e la più lontana possibili
   if(mode===`started`&&midPhase(state)){ const pl=buildPlan(`mid`,params(state),state,planNow()); return pl.ok?null:pl.reason; }
-  const now=Date.now();
-  const pl=buildPlan(`giornata`,params(state),{...state,prepMode:mode,method:`diretto`},now);
-  if(pl.ok||!pl.short) return null;
-  return pl.reason;
+  const now=Date.now(), P=params(state), cfg={...state,prepMode:mode,method:`diretto`};
+  const pl=buildPlan(`giornata`,P,cfg,now);
+  if(pl.ok) return null;
+  const others=(isBread()?[`h24`]:[`h24`,`h48`,`h72`]).map(k=>buildPlan(k,P,cfg,now));
+  if(others.some(x=>x.ok)) return null;
+  if(!pl.short) return null;
+  return (dinnerDayStart(cfg,now)&&others[0]&&others[0].reason)||pl.reason;
 }
-function dinnerToday(){ return new Date(state.dinner).toDateString()===new Date().toDateString(); }
+function dinnerToday(){ return new Date(state.dinner).toDateString()===new Date(Date.now()).toDateString(); }
 function pgWhen(){
   return `${qtyHtml()}<div id="when-avail">${whenAvail()}</div>`;
 }
@@ -4761,17 +4904,35 @@ function midDefaultFrom(k){
 function whenSubHtml(){
   const mode=state.prepMode||`plan`, w=whenWords(), today=dinnerToday();
   if(orgOf(mode)!==`dinner`) return ``;
+  const dDay=DAYS[new Date(state.dinner).getDay()];
+  const btns=today&&mode!==`after`
+    ?`${choiceBtn(`prepMode`,`plan`,mode===`plan`,`Da adesso`)}${choiceBtn(`prepMode`,`day`,mode===`day`,`Da un’ora precisa`)}`
+    :`${choiceBtn(`prepMode`,`plan`,mode===`plan`,`Appena possibile`)}${choiceBtn(`prepMode`,`after`,mode===`after`,`Da giorno e ora`)}${choiceBtn(`prepMode`,`day`,mode===`day`,`Solo il giorno stesso`)}`;
+  const startInput=mode===`day`
+    ?`<label class="fld fld-inline" for="prep-clock">${today?`Oggi posso iniziare dalle`:`Il giorno stesso posso iniziare dalle`}<input id="prep-clock" type="time" value="${esc(state.prepClock)}"></label>`
+    :mode===`after`
+      ?`<label class="fld fld-inline" for="prep-from">Posso iniziare da<input id="prep-from" type="datetime-local" value="${toLocalInput(new Date(readyStart()))}"></label>`
+      :``;
+  const startHint=mode===`day`
+    ?(today?`Nessun passaggio prima di quest’ora.`:`Nessun passaggio prima di quest’ora, e nessuno nei giorni prima ${w.of}. Se biga o poolish non ci stanno, ti spiego il motivo.`)
+    :mode===`after`
+      ?`Anche oggi o domani: nessun passaggio verrà prima di quest’ora. Se serve, il frigo si accorcia per farti iniziare quando puoi.`
+      :today?`È per oggi: si parte al più presto da adesso, contando all’indietro dall’ora scelta.`
+      :`Il piano può partire anche uno o più giorni prima: conto all’indietro dall’ora scelta.`;
+  const dayLimit=!today&&mode!==`day`
+    ?`<div class="wsub"><label class="check" for="day-from-on"><input type="checkbox" id="day-from-on"${state.dayFrom?` checked`:``}><span><b>Il giorno ${w.of} (${dDay}) sono libero solo da una certa ora</b><small>Es. torno dal lavoro: nessun passaggio attivo (togliere dal frigo, formare, accendere il forno) prima di quell’ora.</small></span></label>${state.dayFrom?`<label class="fld fld-inline" for="day-from">Il giorno ${w.of} posso riprendere dalle<input id="day-from" type="time" value="${esc(state.dayFrom)}"></label>`:``}</div>`
+    :``;
   return `<h4 class="card-t">Quando puoi iniziare a preparare?</h4>
-    <div class="choice">${choiceBtn(`prepMode`,`plan`,mode===`plan`,today?`Da adesso`:`Anche nei giorni prima`)}${choiceBtn(`prepMode`,`day`,mode===`day`,`Solo il giorno stesso`)}</div>
-    ${mode===`day`?`<label class="fld fld-inline" for="prep-clock">Il giorno stesso posso iniziare dalle<input id="prep-clock" type="time" value="${esc(state.prepClock)}"></label>`:``}
-    <p class="hint">${mode===`day`?`Nessun passaggio prima di quest’ora, e nessuno nei giorni prima ${w.of}. Se biga o poolish non ci stanno, ti spiego il motivo.`:today?`È per oggi: si parte al più presto da adesso, contando all’indietro dall’ora scelta.`:`Il piano può partire anche uno o più giorni prima: conto all’indietro dall’ora scelta.`}</p>`;
+    <div class="choice">${btns}</div>
+    ${startInput}
+    <p class="hint">${startHint}</p>${dayLimit}`;
 }
 function warnHtml(){
   const block=timeBlock(); if(!block) return ``;
   if(midPhase(state)) return `<div class="card warn-time" role="alert"><p><b>${esc(block)}</b></p><p class="hint">Tocca una delle ore possibili qui sotto, oppure controlla a che punto è l’impasto e da quando.</p></div>`;
-  const org=orgOf(state.prepMode), bread=isBread(), bun=isBun(), w=whenWords();
-  // partendo da adesso le ore possibili si mostrano subito, nell'avviso; con "solo il giorno stesso" si rimanda all'altra scelta
-  const soon=org===`dinner`&&(state.prepMode||`plan`)===`plan`;
+  const org=orgOf(state.prepMode), bread=isBread(), bun=isBun(), w=whenWords(), mode=state.prepMode||`plan`;
+  // partendo da adesso o da un'ora precisa (senza vincolo sul giorno della cena) le ore possibili si mostrano subito, nell'avviso; con "solo il giorno stesso" si rimanda all'altra scelta
+  const soon=org===`dinner`&&(mode===`plan`||mode===`after`)&&!dinnerDayStart(state,Date.now());
   const fix=org!==`dinner`?`Scegli uno degli orari possibili qui sotto, in “Quando può essere pronto?”.`
     :soon?`Sposta più avanti ${w.hour}, oppure tocca una delle ore possibili qui sotto.`
     :`Sposta più avanti ${w.hour} oppure <button type="button" class="linkbtn" data-org="start">guarda quando ${w.can}</button>.`;
@@ -4790,7 +4951,7 @@ function startedYeastFld(){
   const ty=state.yeast===`secco`?`secco`:`fresco`;
   return `<label class="fld fld-inline" for="started-yeast">Lievito ${ty} che hai messo<input id="started-yeast" type="number" inputmode="decimal" min="0.1" max="200" step="0.1" placeholder="come il piano" value="${state.startedYeast>0?state.startedYeast:``}"><i>g</i></label><p class="hint">Se hai già messo il lievito, scrivi i grammi: adatto i tempi alla tua dose. Con il frigo sposto ore tra frigo e lievitazione fuori, tenendo ferma l’ora; senza frigo ti dico a che ora sarà pronto. Lascia vuoto se hai usato la dose del piano. Il tipo di lievito si cambia nella pagina Ingredienti.</p>`;
 }
-function readyStart(){ const now=Date.now(); return state.prepMode===`from`?Math.max(now,Number(state.prepFrom)||now):state.prepMode===`started`?Math.min(now,Number(state.prepFrom)||now):now; }
+function readyStart(){ const now=Date.now(); return state.prepMode===`from`||state.prepMode===`after`?Math.max(now,Number(state.prepFrom)||now):state.prepMode===`started`?Math.min(now,Number(state.prepFrom)||now):now; }
 function readyOptsHtml(){ return midPhase(state)?midReadyHtml():soonHtml(); }
 /* le ore più vicine in cui può essere pronto, partendo da adesso o dall'ora scelta: si sceglie con un tocco */
 function soonHtml(){
@@ -5225,8 +5386,9 @@ function prefermentChoice(index){
 }
 function remixWaterHtml(w){
   if(!w) return `Con un termometro controlla che l’impasto finito sia a circa 22–24 °C.`;
+  const b=liqTempBand(w.t);
   const note=w.raw<2?` Anche con acqua gelata l’impasto resterà un po’ sopra i 23 °C: impasta a velocità bassa e fai pause.`:w.raw>35?` Anche con acqua a 35 °C l’impasto resterà sotto i 23 °C: allunga un po’ i riposi.`:``;
-  return `Usa acqua a circa <b>${w.t} °C</b>, per un impasto finito intorno ai 23 °C. È una stima che tiene conto di temperatura e peso del prefermento, della farina a temperatura di casa e del modo di impastare: controlla con un termometro.${note}`;
+  return `Usa acqua <b>${b.short}</b> (se hai un termometro, circa <b>${w.t} °C</b>, per un impasto finito intorno ai 23 °C). È una stima che tiene conto di temperatura e peso del prefermento, della farina a temperatura di casa e del modo di impastare.${note}`;
 }
 function fridgeAdvice(proposal){
   const pl=proposal.pl, nf=proposal.noFridge;
@@ -5251,7 +5413,7 @@ function prefCompareHtml(){
     [`Maturazione`,r=>cell(r,(s,pl)=>fmtDur(pl.pref.hours))],
     [`Lievito nel prefermento`,r=>cell(r,(s,pl,I)=>gy(I.pref.yeast))],
     [`Lievito al rimpasto`,r=>cell(r,(s,pl,I)=>I.final.yeast>0?gy(I.final.yeast):`nessuno`)],
-    [`Acqua al rimpasto`,r=>cell(r,(s,pl,I)=>`${g(I.final.water)} a ~${I.remixT.t} °C`)],
+    [`Acqua al rimpasto`,r=>cell(r,(s,pl,I)=>`${g(I.final.water)}, ${liqTempBand(I.remixT.t).tag}`)],
     [`Impasto finale`,r=>cell(r,(s,pl)=>when(pl.mixStart+(pl.pref.hours+pl.pref.cold+.25)*H))],
     [`Frigo dopo il rimpasto`,r=>cell(r,(s,pl)=>pl.fridgeH?fmtDur(pl.fridgeH):`no`)],
     [`Lavori tra le 23 e le 7`,r=>cell(r,s=>s.nights?String(s.nights):`nessuno`)],
@@ -5322,7 +5484,7 @@ function prefermentForm(){
 }
 function prefIngredientsHtml(I,pl){
   const p=I.pref, f=I.final;
-  return `<h4>Come dividere le dosi</h4><table class="ing"><thead><tr><th>Ingrediente</th><th>${pl.pref.actual?`Già preparato`:METHODS[pl.pref.method]}</th><th>Impasto finale</th></tr></thead><tbody>${[[`Farina`,g(p.flour),g(f.flour)],[`Acqua`,g(p.water),g(f.water)],[`Lievito`,gy(p.yeast),f.yeast>0?gy(f.yeast):`nessuno`],[`Sale`,`nessuno`,g(f.salt)],[`Olio`,`nessuno`,g(f.oil)]].map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join(``)}</tr>`).join(``)}</tbody></table><p class="hint">Le due colonne insieme danno il totale sopra. Il prefermento usa il ${num(pl.pref.pct)}% della farina, al ${pl.pref.hyd}% d’idratazione. ${f.yeast>0?` Il lievito al rimpasto è calcolato per le ore dopo il rimpasto, tenendo conto di quello già nel prefermento.`:``} Pesa il lievito con una bilancia da 0,01 g. ${I.remixT?`Acqua del rimpasto: circa ${I.remixT.t} °C.`:``}</p>`;
+  return `<h4>Come dividere le dosi</h4><table class="ing"><thead><tr><th>Ingrediente</th><th>${pl.pref.actual?`Già preparato`:METHODS[pl.pref.method]}</th><th>Impasto finale</th></tr></thead><tbody>${[[`Farina`,g(p.flour),g(f.flour)],[`Acqua`,g(p.water),g(f.water)],[`Lievito`,gy(p.yeast),f.yeast>0?gy(f.yeast):`nessuno`],[`Sale`,`nessuno`,g(f.salt)],[`Olio`,`nessuno`,g(f.oil)]].map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join(``)}</tr>`).join(``)}</tbody></table><p class="hint">Le due colonne insieme danno il totale sopra. Il prefermento usa il ${num(pl.pref.pct)}% della farina, al ${pl.pref.hyd}% d’idratazione. ${f.yeast>0?` Il lievito al rimpasto è calcolato per le ore dopo il rimpasto, tenendo conto di quello già nel prefermento.`:``} Pesa il lievito con una bilancia da 0,01 g. ${I.remixT?`Acqua del rimpasto: ${liqTempBand(I.remixT.t).short} (se hai un termometro, circa ${I.remixT.t} °C).`:``}</p>`;
 }
 function prefermentWeighing(p){
   if(p.yeast>=1) return ``;
@@ -5440,9 +5602,9 @@ function renderOut(){
   const ylbl=state.yeast===`secco`?`Lievito secco`:`Lievito di birra fresco`;
   const bun=!!S.bun, bunOil=S.fat===`olio`, lw=bun?bunLiqWords(P,I):null;
   const liqPct=I.hydEff??P.hyd;
-  const rows=[[`Farina${prodOf(state)?` <small>${esc(flourLabel(state))}</small>`:``}`,g(I.flour),`100%`],[`${bun?lw.lbl:`Acqua`}${pl.pref?``:I.ice?` <small>fredda di frigo, di cui ${g(I.ice)} di ghiaccio tritato</small>`:` <small>a circa ${I.waterT} °C${I.tz?`, tangzhong a parte`:``}</small>`}`,g(I.water),num(liqPct,1)+`%`],[`Sale`,g(I.salt),num(P.salt)+`%`],[ylbl+(I.yeastDone?` <small>quello che hai messo</small>`:``),gy(I.yeast),num(I.ypct,2)+`%`]];
+  const rows=[[`Farina${prodOf(state)?` <small>${esc(flourLabel(state))}</small>`:``}`,g(I.flour),`100%`],[`${bun?lw.lbl:`Acqua`}${pl.pref?``:I.ice?` <small>fredda di frigo, di cui ${g(I.ice)} di ghiaccio tritato</small>`:` <small>${liqTempBand(I.waterT,{bun,liq:P.liq}).short}${I.tz?`, tangzhong a parte`:``}</small>`}`,g(I.water),num(liqPct,1)+`%`],[`Sale`,g(I.salt),num(P.salt)+`%`],[ylbl+(I.yeastDone?` <small>quello che hai messo</small>`:``),gy(I.yeast),num(I.ypct,2)+`%`]];
   if(bun&&P.liq===`misto`) rows.splice(2,0,[`<i>di cui latte intero</i>`,g(I.milk),`50%`],[`<i>di cui acqua${I.potato>0?` di cottura delle patate`:``}</i>`,g(I.aqua),`50%`]);
-  if(I.egg>0) rows.push([`Uova intere sbattute <small>${I.egg<44?`da un uovo sbattuto, pesato`:`circa ${num(I.egg/55,1)} uova da 55 g`}</small>`,g(I.egg),num(P.egg)+`%`]);
+  if(I.eggParts){ const ew=eggWords(I.eggParts), sub=ew.onlyYolk?`solo il tuorlo, uovo medio`:ew.yolks?`uova medie, senza pesare`:ew.whole>1?`uova medie, intere`:`uovo medio, intero`; rows.push([`Uova <small>${sub}</small>`,ew.label,num(P.egg)+`%`]); }
   if(I.potato>0) rows.push([`Patate lesse schiacciate`,g(I.potato),num(P.potato)+`%`]);
   if(I.flakes>0) rows.push([`Fiocchi di patate <small>purè secco, 100% patate</small>`,g(I.flakes),num(P.potato*POT_FLAKES.solid,1)+`%`]);
   if(I.oil>0) rows.push([bun?(bunOil?`Olio`:`Burro morbido`):S.soft?`Olio o burro morbido`:`Olio extravergine`,g(I.oil),num(P.oil)+`%`]);
@@ -5498,7 +5660,7 @@ function renderOut(){
       <div class="panel"><h3>Cosa aspettarti</h3><p class="why" style="margin-top:0">${outlook()}</p>${pc(exp)}</div>
       ${W.length?`<ul class="alerts">${W.map(w=>`<li class="${w.w?`warn`:``}">${w.t}</li>`).join(``)}</ul>`:``}
       <div class="panel"><h3>Le tue scelte</h3><ul class="choices">
-        ${choice(bun?`Bun`:bread?`Pane`:`Pizza`,S.name,PG.cosa)}${choice(`Quantità`,qty,PG.quando)}${choice(`In casa`,state.room+` °C`,PG.casa)}${choice(`Forno`,ovenOf(state).name,PG.forno)}${choice(`Impasto`,state.mixer?`con l'impastatrice`:`a mano`,PG.impasto)}${choice(`Farina`,flourLabel(state),PG.ingr)}${bun?choice(`Liquidi`,BUN_LIQS[P.liq].name+(P.potato>0?` · ${BUN_POTS[P.potKind].short}`:``),PG.cosa)+choice(`Sesamo`,P.sesame?`con semi di sesamo`:`lisci, senza sesamo`,PG.cosa):``}${mid?choice(`A che punto sei`,midInfo[0],PG.quando):choice(`Lievitazione`,PLANS[R.pk].name,PG.quando)}${bread||mid?``:choice(`Metodo`,METHODS[state.method]+(pl.pref?` · ${num(pl.pref.pct)}% della farina`:``),PG.lievit)}
+        ${choice(bun?`Bun`:bread?`Pane`:`Pizza`,S.name,PG.cosa)}${choice(`Quantità`,qty,PG.quando)}${choice(`In casa`,state.room+` °C`,PG.casa)}${choice(`Forno`,ovenOf(state).name,PG.forno)}${choice(`Impasto`,state.mixer?`con l'impastatrice`:`a mano`,PG.impasto)}${choice(`Farina`,flourLabel(state),PG.ingr)}${bun?choice(`Liquidi`,BUN_LIQS[P.liq].name+(P.potato>0?` · ${BUN_POTS[P.potKind].short}`:``),PG.ingr)+choice(`Sesamo`,P.sesame?`con semi di sesamo`:`lisci, senza sesamo`,PG.cosa):``}${mid?choice(`A che punto sei`,midInfo[0],PG.quando):choice(`Lievitazione`,PLANS[R.pk].name,PG.quando)}${bread||mid?``:choice(`Metodo`,METHODS[state.method]+(pl.pref?` · ${num(pl.pref.pct)}% della farina`:``),PG.lievit)}
       </ul></div>
     </div>
     <div class="col"><div class="panel"><h3>Passaggi</h3><ol class="timeline">${tl}</ol></div>${bun?bunSecretsHtml(S,P):bread?breadSecretsHtml(S):``}</div>
@@ -5521,7 +5683,7 @@ function overLbl(o,S,P){
   return OVER_LBL[o];
 }
 const OVER_LBL={tz:[`il tangzhong`,`Tangzhong`,``],liq:[`il liquido`,`Liquidi`,``],potKind:[`il tipo di patate`,`Patate`,``],sesame:[`il sesamo`,`Sesamo`,``],egg:[`le uova`,`Uova`,`%`],potato:[`le patate`,`Patate lesse`,`%`],sugar:[`lo zucchero`,`Zucchero`,`%`],hyd:[`l'idratazione`,`Idratazione`,`%`],salt:[`il sale`,`Sale`,`%`],oil:[`l'olio`,`Olio`,`%`],ball:[`il peso del panetto`,`Peso panetto`,` g`],gcm2:[`l'impasto per cm²`,`Impasto per cm²`,` g`]};
-const KEY_LBL={style:`lo stile`,flour:`la farina`,flourProd:`la farina`,flourProt:`la farina`,ovenModel:`il forno`,flourMix:`il mix di farine`,plan:`la lievitazione`,oven:`il forno`,yeast:`il lievito`,mixer:`il modo di impastare`,method:`il metodo`,prefPct:`la percentuale di prefermento`,prefTemp:`la temperatura del prefermento`,prefHours:`le ore del prefermento`,prefFridge:`le ore in frigo`,prefOut:`le ore finali fuori frigo`,prefAdd:`il lievito al rimpasto della biga`,prefKind:`il tipo di biga`,prepMode:`quando prepari`,prepClock:`l’ora da cui puoi iniziare`,batch:`il prefermento già fatto`,reset:`le percentuali`};
+const KEY_LBL={style:`lo stile`,flour:`la farina`,flourProd:`la farina`,flourProt:`la farina`,ovenModel:`il forno`,flourMix:`il mix di farine`,plan:`la lievitazione`,oven:`il forno`,yeast:`il lievito`,mixer:`il modo di impastare`,method:`il metodo`,prefPct:`la percentuale di prefermento`,prefTemp:`la temperatura del prefermento`,prefHours:`le ore del prefermento`,prefFridge:`le ore in frigo`,prefOut:`le ore finali fuori frigo`,prefAdd:`il lievito al rimpasto della biga`,prefKind:`il tipo di biga`,prepMode:`quando prepari`,prepClock:`l’ora da cui puoi iniziare`,dayFrom:`l’orario del giorno della cena`,batch:`il prefermento già fatto`,reset:`le percentuali`};
 function cfgNow(){ return {...prefConfig(state),style:state.style,flour:state.flour,flourMix:clone(state.flourMix),flourProd:state.flourProd||null,flourProt:state.flourProt??null,oven:state.oven,ovenModel:state.ovenModel||null,plan:state.plan,yeast:state.yeast,mixer:state.mixer,over:clone(state.over),n:state.n}; }
 /* Cambiando stile si può passare dalla pizza al pane e viceversa: farina, forno, metodo e quantità
    si adattano alla nuova categoria. Tra due pani si passa alla farina consigliata per quel pane. */
@@ -5557,7 +5719,11 @@ function choicePatch(c,from){
 function methodReset(m){ return {plan:null,prefFridge:0,prefOut:0,prefPct:50,prefAdd:false,prefKind:`corta`,prefTemp:m===`poolish`?20:18,prefHours:m===`poolish`?14:18}; }
 function applyChange(c){
   const cp=choicePatch(c,state); if(cp){ Object.assign(state,cp); return; }
-  if(c.k===`prepMode`&&c.v===`from`&&!(state.prepFrom>Date.now())) state.prepFrom=nextQuarter(Date.now());
+  if(c.k===`prepMode`&&(c.v===`from`||c.v===`after`)&&!(state.prepFrom>Date.now())){
+    const now=Date.now(), d=new Date(now);
+    if(c.v===`after`&&d.getHours()<18){ d.setHours(18,0,0,0); state.prepFrom=d.getTime(); }
+    else state.prepFrom=nextQuarter(now);
+  }
   // ho già iniziato: di base un'ora fa, al quarto d'ora
   if(c.k===`prepMode`&&c.v===`started`&&!(state.prepFrom<=Date.now()&&state.prepFrom>Date.now()-midMaxH(midPhase({...state,prepMode:`started`}))*H)) state.prepFrom=midDefaultFrom(state.startedPhase||`impasto`);
   if(c.k===`batch`){ state.batch={...state.batch,[c.o]:c.v}; }
@@ -5569,7 +5735,7 @@ function applyChange(c){
 }
 function explain(c,P0,P1,keep){
   const a=c.k===`over`?P0[c.o]:keep[c.k], b=c.k===`over`?P1[c.o]:c.v, up=b>a, t=[];
-  if([`prepMode`,`prepClock`,`batch`].includes(c.k)){ t.push(`Il piano rispetta quando puoi iniziare e l’ora della cena. Per un prefermento già fatto usiamo le quantità registrate senza ridimensionarle: se proporzioni, maturazione o orari non rientrano nel percorso supportato, spieghiamo il motivo. Non aggiungiamo lievito per recuperare il tempo perso.`); return {t}; }
+  if([`prepMode`,`prepClock`,`dayFrom`,`batch`].includes(c.k)){ t.push(`Il piano rispetta quando puoi iniziare, la tua disponibilità il giorno della cena e l’ora scelta. Per un prefermento già fatto usiamo le quantità registrate senza ridimensionarle: se proporzioni, maturazione o orari non rientrano nel percorso supportato, spieghiamo il motivo. Non aggiungiamo lievito per recuperare il tempo perso.`); return {t}; }
   if(c.k===`prefAdd`){ t.push(c.v?`Aggiungi un po’ di lievito al rimpasto, calcolato per le ore che seguono, tenendo conto di quello della biga. I tempi dopo il rimpasto diventano più regolari e il frigo può arrivare a 24 ore. È un calcolo da provare in cucina.`:`Torni alla biga classica: tutto il lievito è nella biga e il riposo finale dipende dalla percentuale di biga. Il frigo dopo il rimpasto torna a un massimo di 18 ore.`); return {t}; }
   if(c.k===`prefKind`){ t.push(({lunga:`La biga lunga passa 24 ore in frigo e poi circa 24 ore a 18–20 °C: è il percorso descritto da Giorilli e Zaghini, con un aroma più marcato. Si inizia quasi due giorni prima della cena e serve una farina forte. La dose di lievito resta vicina all’1% della farina della biga. È un percorso calcolato, da provare in cucina.`,
     frigo:`La biga in frigo è pensata per le case calde: resta 2–4 ore fuori per avviarsi, poi 16–20 ore in frigo. Non serve un posto fresco a 16–20 °C. La dose di lievito segue le ricette di questo metodo, di solito sotto l’1%. Prima del rimpasto la biga riposa un’ora fuori dal frigo. È un percorso calcolato, da provare in cucina.`,
@@ -5670,9 +5836,9 @@ function requestChange(c){
     add(`Ore in frigo`,fmtDur(before.pl.fridgeH),fmtDur(after.pl.fridgeH)); add(`Riposo finale fuori frigo`,fmtDur(before.pl.A),fmtDur(after.pl.A));
     const S1=STYLES[c.k===`style`?c.v:state.style], fat=overLbl(`oil`,S1)[1];
     const liqLbl=S1.bun?(P0.liq===P1.liq?overLbl(`hyd`,S1,P1)[1]:`Liquidi`):`Acqua`;
-    add(`Farina`,g(A.flour),g(B.flour)); add(liqLbl,g(A.water)+(A.waterT==null?``:` a ${A.waterT} °C`),g(B.water)+(B.waterT==null?``:` a ${B.waterT} °C`)); add(`Sale`,g(A.salt),g(B.salt));
+    add(`Farina`,g(A.flour),g(B.flour)); add(liqLbl,g(A.water)+(A.waterT==null?``:` (${liqTempBand(A.waterT,{bun:P0.S.bun,liq:P0.liq}).tag})`),g(B.water)+(B.waterT==null?``:` (${liqTempBand(B.waterT,{bun:S1.bun,liq:P1.liq}).tag})`)); add(`Sale`,g(A.salt),g(B.salt));
     add(state.yeast===`secco`&&c.k!==`yeast`?`Lievito secco`:`Lievito`,gy(A.yeast),gy(B.yeast)); add(fat,g(A.oil),g(B.oil));
-    if(A.egg||B.egg) add(`Uova`,g(A.egg),g(B.egg));
+    if(A.egg||B.egg) add(`Uova`,A.eggParts?eggWords(A.eggParts).label:`nessuno`,B.eggParts?eggWords(B.eggParts).label:`nessuno`);
     if(A.potato||B.potato) add(`Patate lesse`,g(A.potato),g(B.potato));
     if(A.flakes||B.flakes) add(`Fiocchi di patate`,g(A.flakes),g(B.flakes));
     if(A.sugar||B.sugar) add(`Zucchero`,g(A.sugar),g(B.sugar));
@@ -5806,6 +5972,8 @@ $(`#page`).addEventListener(`change`,e=>{
   if(el.dataset.mixK!=null){ const parts=mixNow(), i=Number(el.dataset.mixK); parts[i]={...parts[i],k:el.value}; mixSet(parts); return; }
   if(el.dataset.batch){ const value=el.dataset.batch===`started`?new Date(el.value).getTime():v; if(!Number.isFinite(value)){ renderAll(); return; } requestChange({k:`batch`,o:el.dataset.batch,v:value}); return; }
   if(id===`prep-clock`){ requestChange({k:`prepClock`,v:el.value}); return; }
+  if(id===`day-from-on`){ const h=clamp(new Date(state.dinner).getHours()-3,7,20); requestChange({k:`dayFrom`,v:el.checked?`${pad(h)}:00`:null}); return; }
+  if(id===`day-from`){ requestChange({k:`dayFrom`,v:el.value||null}); return; }
   if(id===`night-ok`){ state.nightOk=el.checked; renderResults(); rememberForm(); return; }
   if(id===`warm-ok`){ state.warm=el.checked; renderResults(); rememberForm(); return; }
   if(id===`prep-from`){ const t=new Date(el.value).getTime(); if(Number.isFinite(t)) state.prepFrom=t; if(midPhase(state)){ midFitDinner(); const d=$(`#dinner`); if(d) d.value=toLocalInput(state.dinner); } renderResults(); rememberForm(); return; }
@@ -5876,7 +6044,7 @@ function closeModal(){ const m=$(`#modal`); m.hidden=true; m.innerHTML=``; if(on
 $(`#modal`).addEventListener(`click`,e=>{ if(e.target.id===`modal`||e.target.closest(`[data-close]`)) closeModal(); });
 document.addEventListener(`keydown`,e=>{ if(e.key===`Escape`&&!$(`#modal`).hidden) closeModal(); });
 
-const DLABEL={method:[`Metodo`,k=>METHODS[k||`diretto`]||`sconosciuto`],prefPct:[`Farina nel prefermento`,k=>num(k??50)+`%`],prefTemp:[`Temperatura prefermento`,k=>num(k??18)+` °C`],prefHours:[`Ore prefermento`,k=>num(k??18)+` h`],prefFridge:[`Ore impasto finale in frigo`,k=>num(k??0)+` h`],prefOut:[`Riposo finale fuori frigo`,k=>k?num(k)+` h`:`suggerito`],prefAdd:[`Lievito al rimpasto della biga`,k=>k?`sì`:`no`],prefKind:[`Biga`,k=>({corta:`corta`,lunga:`lunga`,frigo:`in frigo`})[k||`corta`]||`corta`],prepMode:[`Disponibilità`,k=>PREP_MODES[k||`plan`]],prepClock:[`Inizio il giorno stesso`,k=>k||`08:00`],style:[`Stile`,k=>STYLES[k]?STYLES[k].name:`sconosciuto`],flour:[`Farina`,k=>k===`mix`?`Mix di farine`:FLOURS[k]?FLOURS[k].name:`sconosciuta`],oven:[`Forno`,k=>OVENS[k].name],plan:[`Lievitazione`,k=>k?PLANS[k].name:`automatica`],yeast:[`Lievito`,k=>k===`secco`?`secco`:`fresco`],mixer:[`Impasto`,k=>k?`con l'impastatrice`:`a mano`]};
+const DLABEL={method:[`Metodo`,k=>METHODS[k||`diretto`]||`sconosciuto`],prefPct:[`Farina nel prefermento`,k=>num(k??50)+`%`],prefTemp:[`Temperatura prefermento`,k=>num(k??18)+` °C`],prefHours:[`Ore prefermento`,k=>num(k??18)+` h`],prefFridge:[`Ore impasto finale in frigo`,k=>num(k??0)+` h`],prefOut:[`Riposo finale fuori frigo`,k=>k?num(k)+` h`:`suggerito`],prefAdd:[`Lievito al rimpasto della biga`,k=>k?`sì`:`no`],prefKind:[`Biga`,k=>({corta:`corta`,lunga:`lunga`,frigo:`in frigo`})[k||`corta`]||`corta`],prepMode:[`Disponibilità`,k=>PREP_MODES[k||`plan`]],prepClock:[`Inizio il giorno stesso`,k=>k||`08:00`],dayFrom:[`Disponibilità il giorno stesso`,k=>k?`dalle `+k:`tutto il giorno`],style:[`Stile`,k=>STYLES[k]?STYLES[k].name:`sconosciuto`],flour:[`Farina`,k=>k===`mix`?`Mix di farine`:FLOURS[k]?FLOURS[k].name:`sconosciuta`],oven:[`Forno`,k=>OVENS[k].name],plan:[`Lievitazione`,k=>k?PLANS[k].name:`automatica`],yeast:[`Lievito`,k=>k===`secco`?`secco`:`fresco`],mixer:[`Impasto`,k=>k?`con l'impastatrice`:`a mano`]};
 function diffCfg(a,b){
   const out=[];
   const aBatch=prefConfig(a).batch, bBatch=prefConfig(b).batch;
@@ -5974,6 +6142,7 @@ function restoreView(){
   Object.assign(state,clone(rest));
   if(Number.isFinite(dinner)&&dinner>Date.now()) state.dinner=new Date(dinner);
   if(Number.isFinite(prepFrom)&&prepFrom>Date.now()) state.prepFrom=prepFrom;
+  if(state.prepMode===`after`&&!(state.prepFrom>Date.now())) state.prepMode=`plan`;
   if(state.prepMode===`started`){ if(Number.isFinite(prepFrom)&&prepFrom>Date.now()-midMaxH(midPhase(state))*H) state.prepFrom=prepFrom; else state.prepMode=`plan`; }
   if(v.notes&&typeof v.notes===`object`) state.notes=clone(v.notes);
   if(v.link) state.link=clone(v.link);
@@ -6729,7 +6898,7 @@ document.addEventListener(`click`,e=>{
   if(u){ const r=mem.recipes.find(x=>x.id===u.dataset.use), i=Number(u.dataset.v), c=clone(r.versions[i].cfg);
     if(STYLES[c.style]&&catOf(c.style)!==catOf(state.style)) state.n=CAT_DEF[catOf(c.style)].n;
     Object.assign(state,{...prefConfig(c),style:c.style,flour:c.flour,flourMix:c.flourMix||null,flourProd:c.flourProd||null,flourProt:c.flourProt??null,oven:c.oven,ovenModel:c.ovenModel||null,plan:c.plan,yeast:c.yeast,mixer:c.mixer,over:c.over||{},notes:c.notes||{}});
-    if(state.prepMode===`started`) state.prepMode=`plan`;  // una ricetta salvata riparte da capo, non dall'impasto di allora
+    if(state.prepMode===`started`||state.prepMode===`after`) state.prepMode=`plan`;  // una ricetta salvata riparte da capo, non dall'impasto o dalla data di allora
     state.link={id:r.id,v:i}; ui.page=LAST; ui.reached=LAST; ui.reviewed=true; showTab(`new`); renderAll(); window.scrollTo(0,0); return; }
   const d=e.target.closest(`[data-del]`);
   if(d){ if(confirmDel===d.dataset.del){ mem.recipes=mem.recipes.filter(x=>x.id!==d.dataset.del); if(state.link&&state.link.id===d.dataset.del) state.link=null; confirmDel=null; persist(); renderRecCount(); } else confirmDel=d.dataset.del; renderRecipes(); return; }

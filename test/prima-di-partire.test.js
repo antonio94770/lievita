@@ -86,8 +86,8 @@ test(`le quantità da avere sono quelle della ricetta`, () => {
   assert.equal(M.buy.find(x => x.id === `farina`).qty, `${Math.round(f) - man} g`);
   // bun: latte, uova (impasto + spennellata), burro e sesamo; pennello e teglia
   const B = setup(a, `bun`, `state.n=8`);
-  const eg = a.run(`R.I.egg`);
-  assert.equal(B.buy.find(x => x.id === `uova`).qty, `${Math.ceil(eg / 50) + 1}`);
+  const ep = a.run(`R.I.eggParts`);
+  assert.equal(B.buy.find(x => x.id === `uova`).qty, `${ep.count + 1}`);
   assert.ok(ids(B.buy).includes(`latte`) && ids(B.buy).includes(`sesamo`));
   assert.ok(ids(B.tools).includes(`pennello`) && ids(B.tools).includes(`pentolino`));
   // mafalda: sesamo e spruzzino; pentola di ghisa per la pagnotta
