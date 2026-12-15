@@ -7,19 +7,22 @@ Dal 25 novembre 2026 Lievita prepara anche i panini per burger e smash burger, c
 - I bun sono voci di `STYLES` con `bread:true` e `bun:true`: usano il percorso del pane (`buildBreadPlan`), quindi ricette, versioni, note, calendario e modalità cucina restano gli stessi.
 - `catOf(style)` restituisce `bun`, una terza categoria accanto a `pizza` e `pane`. `FLOURS[k].cats` e `OVENS[k].cats` contengono `bun` dove servono: farine 00 debole, per pizza, mix, forte e tipo 1; forno di casa (teglia, pietra, acciaio) e forno a legna. Niente pentola, fornetto o forno a gas.
 - Cottura in `bunBakeInfo`, passaggi in `makeBunSteps`, avvisi in `bunWarnings`, testi in `bunCompareHtml`, `bunSecretsHtml` e `tzExplainHtml`. `CAT_DEF.bun` parte dal bun al latte, 6 panini.
-- Nei bun **`hyd` è il latte** in % sulla farina (nel bun all'olio latte o acqua). Si aggiungono `egg` (uova intere, tuorli compresi), `potato` (patate lesse schiacciate), `oil` (burro; olio nel bun all'olio, `fat:'olio'`). Sono tutti personalizzabili in “Personalizza la ricetta” e finiscono in `over`.
-- Nei bun non si applica l'abbassamento automatico dell'idratazione per farina (`maxHyd`): il latte non è acqua pura e uova e burro cambiano tutto.
+- Nei bun **`hyd` è la percentuale di liquidi** sulla farina. Dal 15 dicembre 2026 l'utente può scegliere tra quattro varianti (`BUN_LIQS`, salvate in `over.liq`): **solo latte intero** (`latte`), **metà latte e metà acqua** (`misto`), **solo acqua** (`acqua`, o acqua di cottura delle patate se presenti) e **bevanda vegetale** (`vegetale`, soia o avena senza zucchero). Si aggiungono `egg` (uova intere, tuorli compresi), `potato` (patate lesse schiacciate, oppure **fiocchi di patate** secchi con `over.potKind:'fiocchi'`), `oil` (burro; olio nel bun all'olio, `fat:'olio'`). Sono tutti personalizzabili in “Personalizza la ricetta” e finiscono in `over`.
+- Senza personalizzazione manuale (`over.hyd == null`), cambiando liquido il motore adegua automaticamente `hyd` in base alla frazione d'acqua libera (`waterF`: latte 0,88, bevanda vegetale 0,92, misto 0,94, acqua 1,00) per mantenere la stessa consistenza dell'impasto. Nei bun non si applica invece l'abbassamento per farina (`maxHyd`).
 
 ## Tipi di bun
 
-| Chiave | Bun | Farina | Latte | Uova | Grassi | Zucchero | Patate | Peso | Forno | `yeastK` |
+| Chiave | Bun | Farina | Liquidi (base) | Uova | Grassi | Zucchero | Patate | Peso | Forno | `yeastK` |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `bun` | Burger bun al latte | forte | 60% | 14% | burro 10% | 10% | — | 110 g | 190 °C | 3,5 |
-| `smash` | Bun per smash burger | forte | 45% | 10% | burro 8% | 8% | 20% | 80 g | 190 °C | 3,5 |
-| `brioche` | Brioche bun | forte (almeno il mix) | 40% | 25% | burro 20% | 10% | — | 100 g | 180 °C | 4,5 |
-| `bun_olio` | Bun all'olio | per pizza | 62% | — | olio 7% | 4% | — | 100 g | 200 °C | 2,5 |
+| `bun` | Burger bun al latte | forte | 60% latte | 14% | burro 10% | 10% | — | 110 g | 190 °C | 3,5 |
+| `potato_roll` | Potato roll (stile americano) | forte | 40% latte e acqua (50/50) | 12% | burro 10% | 9% | 30% (lesse o 10,5% fiocchi) | 95 g | 180 °C | 3,5 |
+| `smash` | Bun per smash burger | forte | 45% latte | 10% | burro 8% | 8% | 20% (lesse o 7% fiocchi) | 80 g | 190 °C | 3,5 |
+| `brioche` | Brioche bun | forte (almeno il mix) | 40% latte | 25% | burro 20% | 10% | — | 100 g | 180 °C | 4,5 |
+| `bun_olio` | Bun all'olio | per pizza | 62% latte (100% veg con acqua/vegetale) | — | olio 7% | 4% | — | 100 g | 200 °C | 2,5 |
 
 Sale sempre al 2%. Il bun al latte è la ricetta di Malati di Pizza: 500 g di farina forte, 300 g di latte, 1 uovo e 1 tuorlo, 50 g di zucchero, 10 g di sale, 50 g di burro, 20 g di lievito fresco.
+
+Il **Potato roll** (dal 15 dicembre 2026, ricerca in `docs/ricerca/potato-roll-2026-12-15.md`) è il classico panino americano alle patate stile Martin's: 30% di patate lesse schiacciate, metà latte intero e metà acqua di cottura delle patate (che il passaggio `patate` fa tenere da parte prima di scolarle), cottura dolce a 180 °C, tangzhong spento di base (le patate forniscono già amido gelatinizzato, ma resta attivabile in Dettagli). Nella pagina Ingredienti, per tutti i bun con patate (`potato_roll` e `smash`), si può passare ai **fiocchi di patate** (purè secco 100% patate, `over.potKind:'fiocchi'`): 35% del peso in fiocchi + 65% in liquidi extra (`POT_FLAKES`), lasciando invariata la farina e saltando il passaggio di bollitura (si parte un'ora e mezza più tardi).
 
 Lo **smash burger** vuole un panino più piccolo e basso (circa 10 cm), morbido, che si comprime al morso: nelle ricette straniere è quasi sempre il *potato bun*. Le patate delle fonti vanno dal 5% (Fulvio Marino) a circa il 50% (Claire Saffitz, Billy Parisi): il 20% è una via di mezzo, con il latte ridotto di conseguenza. La formatura schiaccia le palline a 8 cm.
 

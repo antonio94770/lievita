@@ -180,8 +180,8 @@ test(`prefermenti: remixWaterT usa flourT, calcola il ghiaccio sotto i 4 °C, e 
   a.run(`state.flourT=12; R=compute();`);
   const tCold = a.run(`R.I.remixT.raw`);
   assert.ok(tCold > tRoom, `farina più fredda aumenta la temperatura richiesta dell'acqua`);
-  // Biga 100% con impastatrice a 26 °C: raw < 4 °C -> ghiaccio
-  setup(a, `contemporanea`, `state.flour='forte'; state.method='biga'; state.prefPct=100; state.prefTemp=20; state.prefHours=18; state.room=26; state.mixer=true;`);
+  // Poolish 50% a 24 °C in casa calda (26 °C) con impastatrice: raw < 4 °C -> ghiaccio
+  setup(a, `contemporanea`, `state.flour='forte'; state.method='poolish'; state.prefPct=50; state.prefTemp=24; state.prefHours=12; state.room=26; state.mixer=true;`);
   assert.ok(a.run(`R.I.remixT.raw < 4`));
   assert.ok(a.run(`R.I.ice >= 5`), `ghiaccio calcolato al rimpasto`);
   assert.match(a.run(`R.steps.find(s=>s.key==='pesata').body`), /ghiaccio tritato/);

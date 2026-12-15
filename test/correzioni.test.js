@@ -226,10 +226,10 @@ test(`appretto: la prova del dito resta sempre prima di stendere o infornare`, (
     a.run(`openCook();`);
     assert.equal(a.run(`cook.gates[${st}]&&cook.gates[${st}].before&&cook.gates[${st}].before.id`), `proof`, `${style} ${oven}`);
   }
-  // pagnotta con il frigo breve: la prova si fa prima del frigo, non sull'impasto freddo
+  // pagnotta con il frigo breve: la prova si fa prima di mettere il cestino in frigo, non sull'impasto freddo
   const a = app();
   setup(a, `pagnotta`, `state.oven='pentola'`);
-  const fb = a.run(`R.steps.findIndex(s=>s.key==='frigobreve')`), st = a.run(`R.steps.findIndex(s=>s.key==='incisione')`);
+  const fb = a.run(`R.steps.findIndex(s=>s.key==='infrigobreve')`), st = a.run(`R.steps.findIndex(s=>s.key==='incisione')`);
   assert.ok(fb > 0);
   a.run(`openCook();`);
   assert.equal(a.run(`cook.gates[${fb}].before.id`), `proof`);

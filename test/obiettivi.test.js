@@ -42,7 +42,7 @@ function setup(a, style, extra = ``) {
 const J = x => JSON.parse(JSON.stringify(x));
 const PANE = [`pagnotta`, `filoni`, `ciabatta`, `siciliano`, `pugliese`, `semola`, `integrale`, `cassetta`];
 const PIZZA = [`classica`, `contemporanea`, `canotto`, `romana`, `teglia`];
-const BUN = [`bun`, `smash`, `brioche`, `bun_olio`];
+const BUN = [`bun`, `potato_roll`, `smash`, `brioche`, `bun_olio`];
 
 test(`carattere delle farine: una farina sola dà i suoi valori, un mix la media pesata`, () => {
   const a = app();

@@ -91,9 +91,10 @@ test(`pane: ogni tipo, in giornata e con una notte in frigo, a 16, 20 e 26 °C`,
     assert.ok(pl.phases.every(p => p[1] > 0), tag);
     if (pk === `giornata`) assert.ok(pl.total >= 3 - 1e-9 && pl.total <= 8 + 1e-9, tag);
     else assert.ok(pl.fridgeH >= 8, tag);
-    // il forno si accende prima di infornare e dopo l'inizio dell'impasto
-    const pre = steps.find(s => s.key === `preriscaldo`);
-    assert.equal(pre.end, pl.stesStart, tag);
+    // il forno si accende prima di infornare e dopo l'inizio dell'impasto; l'attesa di riscaldamento termina all'infornata
+    const pre = steps.find(s => s.key === `preriscaldo`), heat = steps.find(s => s.key === `riscaldamento`);
+    assert.equal(pre.start, heat.start, tag);
+    assert.equal(heat.end, pl.stesStart, tag);
     assert.ok(pre.start > pl.mixStart, tag);
   }
 });
@@ -269,7 +270,7 @@ test(`pane: con poco lievito e il tangzhong l'acqua a parte toglie anche il liqu
   const { I, steps } = bread(a, `cassetta`, `state.room=26; state.plan='h24'; state.yeast='secco'; state.over.tz=true; state.over.ball=150;`);
   assert.ok(I.tz && I.yeast < 0.7, `lievito ${I.yeast}`);
   const body = steps.find(s => s.key === `impasto`).body;
-  const m = body.match(/Sciogli (\d+) g di lievito in (\d+) g d'acqua e usa <b>(\d+) g<\/b>.*?scende così a <b>([\d,]+) g<\/b>/);
+  const m = body.match(/Sciogli (\d+) g di lievito in (\d+) g d'acqua[^<]* e usa <b>(\d+) g<\/b>.*?scende così a <b>([\d,]+) g<\/b>/);
   assert.ok(m, `manca il consiglio sul lievito`);
   const free = I.water - I.tz.liquid, G = +m[1], L = +m[2], X = +m[3];
   assert.ok(X <= free + .5, `${X} g di soluzione su ${free} g d'acqua libera`);

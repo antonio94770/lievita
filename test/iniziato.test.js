@@ -73,7 +73,7 @@ test(`partendo tardi la puntata si accorcia al massimo di mezz'ora; dopo mezzano
   const pl = plan(a, `h24`, dinner).pl;
   assert.equal(pl.phases[1][0], `puntata`);
   assert.ok(pl.phases[1][1] >= 1.5 - 1e-9 && pl.phases[1][1] < 2, `puntata ${pl.phases[1][1]}`);
-  assert.match(pl.shiftNote, /entro le 23/);
+  assert.match(pl.shiftNote, /così finisci prima \(alle 23:10\)|entro le 23/);
   // alle 22:30 le pieghe finirebbero dopo mezzanotte: niente notte in frigo
   const b = app(); at(b, 22.5);
   setup(b, `pagnotta`, `state.oven='pentola'; state.prepMode='now';`);

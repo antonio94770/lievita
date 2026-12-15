@@ -181,6 +181,7 @@ table.cmp-t{width:100%;border-collapse:collapse;font-size:.88rem;min-width:620px
 .dchip{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:1.5px solid var(--line);background:var(--surface);border-radius:14px;padding:10px 12px;color:var(--ink)}
 .dchip b{font-size:.98rem}
 .dchip span{font-size:.8rem;color:var(--muted);line-height:1.3}
+.dchip span.warn{color:var(--warn);font-weight:600}
 .dchip:hover{border-color:var(--accent)}
 .dchip.on{border-color:var(--accent);background:var(--accent-soft)}
 .dchip.on b{color:var(--accent)}
@@ -862,6 +863,9 @@ table.chg{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numer
 <script id="engine">
 /* ================= MOTORE: dati e calcoli ================= */
 const H = 36e5, MIN = 6e4;
+/* testi dei passaggi: brevi passi numerati (OL) o punti (UL); le voci vuote si saltano */
+const OL=a=>`<ol>${a.filter(Boolean).map(x=>`<li>${x}</li>`).join(``)}</ol>`;
+const UL=a=>`<ul>${a.filter(Boolean).map(x=>`<li>${x}</li>`).join(``)}</ul>`;
 
 const STYLES = {
   classica:      {name:`Napoletana classica`, desc:`Morbida e sottile al centro, cornicione basso e soffice.`, hyd:62, salt:2.8, oil:0, ball:250},
@@ -888,10 +892,11 @@ const STYLES = {
      hyd qui è il LATTE in % sulla farina; egg uova intere (tuorli compresi), oil il burro (olio in bun_olio), potato le
      patate lesse schiacciate. tz: tangzhong consigliato di base. yeastK da 24 ricette (docs/ricerca/riferimenti-bun.json): mediana 4,15 sulle 12
      migliori, 2,95 su tutte; 3,5 riproduce la ricetta di Malati di Pizza provata in cucina (4% in 3 ore a 20–21 °C). */
-  bun:           {name:`Burger bun al latte`, desc:`Il panino da hamburger morbido e lucido, con latte, uova e burro. Regge carne e salse senza sfaldarsi.`, bread:true, bun:true, shape:`bun`, flour:`forte`, hyd:60, egg:14, salt:2, oil:10, sugar:10, potato:0, ball:110, cap:9, bakeT:190, steam:false, soft:true, tz:true, yeastK:3.5, unit:[`panino`,`panini`], crumb:`Crosta sottile e lucida, mollica fine come il cotone`, diam:`11–12 cm`},
-  smash:         {name:`Bun per smash burger`, desc:`Più piccolo e basso, morbidissimo, con le patate lesse: si schiaccia sotto il morso come vuole lo smash burger.`, bread:true, bun:true, shape:`bun`, flat:true, flour:`forte`, hyd:45, egg:10, salt:2, oil:8, sugar:8, potato:20, ball:80, cap:9, bakeT:190, steam:false, soft:true, tz:true, yeastK:3.5, unit:[`panino`,`panini`], crumb:`Crosta sottilissima, mollica umida e cedevole`, diam:`10 cm`},
-  brioche:       {name:`Brioche bun`, desc:`Ricco di burro e uova, dorato e leggermente dolce: il bun delle hamburgerie.`, bread:true, bun:true, shape:`bun`, flour:`forte`, minLevel:2.25, hyd:40, egg:25, salt:2, oil:20, sugar:10, potato:0, ball:100, cap:9, bakeT:180, steam:false, soft:true, tz:true, yeastK:4.5, unit:[`panino`,`panini`], crumb:`Crosta scura e lucida, mollica gialla e burrosa`, diam:`11 cm`},
-  bun_olio:      {name:`Bun all'olio, senza uova né burro`, desc:`Più leggero e semplice: latte, olio e poco zucchero. Va bene anche con il latte vegetale.`, bread:true, bun:true, shape:`bun`, fat:`olio`, flour:`media`, hyd:62, egg:0, salt:2, oil:7, sugar:4, potato:0, ball:100, cap:9, bakeT:200, steam:false, soft:true, tz:false, yeastK:2.5, unit:[`panino`,`panini`], crumb:`Crosta dorata, mollica soffice e un po' più asciutta`, diam:`11 cm`}
+  bun:           {name:`Burger bun al latte`, desc:`Il panino da hamburger morbido e lucido, con latte, uova e burro. Regge carne e salse senza sfaldarsi.`, bread:true, bun:true, shape:`bun`, flour:`forte`, liq:`latte`, sesame:true, hyd:60, egg:14, salt:2, oil:10, sugar:10, potato:0, ball:110, cap:9, bakeT:190, steam:false, soft:true, tz:true, yeastK:3.5, unit:[`panino`,`panini`], crumb:`Crosta sottile e lucida, mollica fine come il cotone`, diam:`11–12 cm`},
+  potato_roll:   {name:`Potato roll (stile americano)`, desc:`Il panino americano alle patate (stile Martin's): nuvoloso, leggermente dolce e cedevole. Ottimo per burger, smash e pulled pork.`, bread:true, bun:true, shape:`bun`, flour:`forte`, liq:`misto`, sesame:false, hyd:40, egg:12, salt:2, oil:10, sugar:9, potato:30, ball:95, cap:9, bakeT:180, steam:false, soft:true, tz:false, yeastK:3.5, unit:[`panino`,`panini`], crumb:`Crosta sottilissima e morbida, mollica gialla e nuvolosa`, diam:`10–11 cm`},
+  smash:         {name:`Bun per smash burger`, desc:`Più piccolo e basso, morbidissimo, con le patate lesse: si schiaccia sotto il morso come vuole lo smash burger.`, bread:true, bun:true, shape:`bun`, flat:true, flour:`forte`, liq:`latte`, sesame:false, hyd:45, egg:10, salt:2, oil:8, sugar:8, potato:20, ball:80, cap:9, bakeT:190, steam:false, soft:true, tz:true, yeastK:3.5, unit:[`panino`,`panini`], crumb:`Crosta sottilissima, mollica umida e cedevole`, diam:`10 cm`},
+  brioche:       {name:`Brioche bun`, desc:`Ricco di burro e uova, dorato e leggermente dolce: il bun delle hamburgerie.`, bread:true, bun:true, shape:`bun`, flour:`forte`, minLevel:2.25, liq:`latte`, sesame:false, hyd:40, egg:25, salt:2, oil:20, sugar:10, potato:0, ball:100, cap:9, bakeT:180, steam:false, soft:true, tz:true, yeastK:4.5, unit:[`panino`,`panini`], crumb:`Crosta scura e lucida, mollica gialla e burrosa`, diam:`11 cm`},
+  bun_olio:      {name:`Bun all'olio, senza uova né burro`, desc:`Più leggero e semplice: olio e poco zucchero, senza uova né burro. Con sola acqua o bevanda vegetale è 100% vegetale.`, bread:true, bun:true, shape:`bun`, fat:`olio`, flour:`media`, liq:`latte`, sesame:true, hyd:62, egg:0, salt:2, oil:7, sugar:4, potato:0, ball:100, cap:9, bakeT:200, steam:false, soft:true, tz:false, yeastK:2.5, unit:[`panino`,`panini`], crumb:`Crosta dorata, mollica soffice e un po' più asciutta`, diam:`11 cm`}
 };
 const catOf=k=>STYLES[k]&&STYLES[k].bun?`bun`:STYLES[k]&&STYLES[k].bread?`pane`:`pizza`;
 /* Tangzhong: l'8% della farina cotto con 5 volte il suo peso di liquido (vedi docs/bun.md). Per bun e pan bauletto. */
@@ -921,6 +926,50 @@ const TOPPING={before:2,min:15};
    (brioche bun 6%, smash 6,75%: le fonti vanno dal 3 al 10%) */
 const tzPct=hyd=>Math.min(TZ.pct,hyd*(1-TZ.free)/TZ.ratio);
 const tzAllowed=S=>!!(S&&(S.bun||S.soft));
+/* Varianti di liquido e forma delle patate per i bun (dal 15 dicembre 2026, vedi docs/bun.md).
+   waterF: frazione di acqua libera nel liquido (il latte intero è acqua solo all'88%, il resto sono grassi,
+   proteine e lattosio). Cambiando liquido senza una percentuale personalizzata (over.hyd), la dose si adegua
+   per mantenere la stessa consistenza dell'impasto. */
+const BUN_LIQS={
+  latte:    {name:`Solo latte intero`,short:`Latte intero`,waterF:.88,milkShare:1,
+             desc:`Mollica vellutata, crosta sottile e scura, gusto rotondo. Si conserva morbido più a lungo.`,
+             pro:[`Massima morbidezza e gusto rotondo`,`Crosta sottile, lucida e ben dorata`,`Resta morbido più giorni`],
+             con:[`Contiene lattosio`,`Colora in fretta in forno; lievitazione un po' più lenta`]},
+  misto:    {name:`Metà latte e metà acqua`,short:`Latte e acqua (50/50)`,waterF:.94,milkShare:.5,
+             desc:`Il miglior compromesso: l'acqua spinge la lievitazione e dà altezza, il latte ammorbidisce la mollica.`,
+             pro:[`Panino più alto e leggero che con solo latte`,`Mollica tenera che regge bene carne e salse`,`Metà lattosio e gusto più neutro`],
+             con:[`Crosta un po' più chiara del solo latte`,`Si asciuga leggermente prima`]},
+  acqua:    {name:`Solo acqua`,short:`Acqua`,waterF:1,milkShare:0,
+             desc:`Impasto più leggero e senza lattosio nei liquidi. Con le patate lesse usi la loro acqua di cottura.`,
+             pro:[`Senza lattosio nei liquidi; sempre pronta in casa`,`Lievitazione più vivace e panino più arioso`,`Con le patate lesse l'acqua di cottura aggiunge morbidezza`],
+             con:[`Mollica meno vellutata e crosta più chiara`,`Si asciuga prima (aiutano tangzhong o patate)`]},
+  vegetale: {name:`Bevanda vegetale (soia o avena)`,short:`Bevanda vegetale`,waterF:.92,milkShare:0,veg:true,
+             desc:`Senza lattosio né proteine del latte, ma più morbido della sola acqua. Usa una versione senza zucchero.`,
+             pro:[`Senza lattosio (nel bun all'olio: 100% vegetale)`,`Più morbidezza e colore rispetto alla sola acqua`,`La soia ha proteine e lecitina come latte e uova`],
+             con:[`Va scelta senza zucchero né aromi (niente vaniglia)`,`L'avena nel tangzhong addensa molto in fretta`]}
+};
+/* Patate lesse (~80% acqua) sostituite da fiocchi secchi (~35% peso in fiocchi + 65% in liquidi):
+   il peso totale dell'impasto e la farina restano uguali (vedi docs/bun.md). */
+const POT_FLAKES={solid:.35,water:.65};
+const BUN_POTS={
+  lesse:   {name:`Patate lesse schiacciate`,short:`patate lesse`,
+            desc:`La versione tradizionale: patate farinose lessate e schiacciate a caldo. Sapore più pieno e mollica “nuvola”.`,
+            pro:[`Sapore più naturale e rotondo`,`Puoi usare l'acqua di cottura delle patate nell'impasto`],
+            con:[`Si parte 1 ora e mezza prima per lessarle e raffreddarle`,`Più lavoro e una pentola da lavare`]},
+  fiocchi: {name:`Fiocchi di patate (purè secco)`,short:`fiocchi di patate`,
+            desc:`Pronti subito, come nei potato roll americani (stile Martin's): l'app ricalcola fiocchi e liquidi da sola.`,
+            pro:[`Niente patate da lessare: risparmi 1 ora e mezza`,`Amido già gelatinizzato: mollica morbidissima e uniforme`],
+            con:[`Controlla l'etichetta: solo patate, senza sale, latte o burro`,`Sapore di patata leggermente più delicato`]}
+};
+function bunLiqOf(cfg,S){ S=S||STYLES[cfg.style]; if(!S||!S.bun) return null; const v=cfg.over&&cfg.over.liq; return v&&BUN_LIQS[v]?v:(S.liq||`latte`); }
+function bunLiqHyd(S,liq){ const b=S.liq||`latte`; return liq===b?S.hyd:Math.round(S.hyd*BUN_LIQS[b].waterF/BUN_LIQS[liq].waterF); }
+function bunLiqWords(P,I){
+  const q=P.liq||`latte`, pot=I&&I.potato>0;
+  if(q===`acqua`) return {lbl:pot?`Acqua di cottura delle patate`:`Acqua`,short:`acqua`,art:`l'acqua`,Art:`L'acqua`,di:pot?`d'acqua di cottura delle patate`:`d'acqua`,of:`d'acqua`,that:`quest'acqua`,pron:`pesala`,mix:`acqua fredda e calda`};
+  if(q===`vegetale`) return {lbl:`Bevanda vegetale (soia o avena)`,short:`bevanda vegetale`,art:`la bevanda vegetale`,Art:`La bevanda vegetale`,di:`di bevanda vegetale`,of:`di bevanda vegetale`,that:`questa bevanda`,pron:`pesala`,mix:`bevanda fredda e scaldata`};
+  if(q===`misto`) return {lbl:`Latte e acqua (50/50)`,short:`latte e acqua`,art:`latte e acqua`,Art:`Latte e acqua`,di:`di latte e acqua`,of:`di liquido`,that:`questo liquido`,pron:`pesali`,mix:`liquido freddo e scaldato`};
+  return {lbl:`Latte intero`,short:`latte`,art:`il latte`,Art:`Il latte`,di:`di latte intero`,of:`di latte`,that:`questo latte`,pron:`pesalo`,mix:`latte freddo e scaldato`};
+}
 const BREAD_PLANS=[`giornata`,`h24`];
 
 /* Farine. level: forza (1 debole … 3 forte); maxH: ore massime di lievitazione; maxHyd: acqua massima in %.
@@ -1409,7 +1458,7 @@ const PLANS = {
   mid:      {name:`Da dove sei`, short:`Riprendi un impasto già iniziato`, h:0}
 };
 
-const STEP_NAMES = {tangzhong:`Prepara il tangzhong`,patate:`Lessa le patate`,pesata:`Pesa gli ingredienti`,autolisi:`Mescola farina e acqua`,condimento:`Prepara il condimento`,prefermento:`Prepara il prefermento`,maturazione:`Maturazione del prefermento`,bigainfrigo:`Metti la biga in frigo`,bigafrigo:`Biga in frigo`,bigafuori:`Togli la biga dal frigo`,avvio:`Riposo prima del frigo`,impasto:`Impasta`, puntata:`Prima lievitazione`, pieghe1:`Pieghe, 1ª serie`, pieghe2:`Pieghe, 2ª serie`, pieghe3:`Pieghe, 3ª serie`, staglio:`Panetti`, frigo:`Frigorifero`, appretto:`Seconda lievitazione`, preriscaldo:`Accendi il forno`, stesura:`Stesura`, cottura:`Cottura`, formatura:`Formatura del pane`, incisione:`Incisione e infornata`, raffreddamento:`Raffreddamento`, frigobreve:`Pane in frigo prima di cuocerlo`};
+const STEP_NAMES = {tangzhong:`Prepara il tangzhong`,patate:`Lessa le patate`,pesata:`Pesa gli ingredienti`,autolisi:`Mescola farina e acqua`,condimento:`Prepara il condimento`,prefermento:`Prepara il prefermento`,maturazione:`Maturazione del prefermento`,bigainfrigo:`Metti la biga in frigo`,bigafrigo:`Biga in frigo`,bigafuori:`Togli la biga dal frigo`,avvio:`Riposo prima del frigo`,impasto:`Impasta`, puntata:`Prima lievitazione`, pieghe1:`Pieghe, 1ª serie`, pieghe2:`Pieghe, 2ª serie`, pieghe3:`Pieghe, 3ª serie`, staglio:`Panetti`, infrigo:`Metti in frigo`, frigo:`Frigorifero`, fuorifrigo:`Togli dal frigo`, appretto:`Seconda lievitazione`, preriscaldo:`Accendi il forno`, riscaldamento:`Il forno si scalda`, stesura:`Stesura`, cottura:`Cottura`, formatura:`Formatura del pane`, incisione:`Incisione e infornata`, raffreddamento:`Raffreddamento`, infrigobreve:`Metti il cestino in frigo`, frigobreve:`Pane in frigo prima di cuocerlo`};
 
 const state = {
   method:`diretto`, prefPct:50, prefTemp:18, prefHours:18, prefFridge:0, prefOut:0, prefAdd:false, prefKind:`corta`,
@@ -1443,15 +1492,16 @@ function heqOf(phases,room,teglia){
    Curva log-quadratica tarata insieme sulla tabella di Craig (pizzamaking.com) e su 18 riferimenti tra disciplinare
    AVPN, mulini, tabelle italiane e video di pizzaioli (docs/riferimenti-lievito.json).
    Oltre heq ≈ 27 (x < -1,5) prosegue in linea retta per non risalire. */
-function yeastPct(heq){
+function yeastPctRaw(heq){
   const x=Math.log(6/heq), x0=-1.5;
   const e = x>=x0 ? 1.53*x+0.18*x*x : 1.53*x0+0.18*x0*x0+(1.53+0.36*x0)*(x-x0);
-  return clamp(0.55*Math.exp(e),0.02,3);
+  return 0.55*Math.exp(e);
 }
+function yeastPct(heq){ return clamp(yeastPctRaw(heq),0.02,3); }
 
 /* notte: tra le 23 e le 7 l'app non mette lavorazioni, a meno che l'utente dica che per lui va bene (state.nightOk) */
 function nightAt(t){ if(state.nightOk) return false; const h=new Date(t).getHours(); return h>=23||h<7; }
-function firstNight(a,b){ for(let t=a;t<=b;t+=15*MIN){ if(nightAt(t)) return t; } return null; }
+function firstNight(a,b){ for(let t=a;t<=b;t+=15*MIN){ if(nightAt(t)) return t; } return b>=a&&nightAt(b)?b:null; }
 function at(t,hour,addDays){ const d=new Date(t); d.setDate(d.getDate()+(addDays||0)); d.setHours(hour,0,0,0); return d.getTime(); }
 
 const DAYS=[`domenica`,`lunedì`,`martedì`,`mercoledì`,`giovedì`,`venerdì`,`sabato`];
@@ -1485,6 +1535,11 @@ function params(cfg){
     }
     hyd=h;
   }
+  const liq=bunLiqOf(cfg,S);
+  if(o.hyd==null&&S.bun){
+    const h=bunLiqHyd(S,liq);
+    if(h!==hyd){ adapt.push(`Liquidi regolati dal ${hyd}% al ${h}% (${BUN_LIQS[liq].name.toLowerCase()}): il latte è acqua solo all'88%, quindi cambiando liquido si adegua il peso per mantenere la stessa consistenza dell'impasto.`); hyd=h; }
+  }
   if(o.oil==null&&O.maxT<350 && !S.teglia && !S.bread && cfg.style!==`romana` && oil===0){ oil=2; adapt.push(`Aggiunto un 2% di olio: nel forno di casa la cottura dura di più e l'olio evita che il cornicione si secchi.`); }
   let sugar=S.sugar||0;
   if(o.hyd!=null) hyd=o.hyd;
@@ -1492,12 +1547,14 @@ function params(cfg){
   if(o.oil!=null) oil=o.oil;
   if(o.sugar!=null) sugar=o.sugar;
   const ball=o.ball!=null?o.ball:S.ball, gcm2=o.gcm2!=null?o.gcm2:S.gcm2;
-  // bun: uova e patate in % sulla farina; tangzhong solo dove ha senso (bun e pan bauletto)
+  // bun: uova, patate (lesse o fiocchi), tipo di liquido e sesamo; tangzhong solo dove ha senso (bun e pan bauletto)
   const egg=S.bun?(o.egg!=null?o.egg:S.egg||0):0, potato=S.bun?(o.potato!=null?o.potato:S.potato||0):0;
+  const potKind=S.bun&&potato>0?(o.potKind===`fiocchi`?`fiocchi`:`lesse`):null;
+  const sesame=S.bun?(o.sesame!=null?!!o.sesame:!!S.sesame):false;
   const tz=tzAllowed(S)&&(o.tz!=null?!!o.tz:!!S.tz);
   // correzione personale del lievito dopo le cotture (solo impasto diretto): 1 = come da calcolo
   const yk=o.yk!=null?clamp(Number(o.yk)||1,YK_MIN,YK_MAX):1;
-  return {S,F,O,hyd,salt,oil,sugar,ball,gcm2,egg,potato,tz,yk,adapt};
+  return {S,F,O,hyd,salt,oil,sugar,ball,gcm2,egg,potato,potKind,liq,sesame,tz,yk,adapt};
 }
 
 /* programma del produttore per lo stile (tonda, romana o teglia), se il modello ne ha uno */
@@ -1645,7 +1702,7 @@ function startedFridge(anchor,F,Fh0,what,bread){
    Euristica da provare in cucina, come il resto della modalità "ho già iniziato" (docs/pane.md). */
 function heqForYp(yp){
   let lo=.2, hi=400;
-  for(let k=0;k<60;k++){ const m=Math.sqrt(lo*hi); if(yeastPct(m)>yp) lo=m; else hi=m; }
+  for(let k=0;k<60;k++){ const m=Math.sqrt(lo*hi); if(yeastPctRaw(m)>yp) lo=m; else hi=m; }
   return Math.sqrt(lo*hi);
 }
 function flourEst(P){
@@ -1729,7 +1786,7 @@ function buildMidPlan(P,cfg,now){
   const X=midPhase(cfg), S=P.S, bread=!!S.bread, bun=!!S.bun, teglia=!!S.teglia, tonda=!bread&&!teglia;
   if(!midPhaseKeys(cfg.style).includes(X)) return {ok:false,pk:`mid`,reason:`Scegli a che punto è l’impasto.`};
   const room=state.room, fr=state.fridge, T0=Number(cfg.prepFrom), e=Math.max(0,(now-T0)/H), D=midDur(P), rise=cfg.startedRise||null;
-  const bk=bread?breadBakeInfo(cfg.oven,S,P.ball,state.n,cfg.bakeTogether):bakeInfo(cfg.oven,cfg.style,modelOf(cfg),cfg);
+  const bk=bread?breadBakeInfo(cfg.oven,S,P.ball,state.n,cfg.bakeTogether,P):bakeInfo(cfg.oven,cfg.style,modelOf(cfg),cfg);
   const stesDur=stesDurFor(S,bk,teglia?state.tn:state.n), tail=bread?(stesDur+bk.total)/60+bk.cool:(stesDur+bk.per)/60;
   const want=state.dinner.getTime()-tail*H;     // quando stendere (o incidere) per essere pronti all'ora scelta
   const sh=[D.shape,shapeH(P),room], bulkA=tonda?D.Abulk:D.Af;
@@ -1856,6 +1913,22 @@ function readyKeys(cfg){
   if(midPhase(cfg)) return [];
   return S.bread?BREAD_PLANS:(cfg.method||`diretto`)===`diretto`?[`giornata`,`h24`,`h48`,`h72`]:[`prefermento`];
 }
+/* primo intervento attivo del piano che cade di notte (tra le 23 e le 7), se nightOk è spento */
+function planNightAt(pl,P){
+  if(state.nightOk||!pl||!pl.ok) return null;
+  const times=[];
+  if(pl.begin!=null&&pl.begin<pl.mixStart) times.push(pl.begin);
+  let t=pl.mixStart;
+  for(const [k,d] of pl.phases){
+    if([`prefermento`,`impasto`,`staglio`,`formatura`,`frigo`,`frigobreve`,`bigafrigo`].includes(k)) times.push(t);
+    if(k===`frigo`||k===`bigafrigo`) times.push(t+d*H);
+    t+=d*H;
+  }
+  const pre=pl.stesStart-(pl.bread?pl.bk.preheat:P.O.preheat)*MIN;
+  times.push(pre,pl.stesStart,pl.cottStart);
+  const hits=times.filter(x=>nightAt(x)).sort((a,b)=>a-b);
+  return hits.length?hits[0]:null;
+}
 function earliestReady(pk,cfg,start,realNow,opt={}){
   const keep={dinner:state.dinner,n:state.n,over:state.over,warm:state.warm};
   try{
@@ -1870,7 +1943,7 @@ function earliestReady(pk,cfg,start,realNow,opt={}){
       state.dinner=d;
       const pl=buildPlan(pk,P,c,realNow);
       // out: quando il pane esce dal forno (poi si raffredda fino a t)
-      if(pl.ok&&pl.flourOk!==false) return {t,out:pl.coolStart??null,warm:!!pl.warm,total:pl.total,fridgeH:pl.fridgeH,lateStart:!!pl.lateStart};
+      if(pl.ok&&pl.flourOk!==false) return {t,out:pl.coolStart??null,warm:!!pl.warm,total:pl.total,fridgeH:pl.fridgeH,lateStart:!!pl.lateStart,night:planNightAt(pl,P)};
     }
     return null;
   } finally { Object.assign(state,keep); }
@@ -1902,7 +1975,8 @@ function avoidNight(mix,pre,Fh,now,lead=0){
   if(fn===null) return {mix,Fh,shiftNote:null};
   const h=new Date(fn).getHours();
   const ev23=h>=23?at(fn,23):at(fn,23,-1);
-  const dEarlier=(mix+pre*H)-ev23;
+  // 5 minuti prima delle 23: così il passaggio finale (es. mettere in frigo) non cade alle 23:00 esatte
+  const dEarlier=(mix+pre*H)-(ev23-5*MIN);
   const m07=h<7?at(fn,7):at(fn,7,1);
   const dLater=m07-start;
   const okF=f=>f>=Math.max(8,Fh*0.65)&&f<=Fh*1.35;
@@ -1938,13 +2012,14 @@ function lateStart(mix,pre,Fh,Fh0,now,lead=0,fromMode=false,o={}){
   if(F<floor-1e-9||(anchor!=null&&F>Fh0*1.35+1e-9)) return null;
   const why=anchor!=null?`Hai iniziato a impastare ${when(anchor)}`:fromMode?`Partendo ${when(start)}`:`Inizi ${when(start)}, più tardi del previsto`;
   const fr=Math.abs(F-Fh0)<1/60||o.noYeast?`il frigo dura ${fmtDur(F)}`:`il frigo dura ${fmtDur(F)} invece di ${fmtDur(Fh0)} e il lievito è un po' ${F<Fh0?`di più`:`di meno`}`;
+  const endAt=start+(lead+p)*H, before23=endAt<at(start,23);
   return {mix:start+lead*H,Fh:F,pre:p,lateStart:true,started:anchor!=null,
-    shiftNote:`${why}: ${fr}.${p<pre-1e-9?` La lievitazione prima del frigo dura ${fmtDur(p-(pre-(o.bulk??pre)))} invece di ${fmtDur(o.bulk??pre)}, così finisci entro le 23.`:``}`};
+    shiftNote:`${why}: ${fr}.${p<pre-1e-9?` La lievitazione prima del frigo dura ${fmtDur(p-(pre-(o.bulk??pre)))} invece di ${fmtDur(o.bulk??pre)}, ${before23?`così finisci entro le 23`:`così finisci prima (alle ${hm(endAt)})`}.`:``}`};
 }
 /* ---------- pane: cottura e percorso (vedi docs/pane.md) ---------- */
 /* Bun: teglia sulla griglia centrale, forno statico 180–200 °C, niente vapore. Tempo dal peso: 9 + 0,09 × g
    (110 g → 19 minuti, 80 g → 16), come le ricette raccolte (15–25 minuti a 180–190 °C per 70–120 g). */
-function bunBakeInfo(ok,S,piece,n,bakeTogether){
+function bunBakeInfo(ok,S,piece,n,bakeTogether,P){
   const warn=[];
   let oven=OVENS[ok]&&OVENS[ok].cats.includes(`bun`)?ok:`casa_teglia`;
   if(oven!==ok) warn.push(`Questo forno non è adatto ai panini: uso le indicazioni del forno di casa con la teglia.`);
@@ -1953,23 +2028,26 @@ function bunBakeInfo(ok,S,piece,n,bakeTogether){
   const baseCap=piece>130?6:S.cap||9, bt=bakeTogether===undefined?state.bakeTogether:bakeTogether;
   const together=n>baseCap&&(bt==null?legna:!!bt);
   const cap=together?baseCap*2:baseCap, batches=Math.ceil(n/cap), trays=Math.ceil(n/baseCap), gap=3, total=batches*per+(batches-1)*gap;
-  const preheat=legna?120:25, oil=S.fat===`olio`;
+  const preheat=legna?120:25, oil=S.fat===`olio`, liq=P&&P.liq||S.liq||`latte`, hasEgg=P?P.egg>0:!!S.egg;
+  const brown=[liq===`latte`||liq===`misto`?`latte`:liq===`vegetale`?`bevanda vegetale`:null,hasEgg?`uova`:null,`zucchero`].filter(Boolean);
+  const brownTxt=brown.length>1?brown.slice(0,-1).join(`, `)+` e `+brown[brown.length-1]:brown[0];
+  const afterBrush=oil?(liq===`acqua`?`olio`:liq===`vegetale`?`olio o di bevanda vegetale`:`olio o di latte`):`burro fuso`;
   const pre=legna?`Il forno a legna va usato quando cala, anche dopo le pizze: togli la brace, passa uno straccio umido sulla platea e aspetta che scenda a circa ${T}–${T+20} °C.`
     :together?`Accendi il forno ventilato a ${T-20} °C per cuocere due teglie insieme (ripiano medio-basso e medio-alto).${oven!==`casa_teglia`?` Togli la pietra o l'acciaio: i panini si cuociono sulle teglie.`:``}`
     :`Accendi il forno statico a ${T} °C con la griglia al centro.${oven!==`casa_teglia`?` Togli la pietra o l'acciaio, o lasciali sul ripiano più basso: i panini si cuociono sulla teglia, e sopra una piastra rovente il fondo zuccherato brucerebbe.`:``} Se il tuo forno cuoce bene solo ventilato, usa ${T-20} °C.`;
-  let how=OL([`${legna?`Metti la teglia sulla platea, lontano dalla bocca, e chiudi.`:together?`Inforna le due teglie su due ripiani, scambiandole a metà cottura.`:`Inforna la teglia sulla griglia centrale.`} Cuoci circa <b>${per} minuti</b>, senza vapore.`,`Dopo 10 minuti controlla: con latte${S.egg?`, uova`:``} e zucchero colorano in fretta. Se scuriscono troppo, copri con l'alluminio o abbassa di 10 °C.`,`Appena sfornati spennellali con un velo di ${oil?`olio o di latte`:`burro fuso`}: la crosta resta morbida.`]);
+  let how=OL([`${legna?`Metti la teglia sulla platea, lontano dalla bocca, e chiudi.`:together?`Inforna le due teglie su due ripiani, scambiandole a metà cottura.`:`Inforna la teglia sulla griglia centrale.`} Cuoci circa <b>${per} minuti</b>, senza vapore.`,`Dopo 10 minuti controlla: con ${brownTxt} colorano in fretta. Se scuriscono troppo, copri con l'alluminio o abbassa di 10 °C.`,`Appena sfornati spennellali con un velo di ${afterBrush}: la crosta resta morbida.`]);
   how+=`<p><b>Sono cotti</b> quando sono dorati sopra e sotto e, battuti sul fondo, suonano un po' vuoti (al centro 90–93 °C). Meglio un minuto in più: crudi dentro si afflosciano.</p>`;
 
   if(batches>1) how+=`<p>${together?`Due teglie per volta (${cap} panini, ${batches} infornate)`:`Una teglia per volta (${cap} panini, ${batches} infornate)`}. Le altre aspettano in frigo, coperte: toglile 10 minuti prima e spennellale solo allora.</p>`;
   return {per,batches,gap,total,cool:.5,T1:T,T2:T,steamMin:null,dry:0,timer:per,preheat,pre,how,warn:warn.join(` `)||null,oven,cap,perTray:baseCap,trays,together};
 }
-function breadBakeInfo(ok,S,piece,n,bakeTogether){
-  if(S.bun) return bunBakeInfo(ok,S,piece,n,bakeTogether);
+function breadBakeInfo(ok,S,piece,n,bakeTogether,P){
+  if(S.bun) return bunBakeInfo(ok,S,piece,n,bakeTogether,P);
   const warn=[], stampo=S.shape===`stampo`;
   let oven=OVENS[ok]&&OVENS[ok].cats.includes(`pane`)?ok:`casa_teglia`;
   if(oven!==ok) warn.push(`Questo forno è pensato per la pizza: per il pane uso le indicazioni del forno di casa.`);
   if(S.ovens&&!S.ovens.includes(oven)){ warn.push(`${S.name} non si cuoce ${oven===`pentola`?`nella pentola: la forma non ci entra`:`con questo forno`}. Uso le indicazioni del forno di casa con la teglia e la bacinella d'acqua per il vapore.`); oven=`casa_teglia`; }
-  if(oven===`pentola`&&S.shape!==`boule`){ oven=`casa_teglia`; warn.push(stampo?`Lo stampo non va nella pentola: cuoci nel forno sul ripiano centrale, con la bacinella d'acqua per il vapore se indicata.`:`Nella pentola tonda entra bene solo la pagnotta: ${S.shape===`filone`?`i filoncini`:`la ciabatta`} vanno sulla teglia, con la bacinella d'acqua per il vapore.`); }
+  if(oven===`pentola`&&S.shape!==`boule`){ oven=`casa_teglia`; warn.push(stampo?`Lo stampo non va nella pentola: cuoci nel forno sul ripiano centrale, con la bacinella d'acqua per il vapore se indicata.`:`Nella pentola tonda entra bene solo la pagnotta: ${S.shape===`filone`?`i filoncini vanno`:`la ciabatta va`} sulla teglia, con la bacinella d'acqua per il vapore.`); }
   if(oven===`pentola`&&piece>1200) warn.push(`Un pane da ${Math.round(piece)} g è grande per una pentola da 24–26 cm: controlla che ci stia con qualche centimetro di margine, o dividi l'impasto.`);
   const pot=oven===`pentola`, legna=oven===`legna`;
   const bt=bakeTogether===undefined?state.bakeTogether:bakeTogether;
@@ -2060,9 +2138,9 @@ function shapedNight(stesStart,room,fr,M,pieghe,now,lead,fromMode,anchor=null,no
 function buildBreadPlan(pk,P,cfg,now,realNow){
   if(!BREAD_PLANS.includes(pk)) return {ok:false,pk,reason:`Per il pane sono disponibili la lievitazione in giornata e quella con una notte in frigo.`};
   const S=P.S, room=state.room, fr=state.fridge, bun=!!S.bun;
-  const bk=breadBakeInfo(cfg.oven,S,P.ball,state.n,cfg.bakeTogether);
+  const bk=breadBakeInfo(cfg.oven,S,P.ball,state.n,cfg.bakeTogether,P);
   const tzLead=P.tz?TZ.lead:0;                    // il tangzhong si prepara un'ora prima di impastare, poi si raffredda
-  const potLead=P.potato>0?POTATO.lead:0;         // le patate da lessare e raffreddare
+  const potLead=P.potato>0&&P.potKind!==`fiocchi`?POTATO.lead:0; // le patate da lessare e raffreddare (con i fiocchi non serve)
   const aut=autH(P), M=mixH(P), sh=shapeH(P);     // autolisi prima di impastare, poi un impasto più corto; formatura scala con n
   const lead=Math.max(tzLead,potLead,weighH(P)+aut); // pesata e tangzhong stanno nell'attesa più lunga; da sole pesata e autolisi sono tempo in più
   const leadTxt=potLead?`, più un'ora e mezza per lessare e raffreddare le patate`:tzLead?`, più un'ora per il tangzhong`:`, più ${Math.round(lead*60)} minuti per pesare gli ingredienti${aut?` e far riposare farina e acqua`:``}`;
@@ -2088,7 +2166,7 @@ function buildBreadPlan(pk,P,cfg,now,realNow){
       return {ok:false,pk,short:true,earliest,reason:`Non c'è abbastanza tempo: ${wMin!=null?`anche con la prima lievitazione al caldo l'impasto ha bisogno di almeno ${fmtDur(need)} prima della cottura`:`l'impasto deve lievitare almeno 3 ore`}${leadTxt}, poi servono cottura e raffreddamento. ${bun?`I panini possono essere pronti`:`Il pane può essere pronto`} al più presto ${when(earliest)}.`};
     }
     if(avail<3){
-      const G=Math.floor(avail*4)/4, start=stesStart-G*H-lead*H, fn=firstNight(start,coolStart);
+      const G=anchor==null?Math.floor(avail*4)/4:avail, start=stesStart-G*H-lead*H, fn=anchor!=null?null:firstNight(start,coolStart);
       if(fn!==null&&start>now) return {ok:false,pk,reason:`In giornata ${nightAt(start)?`dovresti iniziare di notte, ${when(start)}`:`alcuni passaggi cadrebbero di notte (dalle ${hm(fn)})`}. Scegli la notte in frigo oppure un orario più tardi.`};
       phases=warmSplit(G,room,bk,S,P); A=phases[3][1];
     } else {
@@ -2105,7 +2183,7 @@ function buildBreadPlan(pk,P,cfg,now,realNow){
       const morning=(new Date(fn).getHours()>=23 ? at(fn,7,1) : at(fn,7))+30*MIN;
       const G2=(stesStart-morning)/H-lead;
       if(G2>=3) G=Math.min(G2,bun?4:8);
-      else if(start>now) return {ok:false,pk,reason:`In giornata ${nightAt(start)?`dovresti iniziare di notte, ${when(start)}`:`alcuni passaggi cadrebbero di notte (dalle ${hm(fn)})`}: dalle 7:30 non c'è tempo per farlo lievitare almeno 3 ore. Scegli la notte in frigo oppure un orario più tardi.`};
+      else if(start>now&&!(fromMode&&nightAt(now)&&nightAt(start))) return {ok:false,pk,reason:`In giornata ${nightAt(start)?`dovresti iniziare di notte, ${when(start)}`:`alcuni passaggi cadrebbero di notte (dalle ${hm(fn)})`}${stesStart>=morning?`: dalle 7:30 non c'è tempo per farlo lievitare almeno 3 ore`:``}. Scegli la notte in frigo oppure un altro orario.`};
     }
     if(anchor==null) G=Math.floor(G*4)/4;
     // il frigo breve solo se a temperatura di casa restano almeno 3 ore
@@ -2130,7 +2208,11 @@ function buildBreadPlan(pk,P,cfg,now,realNow){
     }
   } else {
     // latte, uova e burro crudi per una notte: il frigo deve stare a 4–5 °C (si misura con un termometro sul ripiano centrale)
-    if(bun&&!(Number.isFinite(fr)&&fr<=5)) return {ok:false,pk,reason:`I panini con latte${S.egg?`, uova`:``}${S.fat===`olio`?``:` e burro`} passano la notte in frigo crudi: serve un frigo a 5 °C o meno, misurato con un termometro sul ripiano centrale. A ${num(fr)} °C scegli la lievitazione in giornata, oppure abbassa la temperatura del frigo.`};
+    const rawDairy=bun?[P.liq===`latte`||P.liq===`misto`?`latte`:null,P.egg>0?`uova`:null,S.fat!==`olio`&&P.oil>0?`burro`:null].filter(Boolean):[];
+    if(bun&&rawDairy.length&&!(Number.isFinite(fr)&&fr<=5)){
+      const rd=rawDairy.length>1?rawDairy.slice(0,-1).join(`, `)+` e `+rawDairy[rawDairy.length-1]:rawDairy[0];
+      return {ok:false,pk,reason:`I panini con ${rd} passano la notte in frigo crudi: serve un frigo a 5 °C o meno, misurato con un termometro sul ripiano centrale. A ${num(fr)} °C scegli la lievitazione in giornata, oppure abbassa la temperatura del frigo.`};
+    }
     const B0=bun?1:pieghe?2:1.5, pre=M+B0;
     let B=B0;
     // il pane formato con l'impasto freddo ci mette di più; i panini piccoli si scaldano prima
@@ -2171,8 +2253,8 @@ function buildBreadPlan(pk,P,cfg,now,realNow){
       if(ch) phases.push([`frigobreve`,ch,fr]);
     }
   }
-  // lievito già messo: i tempi seguono la dose vera
-  const ys=applyStartedYeast(phases,room,false,cfg,P,(S.yeastK||2)*P.yk,tFirst,bun?`i panini saranno pronti`:`il pane sarà pronto`);
+  // lievito già messo: i tempi seguono la dose vera (massa unica in frigo come heqOf sotto)
+  const ys=applyStartedYeast(phases,room,true,cfg,P,(S.yeastK||2)*P.yk,tFirst,bun?`i panini saranno pronti`:`il pane sarà pronto`);
   if(ys.reason) return {ok:false,pk,reason:ys.reason};
   if(ys.note){ shiftNote=shiftNote?shiftNote+` `+ys.note:ys.note; if(ys.yp!=null&&!isShapedNight) A=(phases.find(p=>p[0]===`appretto`)||[0,A])[1]; }
   const total=phases.reduce((s,p)=>s+p[1],0);
@@ -2182,7 +2264,8 @@ function buildBreadPlan(pk,P,cfg,now,realNow){
   const fridgeH=(phases.find(p=>p[0]===`frigo`||(p[0]===`frigobreve`&&p[1]>8))||[0,0])[1];
   // con zucchero e grassi i bun reggono più lievito: tetto al 4% (le ricette in 3 ore arrivano al 4–5%)
   const warm=phases.some(p=>p[0]===`puntata`&&p[2]===WARM_T)&&room<WARM_T;
-  return {ok:true,pk,bread:true,bun,phases,mixStart,begin:mixStart-lead*H,tzLead,potLead,weighLead:weighH(P),autLead:aut,stesStart,cottStart,coolStart,tFirst,stesDur,heq,yp:ys.yp??Math.min(bun?BUN_YCAP:3,yeastPct(heq)*(S.yeastK||2)*P.yk),yeastG:ys.g??null,bk,A,pieghe:pieghe&&!bun,teglia:false,total,fridgeH,shapedNight:isShapedNight,lateStart:lsFlag,shiftNote,warm,
+  const ycap=bun?BUN_YCAP:3, ypBase=Math.min(ycap,yeastPct(heq)*(S.yeastK||2));
+  return {ok:true,pk,bread:true,bun,phases,mixStart,begin:mixStart-lead*H,tzLead,potLead,weighLead:weighH(P),autLead:aut,stesStart,cottStart,coolStart,tFirst,stesDur,heq,yp:ys.yp??Math.min(ycap,ypBase*P.yk),yeastG:ys.g??null,bk,A,pieghe:pieghe&&!bun,teglia:false,total,fridgeH,shapedNight:isShapedNight,lateStart:lsFlag,shiftNote,warm,
           flourOk: pk===`giornata`||PLANS[pk].h<=P.F.maxH};
 }
 function buildPlan(pk,P,cfg,now){
@@ -2235,7 +2318,7 @@ function buildPlan(pk,P,cfg,now){
       const morning=(new Date(fn).getHours()>=23 ? at(fn,7,1) : at(fn,7))+30*MIN;
       const G2=(stesStart-morning)/H-W;
       if(G2>=3) G=Math.min(G2,8);
-      else if(start>now) return {ok:false,pk,reason:`In giornata ${nightAt(start)?`dovresti iniziare di notte, ${when(start)}`:`alcuni passaggi cadrebbero di notte (dalle ${hm(fn)})`}: dalle 7:30 non c'è tempo per farlo lievitare almeno 3 ore. Scegli una lievitazione più lunga oppure un orario più tardi.`};
+      else if(start>now&&!(fromMode&&nightAt(now)&&nightAt(start))) return {ok:false,pk,reason:`In giornata ${nightAt(start)?`dovresti iniziare di notte, ${when(start)}`:`alcuni passaggi cadrebbero di notte (dalle ${hm(fn)})`}${stesStart>=morning?`: dalle 7:30 non c'è tempo per farlo lievitare almeno 3 ore`:``}. Scegli una lievitazione più lunga oppure un altro orario.`};
     }
     if(anchor==null) G=Math.floor(G*4)/4;
     const B=clamp(q(G*0.3),1,2.5);
@@ -2273,7 +2356,8 @@ function buildPlan(pk,P,cfg,now){
   const mixStart=stesStart-total*H;
   const heq=heqOf(phases,room,teglia)*(P.F.ferm||1);   // con integrale o tipo 1 nel mix fermenta più in fretta
   const fridgeH=(phases.find(p=>p[0]===`frigo`)||[0,0])[1];
-  return {ok:true,pk,phases,mixStart,begin:mixStart-W*H,weighLead:weighH(P),autLead:autH(P),stesStart,cottStart,tFirst,stesDur,heq,yp:ys.yp??Math.min(3,yeastPct(heq)*(P.S.yeastK||1)*P.yk),yeastG:ys.g??null,bk,A:Af,pieghe,teglia,total,fridgeH,lateStart:lsFlag,shiftNote,
+  const ypBase=Math.min(3,yeastPct(heq)*(P.S.yeastK||1));
+  return {ok:true,pk,phases,mixStart,begin:mixStart-W*H,weighLead:weighH(P),autLead:autH(P),stesStart,cottStart,tFirst,stesDur,heq,yp:ys.yp??Math.min(3,ypBase*P.yk),yeastG:ys.g??null,bk,A:Af,pieghe,teglia,total,fridgeH,lateStart:lsFlag,shiftNote,
           flourOk: pk===`giornata`||PLANS[pk].h<=P.F.maxH};
 }
 
@@ -2289,16 +2373,37 @@ function ingredients(P,pl,cfg){
   const piece=teglia?state.tw*state.th*P.gcm2:P.ball;
   const total=piece*n*1.02;
   const ypct=cfg.yeast===`secco`?pl.yp/3:pl.yp;
-  const sugar=P.sugar||0, egg=P.egg||0, potato=P.potato||0;
+  const sugar=P.sugar||0, egg=P.egg||0, potato=P.potato||0, useFlakes=P.S.bun&&potato>0&&P.potKind===`fiocchi`;
   const flour=roundG(total/(1+(P.hyd+P.salt+P.oil+sugar+egg+potato+ypct)/100));
   // pane: impasto finito a 24 °C in giornata, 23 °C con il frigo (pizza 23 e 22); bun 25 e 24, come gli impasti ricchi
   // al caldo l'impasto deve partire già tiepido, sui 26 °C: con acqua a 30–35 °C
   const ddt=pl.warm?26:(pl.pk===`giornata`?23:22)+(pl.bun?2:pl.bread?1:0), friction=cfg.mixer?8:2;
-  const I={n,piece,total,ddt,flour,water:roundG(flour*P.hyd/100),salt:Math.round(flour*P.salt/100),oil:roundG(flour*P.oil/100),sugar:Math.round(flour*sugar/100),egg:roundG(flour*egg/100),potato:roundG(flour*potato/100),yeast:flour*ypct/100,ypct,waterT:null};
+  const flakesG=useFlakes?roundG(flour*potato*POT_FLAKES.solid/100):0;
+  const extraLiqG=useFlakes?roundG(flour*potato*POT_FLAKES.water/100):0;
+  const potG=useFlakes?0:roundG(flour*potato/100);
+  const hydEff=useFlakes?P.hyd+potato*POT_FLAKES.water:P.hyd;
+  const waterG=roundG(flour*P.hyd/100)+extraLiqG;
+  const I={n,piece,total,ddt,flour,water:waterG,hydEff,salt:Math.round(flour*P.salt/100),oil:roundG(flour*P.oil/100),sugar:Math.round(flour*sugar/100),egg:roundG(flour*egg/100),potato:potG,flakes:flakesG,yeast:flour*ypct/100,ypct,waterT:null};
+  if(P.S.bun){
+    const q=P.liq||`latte`;
+    I.milk=q===`latte`?I.water:q===`misto`?roundG(I.water/2):0;
+    I.aqua=q===`acqua`?I.water:q===`misto`?I.water-I.milk:0;
+    I.veg=q===`vegetale`?I.water:0;
+  }
   if(pl.yeastG!=null){ I.yeast=pl.yeastG; I.ypct=pl.yeastG/flour*100; I.yeastDone=true; }   // lievito già messo: la dose vera
-  I.total=I.flour+I.water+I.salt+I.oil+I.sugar+I.egg+I.potato+I.yeast;   // il peso vero dell'impasto, con le dosi arrotondate
+  I.total=I.flour+I.water+I.salt+I.oil+I.sugar+I.egg+I.potato+I.flakes+I.yeast;   // il peso vero dell'impasto, con le dosi arrotondate
   // Tangzhong: l'8% della farina con 5 volte il suo peso di liquido, preso dal totale (resta libero almeno un quarto del liquido).
-  if(P.tz){ const tf=Math.floor(flour*tzPct(P.hyd)/100); /* al grammo, per difetto: non supera mai la sua parte */ I.tz={flour:tf,liquid:tf*TZ.ratio}; }
+  if(P.tz){
+    const tf=Math.floor(flour*tzPct(I.hydEff)/100); /* al grammo, per difetto: non supera mai la sua parte */
+    const tl=tf*TZ.ratio;
+    I.tz={flour:tf,liquid:tl};
+    if(P.S.bun){
+      const q=P.liq||`latte`;
+      I.tz.aqua=q===`acqua`?tl:q===`misto`?Math.min(I.aqua,tl):0;
+      I.tz.milk=q===`latte`?tl:q===`misto`?tl-I.tz.aqua:0;
+      I.tz.veg=q===`vegetale`?tl:0;
+    }
+  }
   if(!pl.pref){
     // la farina può essere più fredda o più calda della casa (state.flourT); se non la indichi, è come la casa
     const room=state.room, fT0=state.flourT==null||!Number.isFinite(Number(state.flourT))?room:Number(state.flourT);
@@ -2333,10 +2438,14 @@ function ingredients(P,pl,cfg){
     const pw=pl.pref.actual?pl.pref.actual.water:Math.round(pf*pl.pref.hyd/100);   // al grammo: con 5 g di scarto una biga piccola non sarebbe più al 45%
     // Preparato esistente con (quasi) tutta la farina: il peso totale stimato può dare meno farina di quella già usata,
     // perché il lievito del rimpasto pesa anch'esso. Allora la farina totale è quella del preparato e le altre dosi la seguono.
-    if(pl.pref.actual&&pf>I.flour){ const k=pf/I.flour; for(const x of [`flour`,`water`,`salt`,`oil`,`sugar`,`egg`,`potato`,`yeast`,`total`]) I[x]*=k; I.piece*=k; }
+    if(pl.pref.actual&&pf>I.flour){
+      const k=pf/I.flour;
+      I.flour=pf; I.water=roundG(I.water*k); I.salt=Math.round(I.salt*k); I.oil=roundG(I.oil*k);
+      I.sugar=Math.round(I.sugar*k); I.egg=roundG(I.egg*k); I.potato=roundG(I.potato*k); I.piece*=k;
+    }
     const div=cfg.yeast===`secco`?3:1, add=I.flour*(pl.pref.addYp||0)/div/100;
     // Preparato esistente: il lievito già pesato resta quello registrato, senza ricalcolo.
-    if(pl.pref.actual){ I.yeast=pl.pref.actual.yeast+add; }
+    if(pl.pref.actual){ I.yeast=pl.pref.actual.yeast+add; I.total=I.flour+I.water+I.salt+I.oil+I.sugar+I.egg+I.potato+I.yeast; }
     I.pref={flour:pf,water:pw,yeast:I.yeast-add};
     I.final={flour:Math.max(0,I.flour-pf),water:I.water-pw,salt:I.salt,oil:I.oil,yeast:add};
     const fT0=state.flourT==null||!Number.isFinite(Number(state.flourT))?state.room:Number(state.flourT);
@@ -2347,12 +2456,15 @@ function ingredients(P,pl,cfg){
 }
 
 /* Temperatura dell'acqua al rimpasto con bilancio termico pesato sulle masse (calori specifici
-   approssimati: acqua 4,18, farina 1,75 kJ/kg·K). Obiettivo 23 °C; attrito come nel diretto (2 a mano, 8 impastatrice).
+   approssimati: acqua 4,18, farina 1,75 kJ/kg·K). Obiettivo 23 °C; nel bilancio pesato il riscaldamento
+   dell'impasto per attrito è ~0,7 °C a mano (2/3, coerente con la regola a 3 fattori), ~2,7 °C con
+   impastatrice sul poolish (8/3) e ~4 °C sulla biga asciutta al 45%.
    Stima da verificare col termometro: con biga al 100% l'acqua è poca e pesa poco sul risultato. */
 function remixWaterT(I,prefTemp,room,mixer,flourT){
   const cw=4.18, cf=1.75, f=I.final, p=I.pref, fT0=Number.isFinite(flourT)?flourT:room;
+  const dT=mixer?(p.water<p.flour*.6?4:8/3):2/3;
   const Cp=cf*p.flour+cw*p.water, Cf=cf*f.flour, Cw=cw*Math.max(f.water,1e-9);
-  const raw=((23-(mixer?8:2))*(Cp+Cf+Cw)-Cp*prefTemp-Cf*fT0)/Cw;
+  const raw=((23-dT)*(Cp+Cf+Cw)-Cp*prefTemp-Cf*fT0)/Cw;
   return {raw,t:Math.round(clamp(raw,4,35))};
 }
 /* Percorsi indiretti limitati: ipotesi e fonti in docs/prefermenti.md.
@@ -2408,9 +2520,9 @@ function prefermentRest(P,p,room,yp){
   if(!biga||p.add) return q(clamp(3/fT(room),2,6));
   // Biga senza aggiunta: l'impasto finale lievita finché il lievito della biga basta, secondo la stessa curva
   // del diretto usata per l'aggiunta (efficacia BIGA_GROWTH). Si tolgono impasto, puntata e staglio.
-  const supply=BIGA_GROWTH*(yp??prefermentYeast(p))*p.pct/100/(P.S.yeastK||1);
-  const before=.5*fT(room)+q(1/fT(room))*fT(room)+.25*fT(room);
-  return q(clamp((heqForYeast(supply)-before)/fT(room),1,8));
+  const ferm=P.F.ferm||1, supply=BIGA_GROWTH*(yp??prefermentYeast(p))*p.pct/100/(P.S.yeastK||1);
+  const before=(.5+q(1/fT(room))+shapeH(P))*fT(room);
+  return q(clamp((heqForYeast(supply)/ferm-before)/fT(room),1,8));
 }
 function prefermentYeast(p){
   // Biga: 1% fresco a 18 h/18 °C (Giorilli, Gozney; mediana su 15 ricette 1,02 volte il modello).
@@ -2431,10 +2543,12 @@ function remixYeast(P,p,prefY,finalPhases,room,teglia){
   return {add:Math.max(0,need-G*prefY*p.pct/100),heq,need};
 }
 function prefermentNightActions(pl,P){
+  if(state.nightOk) return 0;
   const actions=[];
   let t=pl.mixStart;
   for(const [k,d] of pl.phases){
     const end=t+d*H;
+    if(k===`impasto`&&pl.weighLead) actions.push([t-pl.weighLead*H,t]);
     if([`prefermento`,`impasto`,`staglio`].includes(k)) actions.push([t,end]);
     if(k===`frigo`) actions.push([t,t+MIN],[end,end+MIN]);
     if(k===`bigafrigo`) actions.push([t,t+MIN],[end,end+MIN]);
@@ -2605,6 +2719,9 @@ function tlResize(T,m,delta,i,now,toEnd){
   let j=m+1; while(j<T.steps.length&&/^pieghe/.test(T.steps[j].key)&&T.steps[j].start<T.steps[m].end) j++;
   let f=-1; for(let x=m-1;x>=0;x--) if(T.steps[x].key===`frigo`){ f=x; break; }
   let r=Math.abs(delta);
+  // se ci sono pieghe dentro questo riposo, la fine del riposo non scende mai prima della fine dell'ultima piega
+  if(delta<0&&j>m+1){ const minEnd=tlE(T,j-1)+10*MIN; r=Math.min(r,Math.max(0,tlE(T,m)-minEnd)); }
+  if(r<=0) return res;
   if(f>=0&&f+1>=i){
     const room=delta>0?Math.min(tlRoom(T,f,-1),Math.max(0,tlE(T,f)-now)):tlRoom(T,f,1);
     const a=Math.min(r,room), s=delta>0?-a:a;
@@ -2991,21 +3108,28 @@ function mixNote(x){
   return L.slice(0,-1).join(`, `)+` e `+L[L.length-1];
 }
 function readyList(r){
-  const {P,pl,I,steps}=r, S=P.S, teglia=!!S.teglia, bread=!!S.bread, bun=!!S.bun, oven=state.oven, shape=S.shape;
+  const {P,pl,I,steps}=r, S=P.S, teglia=!!S.teglia, bread=!!S.bread, bun=!!S.bun, oven=bread&&pl.bk&&pl.bk.oven?pl.bk.oven:state.oven, shape=S.shape;
   const n=I.n, many=n>1, buy=[], tools=[], checks=[];
   const add=(a,id,name,qty=``,note=``)=>a.push({id,name,qty,note});
   const r10=x=>Math.max(10,Math.round(x/10)*10);
   const step=k=>steps.find(s=>s.key===k), at=t=>`${dayLabel(t)} alle ${hm(t)}`;
   const actual=pl.pref&&pl.pref.actual;
-  // farina: con un prefermento già fatto si pesa solo quella del rimpasto
+  // farina: con un prefermento già fatto si pesa solo quella del rimpasto (niente righe da 0 g con biga al 100%)
   const fl=actual?I.final.flour:I.flour, fname=flourLabel(state);
   const pack=x=>{ const k=Math.ceil(x/1000); return k<=1?`un pacco da 1 kg basta`:`${k} pacchi da 1 kg`; };
-  if(state.flour===`mix`){
-    const cat=catOf(state.style);
-    mixGrams(fl,state.flourMix,cat).forEach((p,i)=>{ const F=flourInfo(p.k,cat); add(buy,i?`farina-${p.k}`:`farina`,F.name,g(p.g),`${pack(p.g+(i?0:bread?100:50))}${i?``:`, contando lo spolvero`}`); });
-  } else add(buy,`farina`,fname,g(fl),`${pack(fl+(bread?100:50))}, contando lo spolvero`);
+  if(!(actual&&fl<=0)){
+    if(state.flour===`mix`){
+      const cat=catOf(state.style);
+      mixGrams(fl,state.flourMix,cat).forEach((p,i)=>{ const F=flourInfo(p.k,cat); add(buy,i?`farina-${p.k}`:`farina`,F.name,g(p.g),`${pack(p.g+(i?0:bread?100:50))}${i?``:`, contando lo spolvero`}`); });
+    } else add(buy,`farina`,fname,g(fl),`${pack(fl+(bread?100:50))}, contando lo spolvero`);
+  }
   const liq=actual?I.final.water:I.water;
-  if(bun) add(buy,`latte`,S.fat===`olio`?`Latte (anche vegetale, o metà acqua)`:`Latte intero`,g(liq),`un litro basta${liq>900?` appena: prendine due`:``}${I.tz?`; comprende quello del tangzhong`:``}`);
+  if(bun){
+    const lpack=x=>{ const k=Math.ceil((x+50)/1000); return k<=1?`un litro basta`:k===2?`un litro non basta: prendine due`:`servono ${k} litri`; };
+    if(I.milk>0) add(buy,`latte`,`Latte intero`,g(I.milk),`${lpack(I.milk)}${I.tz&&I.tz.milk>0?`; comprende quello del tangzhong`:``}`);
+    if(I.aqua>0) add(buy,`acqua`,I.potato>0?`Acqua di cottura delle patate`:`Acqua`,g(I.aqua),I.potato>0?`tenuta da parte prima di scolare le patate (o acqua del rubinetto)`:`del rubinetto va bene${I.tz&&I.tz.aqua>0?`; comprende quella del tangzhong`:``}`);
+    if(I.veg>0) add(buy,`latte`,`Bevanda vegetale (soia o avena)`,g(I.veg),`senza zucchero né aromi; ${lpack(I.veg)}${I.tz?`; comprende quella del tangzhong`:``}`);
+  }
   else add(buy,`acqua`,`Acqua`,g(liq),I.ice?`fredda di frigo, di cui ${g(I.ice)} di ghiaccio tritato`:`del rubinetto va bene`);
   if(I.ice) add(checks,`ghiaccio`,`Ghiaccio tritato pronto in freezer`,g(I.ice),`fa caldo: sostituisce una parte dell'acqua, così l'impasto non parte troppo caldo. Tritalo nel frullatore o in un sacchetto con il batticarne`);
   add(buy,`sale`,`Sale fino`,g(I.salt));
@@ -3017,6 +3141,7 @@ function readyList(r){
   if(I.egg>0){ const e=Math.ceil(I.egg/50)+(S.fat===`olio`?0:1); add(buy,`uova`,`Uova`,`${e}`,`${g(I.egg)} nell'impasto${S.fat===`olio`?``:`, più uno per spennellare`}`); }
   else if(bun&&S.fat!==`olio`) add(buy,`uova`,`Uova`,`1`,`per spennellare`);
   if(I.potato>0) add(buy,`patate`,`Patate farinose`,g(r10(I.potato*1.15)),`da lessare e schiacciare: ne servono ${g(I.potato)}`);
+  if(I.flakes>0) add(buy,`fiocchi`,`Fiocchi di patate (purè secco)`,g(I.flakes),`solo patate negli ingredienti, senza sale né latte`);
   if(I.oil>0||teglia||!bread){
     const nm=bun?(S.fat===`olio`?`Olio di semi o extravergine`:`Burro`):S.soft?`Olio o burro`:`Olio extravergine`;
     const extra=teglia?`più 1–2 cucchiai per ${state.tn>1?`ogni teglia`:`la teglia`} e un filo per condire`:bun?(S.fat===`olio`?`più un po' per la teglia`:`morbido, più una noce per tostare i panini`):bread?``:`un filo per condire e per ungere i contenitori`;
@@ -3031,8 +3156,8 @@ function readyList(r){
     add(buy,`basilico`,`Basilico fresco`,``,`qualche foglia`);
     if(!teglia&&!rom) add(buy,`semola`,`Semola rimacinata per stendere`,`circa ${g(r10(40+n*15))}`,`anche farina normale`);
   } else if(bun){
-    if(S.fat===`olio`) add(buy,`spennellare`,`Latte per spennellare`,`2 cucchiai`);
-    add(buy,`sesamo`,`Semi di sesamo`,`facoltativi`,`per la superficie`);
+    if(S.fat===`olio`) add(buy,`spennellare`,P.liq===`acqua`?`Olio per spennellare`:P.liq===`vegetale`?`Bevanda vegetale per spennellare`:`Latte per spennellare`,P.liq===`acqua`?`1 cucchiaio`:`2 cucchiai`,P.liq===`acqua`?`con un goccio d'acqua`:``);
+    if(P.sesame) add(buy,`sesamo`,`Semi di sesamo`,`circa ${g(r10(n*3))}`,`per la superficie`);
   } else {
     if(shape===`mafalda`) add(buy,`sesamo`,`Semi di sesamo`,g(r10(n*25)),`per ricoprire ${many?`le mafalde`:`la mafalda`}`);
     if(shape===`boule`) add(buy,`spolvero`,`Farina di riso o semola`,`un po'`,`per il cestino: non si attacca`);
@@ -3045,7 +3170,7 @@ function readyList(r){
   // attrezzatura
   const small=pl.pref?Math.min(...[I.pref.yeast,I.final.yeast].filter(y=>y>0))<(state.yeast===`secco`?.7:2):!!yeastSol(I.yeast,I.water-(I.tz?I.tz.liquid:0));
   add(tools,`bilancia`,`Bilancia digitale`,``,small?(pl.pref?`per il lievito serve una bilancia da 0,01 g`:`per il lievito una da 0,01 g aiuta; senza, nel passaggio Impasta ti spieghiamo come scioglierlo e dosarlo`):`al grammo`);
-  add(tools,`termometro`,`Termometro da cucina`,``,`consigliato: per ${bun?`il latte`:`l'acqua`}${pl.pref?``:` a circa ${I.waterT} °C`}, il frigo e l'impasto`);
+  add(tools,`termometro`,`Termometro da cucina`,``,`consigliato: per ${bun?bunLiqWords(P,I).art:`l'acqua`}${pl.pref?``:` a circa ${I.waterT} °C`}, il frigo e l'impasto`);
   add(tools,`ciotola`,state.mixer?`Impastatrice con il gancio`:`Ciotola grande`,``,state.mixer?``:`per impastare`);
   if(pl.pref&&!actual) add(tools,`barattolo`,`Ciotola o contenitore con coperchio per ${pl.pref.method===`biga`?`la biga`:`il poolish`}`,``,`deve poter triplicare`);
   if(I.tz) add(tools,`pentolino`,`Pentolino e frusta`,``,`per il tangzhong`);
@@ -3101,7 +3226,7 @@ function readyList(r){
   if(pre) checks.push({id:`forno`,name:oven===`legna`?`Il forno a legna`:`Il forno libero`,qty:``,note:oven===`legna`?`pulito dalla cenere e con la legna pronta: si accende ${at(pre.start)}`:`si accende ${at(pre.start)}: niente altro da cuocere a quell'ora`});
   if(!bread){ const cd=step(`condimento`); if(cd) checks.push({id:`scola`,name:`Spazio in frigo per la mozzarella`,qty:``,note:`a scolare in un colino sopra una ciotola, dalle ${hm(cd.start)}`}); }
   if(bun&&I.egg>0&&!I.coldExtras){ const im=step(`impasto`); if(im) checks.push({id:`uova`,name:`Uova${S.fat===`olio`?``:` e burro`} fuori dal frigo`,qty:``,note:`circa un'ora prima di impastare, verso le ${hm(im.start-H)}`}); }
-  if(bun&&I.coldExtras) checks.push({id:`uova`,name:`Uova e latte in frigo`,qty:``,note:`oggi fa caldo: servono freddi`});
+  if(bun&&I.coldExtras){ const lw=bunLiqWords(P,I); checks.push({id:`uova`,name:`${I.egg>0?`Uova e ${lw.short}`:`${lw.Art}`} in frigo`,qty:``,note:`oggi fa caldo: servono freddi`}); }
   if(I.potato>0){ const pt=step(`patate`); checks.push({id:`patate`,name:`Le patate da lessare`,qty:``,note:pt?`si cuociono ${at(pt.start)}, un'ora e mezza prima di impastare: oppure il giorno prima, e restano in frigo`:`lessale in anticipo e lasciale raffreddare`}); }
   checks.push({id:`piano`,name:`Il piano di lavoro`,qty:``,note:`libero e pulito, con tutto a portata di mano`});
   return {buy,tools,checks};
@@ -3154,9 +3279,6 @@ function yeastIn(I){
   if(state.yeast!==`secco`) return `e scioglici il lievito`;
   return I.waterT!=null&&I.waterT<15?`e mescola il lievito secco alla farina, non al liquido: in acqua o latte così freddi si scioglie male`:`e scioglici il lievito (se il tuo è un secco istantaneo puoi anche mescolarlo alla farina: segui la confezione)`;
 }
-/* testi dei passaggi: brevi passi numerati (OL) o punti (UL); le voci vuote si saltano */
-const OL=a=>`<ol>${a.filter(Boolean).map(x=>`<li>${x}</li>`).join(``)}</ol>`;
-const UL=a=>`<ul>${a.filter(Boolean).map(x=>`<li>${x}</li>`).join(``)}</ul>`;
 /* Autolisi (AUTOLYSIS): quanta acqua va con la farina e quanta resta per il lievito. Si tiene da parte il 10%,
    e con il lievito in soluzione (yeastSol) abbastanza da sostituire l'acqua della soluzione. */
 function autSplit(I){
@@ -3177,15 +3299,16 @@ function kneadHtml(P,I,o){
   const sug=I.sugar>0?` e lo zucchero (<b>${g(I.sugar)}</b>)`:``;
   const salt=`il sale (<b>${g(I.salt)}</b>)`, oilTxt=I.oil>0?`${o.fat} (<b>${g(I.oil)}</b>)`:``;
   const soft=!state.mixer&&o.soft;
+  const dryCold=state.yeast===`secco`&&I.waterT!=null&&I.waterT<15;
   if(sp){
-    if(sp.ys) li.push(`Il lievito è troppo poco da pesare. Sciogli ${sp.ys.G} g di lievito in ${sp.ys.L} g d'acqua e usa <b>${sp.ys.X} g</b> di questa soluzione (il resto non serve): versala sull'impasto${sp.rest>0?` con i <b>${g(sp.rest)}</b> d'acqua tenuti da parte`:``}${I.sugar>0?`, insieme allo zucchero (<b>${g(I.sugar)}</b>)`:``}.`);
-    else if(state.yeast===`secco`&&I.waterT<15) li.push(`Spargi il lievito secco (<b>${gy(I.yeast)}</b>)${sug} sull'impasto e versaci sopra l'acqua tenuta da parte.`);
+    if(sp.ys) li.push(`Il lievito è troppo poco da pesare. Sciogli ${sp.ys.G} g di lievito in ${sp.ys.L} g d'acqua${dryCold?` appena tiepida (20–25 °C: in acqua fredda il lievito secco si scioglie male)`:``} e usa <b>${sp.ys.X} g</b> di questa soluzione (il resto non serve): versala sull'impasto${sp.rest>0?` con i <b>${g(sp.rest)}</b> d'acqua tenuti da parte`:``}${I.sugar>0?`, insieme allo zucchero (<b>${g(I.sugar)}</b>)`:``}.`);
+    else if(dryCold) li.push(`Spargi il lievito secco (<b>${gy(I.yeast)}</b>)${sug} sull'impasto e versaci sopra l'acqua tenuta da parte.`);
     else li.push(`Sciogli il ${yn} (<b>${gy(I.yeast)}</b>)${sug} nell'acqua tenuta da parte e versala sull'impasto.`);
     li.push(state.mixer?`Gancio a velocità bassa per 2–3 minuti, finché l'acqua è assorbita.`:`Strizza l'impasto tra le dita finché l'acqua è assorbita: all'inizio sembra slegato, è normale.`);
     li.push(`Aggiungi ${salt} e ${state.mixer?`impasta`:`strizza`} ancora 1–2 minuti.`);
   } else {
     const free=I.water-(I.tz?I.tz.liquid:0), ys=yeastSol(I.yeast,free);
-    if(ys) li.push(`Il lievito è troppo poco da pesare. Sciogli ${ys.G} g di lievito in ${ys.L} g d'acqua e usa <b>${ys.X} g</b> di questa soluzione (il resto non serve): l'acqua da aggiungere scende così a <b>${g(roundG(free-ys.W))}</b>.`);
+    if(ys) li.push(`Il lievito è troppo poco da pesare. Sciogli ${ys.G} g di lievito in ${ys.L} g d'acqua${dryCold?` appena tiepida (20–25 °C: in acqua fredda il lievito secco si scioglie male)`:``} e usa <b>${ys.X} g</b> di questa soluzione (il resto non serve): l'acqua da aggiungere scende così a <b>${g(roundG(free-ys.W))}</b>.`);
     li.push(`Nella ciotola${state.mixer?` dell'impastatrice`:``} versa l'acqua${I.ice?` con il ghiaccio`:``}${sug} ${ys?`e la soluzione di lievito`:yeastIn(I)}${I.tz?`, poi ${tzTxt(I)} (dentro ci sono già ${g(I.tz.flour)} di farina e ${g(I.tz.liquid)} di liquido: sono nel tangzhong, non vanno aggiunti)`:``}.`);
     li.push(state.mixer?`Aggiungi la farina e impasta con il gancio a velocità bassa per 4–5 minuti.`:`Aggiungi la farina e mescola con la mano finché non resta farina asciutta.`);
     li.push(`Aggiungi ${salt}.`);
@@ -3274,20 +3397,26 @@ function makeSteps(pl,P,I){
     }
     if(k===`frigo`){
       if(pl.pref){
-        steps.push({key:k,title:`Metti ${teglia?`l’impasto`:`i panetti`} in frigo`,start:s,end:e,hands:true,body:`<p>${teglia?`La massa in una ciotola coperta`:`I panetti in un contenitore coperto`}, su un ripiano (non la porta) a <b>${state.fridge} °C misurati</b>, per <b>${fmtDur(d)}</b>. Toglili alle <b>${tAt(e)}</b>${teglia?` e forma le palle`:``}: poi riposano coperti ${fmtDur(pl.A)} a ${state.room} °C.</p>`});
+        steps.push({key:`infrigo`,title:`Metti ${teglia?`l’impasto`:`i panetti`} in frigo`,start:s,end:s+5*MIN,hands:true,body:`<p>${teglia?`La massa in una ciotola coperta`:`I panetti in un contenitore coperto`}, su un ripiano centrale (non la porta) a <b>${state.fridge} °C misurati</b>.</p>`});
+        steps.push({key:k,title:`In frigorifero`,start:s,end:e,hands:false,body:`<p>Riposa al freddo a <b>${state.fridge} °C</b> per <b>${fmtDur(d)}</b>. ${teglia?`Toglilo`:`Toglili`} alle <b>${tAt(e)}</b>${teglia?` e forma le palle`:``}: poi riposano coperti ${fmtDur(pl.A)} a ${state.room} °C.</p>`});
+      } else if(bulkFridge){
+        steps.push({key:`infrigo`,title:`Metti l'impasto in frigo`,start:s,end:s+5*MIN,hands:true,body:`<p>Copri bene la ciotola e mettila in frigo così com'è, su un ripiano centrale e non nella porta, che è il punto più caldo.</p>`});
+        steps.push({key:k,title:`In frigorifero`,start:s,end:e,hands:false,body:`<p>L'impasto riposa al freddo per ${fmtDur(d)}: intanto prende sapore. Toglilo alle <b>${tAt(e)}</b>.</p>`});
       } else {
-      steps.push({key:k,title:bulkFridge?`Metti l'impasto in frigo`:`In frigorifero`,start:s,end:e,hands:bulkFridge,body:`<p>${bulkFridge?`Copri bene la ciotola e mettila in frigo così com'è`:`I panetti restano in frigo`}, su un ripiano e non nella porta, che è il punto più caldo. Per ${fmtDur(d)} non c'è niente da fare: intanto l'impasto prende sapore.</p>`});
+        steps.push({key:k,title:`In frigorifero`,start:s,end:e,hands:false,body:`<p>I panetti restano in frigo, su un ripiano e non nella porta, che è il punto più caldo. Per ${fmtDur(d)} non c'è niente da fare: intanto l'impasto prende sapore.</p>`});
       }
     }
     if(k===`appretto`){
       const after=fromFridge&&!teglia;
-      steps.push({key:k,title:after?`Togli i panetti dal frigo`:`Seconda lievitazione (appretto)`,start:s,end:e,hands:after,body:`<p>${after?`Tira fuori i panetti e lasciali coperti`:`Lascia ${teglia?(I.n>1?`le palle coperte`:`la palla coperta`):`i panetti coperti`}`} a ${state.room} °C per circa ${fmtDur(d)}: ${teglia&&I.n===1?`deve gonfiarsi e quasi raddoppiare`:`devono gonfiarsi e quasi raddoppiare`}. Se fa più caldo del previsto, controlla già dalle ${tAt(Math.max(s,e-60*MIN))}.</p>${readyTest}`});
+      if(after) steps.push({key:`fuorifrigo`,title:`Togli i panetti dal frigo`,start:s,end:s+5*MIN,hands:true,body:`<p>Tira fuori i panetti dal frigo e lasciali coperti sul piano a ${state.room} °C.</p>`});
+      steps.push({key:k,title:`Seconda lievitazione (appretto)`,start:s,end:e,hands:false,body:`<p>Lascia ${teglia?(I.n>1?`le palle coperte`:`la palla coperta`):`i panetti coperti`} a ${state.room} °C per circa ${fmtDur(d)}: ${teglia&&I.n===1?`deve gonfiarsi e quasi raddoppiare`:`devono gonfiarsi e quasi raddoppiare`}. Se fa più caldo del previsto, controlla già dalle ${tAt(Math.max(s,e-60*MIN))}.</p>${readyTest}`});
     }
     t=e;
   }
-  const O=P.O;
+  const O=P.O, preAt=pl.stesStart-O.preheat*MIN;
   steps.push(toppingStep(pl,steps));
-  steps.push({key:`preriscaldo`,title:state.oven===`legna`?`Accendi il forno a legna`:`Accendi il forno`,start:pl.stesStart-O.preheat*MIN,end:pl.stesStart,hands:true,body:`<p>${pl.bk.pre}</p>`});
+  steps.push({key:`preriscaldo`,title:state.oven===`legna`?`Accendi il forno a legna`:`Accendi il forno`,start:preAt,end:preAt+5*MIN,dur:O.preheat*MIN,hands:true,body:`<p>${pl.bk.pre}</p>`});
+  steps.push({key:`riscaldamento`,title:state.oven===`legna`?`Il forno a legna si scalda`:`Il forno si scalda`,start:preAt,end:pl.stesStart,hands:false,timer:O.preheat,body:`<p>Lascia scaldare per <b>${fmtDur(O.preheat/60)}</b>: pronto per stendere e infornare alle <b>${tAt(pl.stesStart)}</b>.</p>`});
   const cond=[`Condisci in fretta: un velo di pomodoro e la mozzarella scolata. Meno ingredienti, meglio cuoce.`,`Scuoti via la semola in più, passa la pizza sulla pala e inforna subito: se aspetta, si attacca.`];
   let sb;
   if(teglia){
@@ -3332,8 +3461,9 @@ function weighStep(pl,P,I,mix){
   const S=P.S, bun=!!S.bun, oil=S.fat===`olio`, pref=!!pl.pref, tz=I.tz, li=[];
   const yName=state.yeast===`secco`?`lievito secco`:`lievito di birra fresco`;
   const it=(q,name,x)=>{ if(!/^0([.,]0+)? g$/.test(q)) li.push(`<li><b>${q}</b> ${name}${x?` <small>${x}</small>`:``}</li>`); };
-  const liqName=bun?(oil?`di latte`:`di latte intero`):`d'acqua`, Liq=bun?`Il latte`:`L'acqua`;
-  let liq, temp, ys=null;
+  const lw=bun?bunLiqWords(P,I):null;
+  const liqName=bun?lw.di:`d'acqua`;
+  let liq, temp, ys=null, freeMilk=0, freeAqua=0, freeVeg=0;
   if(pref){
     const f=I.final; liq=f.water; temp=I.remixT?I.remixT.t:null;
     it(g(f.flour),`di farina`,mixNote(f.flour));
@@ -3346,8 +3476,15 @@ function weighStep(pl,P,I,mix){
     liq=I.water-(tz?tz.liquid:0); temp=I.waterT; ys=yeastSol(I.yeast,liq);
     const fw=I.flour-(tz?tz.flour:0), mn=mixNote(fw);
     it(g(fw),`di farina`,[tz?`quella che resta dopo il tangzhong`:``,mn?`${mn}: mescolale bene`:``].filter(Boolean).join(`; `));
+    if(I.flakes>0) it(g(I.flakes),`di fiocchi di patate`,`purè secco, mescolati alla farina`);
     if(I.ice){ it(g(liq-I.ice),`d'acqua fredda di frigo`); it(g(I.ice),`di ghiaccio tritato`,`pesalo per ultimo, appena tolto dal freezer`); }
-    else it(g(liq),liqName,S.soft&&!bun?`se vuoi, metà può essere latte`:``);
+    else if(bun){
+      freeMilk=I.milk-(tz?tz.milk:0); freeAqua=I.aqua-(tz?tz.aqua:0); freeVeg=I.veg-(tz?tz.veg:0);
+      if(freeMilk>0) it(g(freeMilk),`di latte intero`);
+      if(freeAqua>0) it(g(freeAqua),I.potato>0?`d'acqua di cottura delle patate`:`d'acqua`,I.potato>0?`o del rubinetto`:``);
+      if(freeVeg>0) it(g(freeVeg),`di bevanda vegetale`,`soia o avena senza zucchero`);
+    }
+    else it(g(liq),liqName,S.soft?`se vuoi, metà può essere latte`:``);
     if(I.egg>0){ const ne=I.egg/55; it(g(I.egg),`di uova sbattute`,ne<.8?`sbatti 1 uovo e pesane solo questa parte: il resto serve per spennellare`:`${ne<1.3?`circa 1 uovo`:ne<1.7?`1 uovo e 1 tuorlo`:`circa ${Math.round(ne)} uova`}: sbattile e pesa solo questa parte`); }
     if(I.potato>0) it(g(I.potato),`di patate lesse schiacciate`,I.coldExtras?`fredde di frigo`:`a temperatura di casa`);
     it(g(I.sugar),`di zucchero`,S.bread&&!bun?`o miele`:``);
@@ -3355,19 +3492,23 @@ function weighStep(pl,P,I,mix){
     it(ys?`${ys.G} g`:gy(I.yeast),`di ${yName}`,ys?`è pochissimo: quando impasti lo sciogli e ne usi solo una parte`:``);
     it(g(I.oil),bun?(oil?`d'olio`:`di burro`):S.soft?`d'olio o burro`:`d'olio extravergine`,bun&&!oil?`tagliato a pezzetti, così si ammorbidisce`:``);
   }
-  const liqTip=I.ice?`L'acqua fredda di frigo e il ghiaccio pesali per ultimi, appena prima di impastare.`:`${Liq} ${bun?`pesalo`:`pesala`} per ultimo${temp!=null?`, a circa <b>${temp} °C</b>: se serve mescola ${bun?`latte freddo e scaldato`:`acqua fredda e calda`}${bun&&temp>=32?` (tiepido al tatto, mai bollente: sopra i 40 °C il lievito si indebolisce)`:``}`:``}.`;
-  const body=`<p>Prepara tutto sul piano prima di iniziare, così non dimentichi niente.</p><ul>${li.join(``)}</ul>${tz?`<p>Farina e latte del tangzhong li hai già usati: qui pesi solo il resto.</p>`:``}${pref?`<p>Il prefermento non si pesa: lo userai tutto.</p>`:``}<ul><li>Premi <b>tara</b> sulla bilancia prima di ogni ingrediente.</li><li>Sale e lievito in due ciotoline separate: il sale rallenta il lievito.</li><li>${liqTip}</li></ul>`;
+  const lwFree=bun?(P.liq===`misto`&&freeAqua===0?bunLiqWords({liq:`latte`},I):P.liq===`misto`&&freeMilk===0?bunLiqWords({liq:`acqua`},I):lw):null;
+  const Liq=bun?lwFree.Art:`L'acqua`, pron=bun?lwFree.pron:`pesala`, mixW=bun?lwFree.mix:`acqua fredda e calda`;
+  const liqTip=I.ice?`L'acqua fredda di frigo e il ghiaccio pesali per ultimi, appena prima di impastare.`:`${Liq} ${pron} per ultimo${temp!=null?`, a circa <b>${temp} °C</b>: se serve mescola ${mixW}${bun&&temp>=32?` (tiepido al tatto, mai bollente: sopra i 40 °C il lievito si indebolisce)`:``}`:``}.`;
+  const body=`<p>Prepara tutto sul piano prima di iniziare, così non dimentichi niente.</p><ul>${li.join(``)}</ul>${tz?`<p>Farina e ${bun?lw.short:`liquido`} del tangzhong li hai già usati: qui pesi solo il resto.</p>`:``}${pref?`<p>Il prefermento non si pesa: lo userai tutto.</p>`:``}<ul><li>Premi <b>tara</b> sulla bilancia prima di ogni ingrediente.</li><li>Sale e lievito in due ciotoline separate: il sale rallenta il lievito.</li><li>${liqTip}</li></ul>`;
   const aut=(pl.autLead||0)*H;
   return {key:`pesata`,title:`Pesa gli ingredienti`,start:mix-aut-pl.weighLead*H,end:mix-aut,hands:true,body};
 }
 /* Patate dei bun (POTATO): lessate un'ora e mezza prima di impastare, schiacciate e lasciate raffreddare. */
 function potatoStep(pl,I){
   const s=pl.mixStart-pl.potLead*H, cold=I.coldExtras;
-  return {key:`patate`,title:`Lessa le patate`,start:s,end:s+POTATO.cook*MIN,hands:true,timer:20,body:`<p>Ti servono <b>${g(I.potato)}</b> di patate lesse.</p>${OL([
-    `Sbuccia circa <b>${g(Math.round(I.potato*1.15/10)*10)}</b> di patate farinose, a pezzi di 3–4 cm, in una pentola coperte d'acqua fredda.`,
+  const steps=[
+    `Sbuccia circa <b>${g(Math.round(I.potato*1.15/10)*10)}</b> di patate farinose (meglio a pasta gialla: danno più sapore e colore), a pezzi di 3–4 cm, in una pentola coperte d'acqua fredda.`,
     `Porta a bollore e cuoci 15–20 minuti, finché la forchetta entra senza sforzo.`,
+    I.aqua>0?`Prima di scolarle, tieni da parte almeno <b>${g(roundG(I.aqua+20))}</b> della loro acqua di cottura: è ricca di amido e la userai nell'impasto (se la dimentichi, usa pure acqua del rubinetto).`:null,
     `Scolale e schiacciale subito con lo schiacciapatate: fredde diventano colla.`,
-    `Allarga la purea su un piatto, con la pellicola a contatto.`])}<p>Quando impasti, alle <b>${tAt(pl.mixStart)}</b>, devono essere ${cold?`<b>fredde di frigo</b> (oggi fa caldo): appena tiepide, in frigo`:`<b>a temperatura di casa</b>`}. Puoi anche lessarle il giorno prima.</p>`};
+    `Allarga la purea su un piatto, con la pellicola a contatto.`].filter(Boolean);
+  return {key:`patate`,title:`Lessa le patate`,start:s,end:s+POTATO.cook*MIN,hands:true,timer:20,body:`<p>Ti servono <b>${g(I.potato)}</b> di patate lesse.</p>${OL(steps)}<p>Quando impasti, alle <b>${tAt(pl.mixStart)}</b>, devono essere ${cold?`<b>fredde di frigo</b> (oggi fa caldo): appena tiepide, in frigo`:`<b>a temperatura di casa</b>`}. Puoi anche lessarle il giorno prima.</p>`};
 }
 /* Condimento della pizza (TOPPING): dosi indicative di una margherita, come nella lista “Prima di partire”. */
 function toppingQty(){
@@ -3384,46 +3525,53 @@ function toppingStep(pl,steps){
   return {key:`condimento`,title:`Prepara il condimento`,start:s,end:s+TOPPING.min*MIN,hands:true,body:`<p>Mentre ${what}: così dopo hai tutto pronto.</p>${UL([`<b>Mozzarella</b>, circa ${g(q.mozz)}: a cubetti, a scolare in un colino in frigo, così in forno non allaga la pizza. Tirala fuori mezz'ora prima di condire.`,`<b>Pomodoro</b>, circa ${g(q.tom)}: pelati schiacciati o passata, con un pizzico di sale e un filo d'olio. Crudo: cuoce in forno.`,`<b>Basilico</b>: lavato e asciugato.`,q.teglia||q.rom?null:`<b>Semola</b> per stendere e, se la usi, la pala.`])}`};
 }
 /* Tangzhong: passaggio comune a bun e pan bauletto (vedi docs/bun.md). */
-function tzStep(pl,I,liqName){
-  const t=I.tz, s=pl.mixStart-pl.tzLead*H;
-  return {key:`tangzhong`,title:`Prepara il tangzhong`,start:s,end:s+10*MIN,hands:true,timer:5,body:`<p>Farina e ${liqName} sono presi dal totale della ricetta.</p>${OL([
-    `In un pentolino, a fuoco spento, stempera <b>${g(t.flour)}</b> di farina in <b>${g(t.liquid)}</b> di ${liqName} freddo con una frusta, senza grumi.`,
-    `Fuoco basso, mescolando sempre, 3–5 minuti: è pronto quando diventa una crema densa e la frusta lascia una scia (65 °C). Non farlo bollire.`,
-    `Versalo in una ciotolina con la pellicola a contatto.`,
-    I.tzT?`Lascialo intiepidire fino a circa <b>${I.tzT} °C</b> (circa 30 minuti): in casa fa fresco, e tiepido aiuta l'impasto. Se lo hai fatto prima, scaldalo appena a bagnomaria.`:I.coldExtras?`Stendilo su un piatto e, quando non scotta più, mettilo in frigo: oggi fa caldo e deve entrare freddo nell'impasto.`:`Lascialo raffreddare a temperatura di casa (circa 45 minuti, 15–20 in frigo se hai fretta): caldo farebbe correre il lievito.`])}<p>Puoi farlo anche la sera prima e tenerlo in frigo${I.coldExtras?``:`, tirandolo fuori un'ora prima`}: diventa una gelatina, è normale.</p>`};
+function tzStep(pl,I,liqName,P){
+  const t=I.tz, s=pl.mixStart-pl.tzLead*H, q=P&&P.S.bun?P.liq:null;
+  const mixIn=q===`misto`&&t.aqua>0&&t.milk>0?`<b>${g(t.aqua)}</b> d'acqua${I.potato>0?` di cottura delle patate`:``} e <b>${g(t.milk)}</b> di latte freddi`
+    :q===`acqua`||(q===`misto`&&t.aqua>0)?`<b>${g(t.liquid)}</b> d'acqua${I.potato>0?` di cottura delle patate`:``} fredda`
+    :q===`vegetale`?`<b>${g(t.liquid)}</b> di bevanda vegetale fredda`
+    :`<b>${g(t.liquid)}</b> di ${liqName} freddo`;
+  const oatTip=q===`vegetale`?` Con la bevanda d'avena addensa molto in fretta: tieni il fuoco al minimo e mescola senza fermarti.`:``;
+  return {key:`tangzhong`,title:q===`acqua`?`Prepara il water roux (tangzhong)`:`Prepara il tangzhong`,start:s,end:s+10*MIN,hands:true,timer:5,body:`<p>Farina e ${liqName} sono presi dal totale della ricetta.</p>${OL([
+    `In un pentolino, a fuoco spento, stempera <b>${g(t.flour)}</b> di farina in ${mixIn} poco alla volta con una frusta, senza grumi.`,
+    `Fuoco basso, mescolando sempre, 3–5 minuti: è pronto quando diventa una crema densa e la frusta lascia una scia (65 °C). Non farlo bollire.${oatTip}`,
+    `Versalo in una ciotolina con la pellicola a contatto, così non fa la pelle. Se vuoi essere preciso, pesalo a fine cottura: i pochi grammi evaporati (circa 10 g) puoi reintegrarli con liquido freddo nell'impasto.`,
+    I.tzT?`Lascialo intiepidire fino a circa <b>${I.tzT} °C</b> (circa 30 minuti): in casa fa fresco, e tiepido aiuta l'impasto. Se lo hai fatto prima, scaldalo appena a bagnomaria.`:I.coldExtras?`Stendilo su un piatto e, quando non scotta più, mettilo in frigo: oggi fa caldo e deve entrare freddo nell'impasto.`:`Lascialo raffreddare a temperatura di casa (circa 45 minuti, 15–20 in frigo se hai fretta): caldo farebbe correre il lievito.`])}<p>Puoi farlo anche 1–2 giorni prima e tenerlo in frigo${I.coldExtras?``:`, tirandolo fuori un'ora prima`}: diventa una gelatina, è normale.</p>`};
 }
 /* Come entra il tangzhong nell'impasto (vedi ingredients: tiepido al freddo, di frigo al caldo). */
 function tzTxt(I){ return I.tzT?`il tangzhong ancora tiepido (circa ${I.tzT} °C)`:I.coldExtras?`il tangzhong freddo di frigo`:`il tangzhong a temperatura di casa`;
 }
 function bunWarnings(P,pl,I,W){
-  const S=P.S, f=state.flour;
+  const S=P.S, f=state.flour, lw=bunLiqWords(P,I);
   W.push({w:0,t:`Le dosi dei panini sono calcolate con lo stesso modello della pizza, tarato su 24 ricette di bun: in 3 ore riproducono quella provata in cucina (4% di lievito fresco a 20–21 °C). Gli altri percorsi sono calcolati, da provare. Guarda l'impasto più dell'orologio.`});
   if(S.minLevel&&P.F.level<S.minLevel) W.push({w:1,t:`Per il brioche bun serve una farina forte o ${P.F.mix?`un mix con più Manitoba`:`il mix con la Manitoba`}: con tanto burro e tante uova una farina debole non regge e i panini si allargano invece di crescere.`});
-  else if(P.F.level<2&&(P.oil>=8||P.egg>=10)) W.push({w:1,t:`Con ${P.F.short} un impasto ricco di grassi e uova cresce poco e resta appiccicoso. Va meglio una Manitoba o il mix: se usi questa farina, togli un po' di latte e impasta più a lungo.`});
+  else if(P.F.level<2&&(P.oil>=8||P.egg>=10)) W.push({w:1,t:`Con ${P.F.short} un impasto ricco di grassi e uova cresce poco e resta appiccicoso. Va meglio una Manitoba o il mix: se usi questa farina, togli un po' di ${lw.short} e impasta più a lungo.`});
   if(f===`tipo1`) W.push({w:0,t:`Con la tipo 1 i panini hanno più sapore ma crescono un po' meno e la mollica è più scura.${P.F.level<2.5?` Puoi usarne fino al 30% in un mix con la Manitoba.`:``}`});
   if(pl.bk.batches>1) W.push({w:0,t:`In una teglia entrano ${pl.bk.perTray} panini: le infornate sono ${pl.bk.batches}${pl.bk.together?` (due teglie per volta)`:`, una per volta`}. Gli orari ne tengono conto.`});
-  if(P.potato>0) W.push({w:0,t:`Ti servono ${g(I.potato)} di patate lesse e schiacciate: le cuoci un'ora e mezza prima di impastare, e il piano ne tiene conto. Pesale dopo la cottura: con circa ${g(I.potato*1.15)} di patate crude vai sul sicuro.`});
+  if(I.potato>0) W.push({w:0,t:`Ti servono ${g(I.potato)} di patate lesse e schiacciate: le cuoci un'ora e mezza prima di impastare, e il piano ne tiene conto. Pesale dopo la cottura: con circa ${g(I.potato*1.15)} di patate crude vai sul sicuro.${I.aqua>0?` Prima di scolarle tieni da parte almeno ${g(roundG(I.aqua+20))} della loro acqua di cottura.`:``}`});
+  if(I.flakes>0) W.push({w:0,t:`Usi i fiocchi di patate (${g(I.flakes)}): controlla l'etichetta, negli ingredienti devono esserci solo patate (senza sale, latte o burro aggiunto). Si mescolano direttamente alla farina, senza bollire nulla.`});
   if(I.yeast>0&&pl.yp>=3.9) W.push({w:0,t:`Tanto lievito, come nelle ricette di bun in 3 ore: con zucchero e burro è normale. Se vuoi un panino che sa meno di lievito, scegli la notte in frigo.`});
 }
 /* Bun: impasto ricco con il burro aggiunto alla fine, palline sulla teglia, spennellata e cottura breve. */
 function makeBunSteps(pl,P,I){
-  const S=P.S, steps=[], hasFridge=pl.fridgeH>0, bk=pl.bk, n=I.n, flat=!!S.flat, oil=S.fat===`olio`;
-  const yName=state.yeast===`secco`?`lievito secco`:`lievito di birra fresco`, liq=oil?`latte (anche vegetale, o metà acqua)`:`latte intero`;
+  const S=P.S, steps=[], hasFridge=pl.fridgeH>0, bk=pl.bk, n=I.n, flat=!!S.flat, oil=S.fat===`olio`, pr=state.style===`potato_roll`;
+  const lw=bunLiqWords(P,I);
   const preheatAt=pl.stesStart-bk.preheat*MIN;
-  if(I.tz) steps.push(tzStep(pl,I,oil?`latte`:`latte`));
+  if(I.tz) steps.push(tzStep(pl,I,lw.short,P));
   if(I.potato>0) steps.push(potatoStep(pl,I));
   let t=pl.mixStart;
   for(const [k,d] of pl.phases){
     const s=t, e=t+d*H;
     if(k===`impasto`){ steps.push(weighStep(pl,P,I,s)); if(pl.autLead) steps.push(autolysisStep(pl,I)); }
     if(k===`impasto`){
-      const milk=I.water-(I.tz?I.tz.liquid:0), ys=yeastSol(I.yeast,milk);
-      // poco lievito: soluzione nel latte, più concentrata se il latte libero (dopo il tangzhong) è poco
-      const ysTxt=ys?`Il lievito è troppo poco da pesare. Sciogli ${ys.G} g di lievito in ${ys.L} g di latte e usa <b>${ys.X} g</b> di questo latte (il resto non serve): il latte da aggiungere scende così a <b>${g(roundG(milk-ys.W))}</b>.`:null;
-      const into=[I.tz?tzTxt(I):null,`la farina`,`il latte${ys?` e la soluzione di lievito`:` con il lievito sciolto (<b>${gy(I.yeast)}</b>)`}`,I.egg>0?`le uova sbattute (<b>${g(I.egg)}</b>) ${I.coldExtras?`fredde di frigo`:`a temperatura ambiente`}`:null,I.potato>0?`le patate`:null].filter(Boolean).join(`, `);
+      const tz=I.tz, freeMilk=I.milk-(tz?tz.milk:0), freeAqua=I.aqua-(tz?tz.aqua:0), free=I.water-(tz?tz.liquid:0), ys=yeastSol(I.yeast,free);
+      const lwFree=P.liq===`misto`&&freeAqua===0?bunLiqWords({liq:`latte`},I):P.liq===`misto`&&freeMilk===0?bunLiqWords({liq:`acqua`},I):lw;
+      // poco lievito: soluzione nel liquido libero, più concentrata se il liquido libero (dopo il tangzhong) è poco
+      const ysTxt=ys?`Il lievito è troppo poco da pesare. Sciogli ${ys.G} g di lievito in ${ys.L} g ${lwFree.of} e usa <b>${ys.X} g</b> di ${lwFree.that} (il resto non serve): ${lwFree.art} da aggiungere scende così a <b>${g(roundG(free-ys.W))}</b>.`:null;
+      const into=[I.tz?tzTxt(I):null,`la farina${I.flakes>0?` mescolata con i fiocchi di patate`:``}`,`${lwFree.art}${ys?` e la soluzione di lievito`:` con il lievito sciolto (<b>${gy(I.yeast)}</b>)`}`,I.egg>0?`le uova sbattute (<b>${g(I.egg)}</b>) ${I.coldExtras?`fredde di frigo`:`a temperatura ambiente`}`:null,I.potato>0?`le patate`:null].filter(Boolean).join(`, `);
       const fat=oil?`l'olio (<b>${g(I.oil)}</b>) a filo, poco alla volta`:`il burro (<b>${g(I.oil)}</b>) un pezzetto alla volta`;
       const b=OL([ysTxt,
-        `Nella ciotola${state.mixer?` dell'impastatrice`:``} metti ${into}.`,
+        `Nella ciotola${state.mixer?` dell'impastatrice`:``} metti ${into}.${pr?` Se vuoi il giallo tipico dei potato roll americani, aggiungi un pizzico minuscolo di curcuma nella farina.`:``}`,
         state.mixer?`Gancio a velocità bassa per 4–5 minuti, finché non resta farina asciutta.`:`Mescola con una mano finché non resta farina asciutta, poi porta l'impasto sul piano.`,
         `Aggiungi zucchero (<b>${g(I.sugar)}</b>) e sale (<b>${g(I.salt)}</b>) e ${state.mixer?`continua 3–4 minuti`:`impasta 8–10 minuti, spingendo con il palmo e ripiegando, finché è liscio`}.`,
         `Aggiungi ${fat}, aspettando che sia assorbito prima di aggiungerne ancora. ${state.mixer?``:`L'impasto si sfalda e sembra rovinato: continua a lavorarlo e torna liscio.`}`,
@@ -3434,13 +3582,14 @@ function makeBunSteps(pl,P,I){
       steps.push({key:k,title:`Prima lievitazione (puntata)`,start:s,end:e,hands:false,body:`<p>Chiudi l'impasto a palla e mettilo in una ciotola unta di ${oil?`olio`:`burro o olio`}, coperta. ${hasFridge?`A ${state.room} °C per ${fmtDur(d)}: deve solo iniziare a gonfiarsi, il resto lo fa in frigo.`:`A ${state.room} °C per circa ${fmtDur(d)}: deve raddoppiare.`}</p><p>Se in casa fa freddo, mettilo nel forno spento con la sola luce accesa: correrà di più, controllalo prima.</p>`});
     }
     if(k===`frigo`){
-      steps.push({key:k,title:`Metti l'impasto in frigo`,start:s,end:e,hands:true,body:`<p>Ciotola ben coperta, su un ripiano centrale del frigo (non nella porta), per ${fmtDur(d)}. Toglilo alle <b>${tAt(e)}</b>: freddo si divide e si forma meglio.</p>`});
+      steps.push({key:`infrigo`,title:`Metti l'impasto in frigo`,start:s,end:s+5*MIN,hands:true,body:`<p>Ciotola ben coperta, su un ripiano centrale del frigo (non nella porta).</p>`});
+      steps.push({key:k,title:`In frigorifero`,start:s,end:e,hands:false,body:`<p>Riposa al freddo per ${fmtDur(d)}. Toglilo alle <b>${tAt(e)}</b>: freddo si divide e si forma meglio.</p>`});
     }
     if(k===`formatura`){
       steps.push({key:k,title:`Forma i panini`,start:s,end:e,hands:true,body:OL([
         `${hasFridge?`Togli l'impasto dal frigo e rovescialo`:`Rovescia l'impasto`} sul piano, senza farina, e dividilo in <b>${n} pezzi da ${g(I.piece)}</b>, pesandoli.`,
         `Per ogni pezzo porta i bordi al centro, giralo con la chiusura sotto e fallo ruotare sotto la mano a coppa finché è una pallina liscia e tesa. Se scivola, il piano è troppo unto o infarinato.`,
-        `Mettile su una teglia con carta forno, ${flat?`distanziate di almeno 4 cm, e schiacciale con il palmo fino a circa 8 cm di diametro: il bun dello smash è largo e basso, circa ${S.diam}.`:`distanziate di almeno 5 cm, e schiacciale appena con il palmo: crescono larghe e non a palla.`}${pl.bk.trays>1?` Ne entrano ${pl.bk.perTray} per teglia: prepara ${pl.bk.trays} teglie.`:``}`,
+        `Mettile su una teglia con carta forno, ${flat?`distanziate di almeno 4 cm, e schiacciale con il palmo fino a circa 8 cm di diametro: il bun dello smash è largo e basso, circa ${S.diam}.`:pr?`distanziate di 4–5 cm (oppure a 2 cm l'una dall'altra se vuoi i fianchi morbidi da staccare, stile Martin's), e schiacciale appena con il palmo.`:`distanziate di almeno 5 cm, e schiacciale appena con il palmo: crescono larghe e non a palla.`}${pl.bk.trays>1?` Ne entrano ${pl.bk.perTray} per teglia: prepara ${pl.bk.trays} teglie.`:``}`,
         `Copri con pellicola appena unta o con una teglia capovolta.`])+`<p>Per panini tutti uguali puoi usare anelli da 10–11 cm imburrati.</p>`});
     }
     if(k===`appretto`){
@@ -3449,10 +3598,13 @@ function makeBunSteps(pl,P,I){
     }
     t=e;
   }
-  steps.push({key:`preriscaldo`,title:state.oven===`legna`?`Prepara il forno a legna`:`Accendi il forno`,start:preheatAt,end:pl.stesStart,hands:true,body:`<p>${bk.pre}</p>`});
-  steps.push({key:`incisione`,title:`Spennella e inforna`,start:pl.stesStart,end:pl.cottStart,hands:true,body:OL([`Sbatti ${oil?`un po' di latte con un cucchiaino d'olio (o 1 tuorlo con 2 cucchiai di latte)`:`1 uovo (o 1 tuorlo) con 2 cucchiai di latte`}.`,`Spennella i panini piano, senza farlo colare e senza schiacciarli: danno colore e lucido.`,`Se vuoi il sesamo, spargilo subito sopra. Per lo smash burger molti li lasciano lisci.`])});
+  steps.push({key:`preriscaldo`,title:state.oven===`legna`?`Prepara il forno a legna`:`Accendi il forno`,start:preheatAt,end:preheatAt+5*MIN,dur:bk.preheat*MIN,hands:true,body:`<p>${bk.pre}</p>`});
+  steps.push({key:`riscaldamento`,title:state.oven===`legna`?`Il forno a legna si scalda`:`Il forno si scalda`,start:preheatAt,end:pl.stesStart,hands:false,timer:bk.preheat,body:`<p>Lascia scaldare per <b>${fmtDur(bk.preheat/60)}</b>: pronto per spennellare e infornare alle <b>${tAt(pl.stesStart)}</b>.</p>`});
+  const brushMix=oil?(P.liq===`acqua`?`un cucchiaio d'acqua con un cucchiaino d'olio (o 1 tuorlo con un cucchiaio d'acqua se usi le uova)`:P.liq===`vegetale`?`2 cucchiai di bevanda vegetale con un cucchiaino d'olio`:`un po' di latte con un cucchiaino d'olio (o 1 tuorlo con 2 cucchiai di latte)`)
+    :(P.liq===`acqua`?`1 uovo (o 1 tuorlo) con 1 cucchiaio d'acqua`:P.liq===`vegetale`?`1 uovo (o 1 tuorlo) con 2 cucchiai di bevanda vegetale`:`1 uovo (o 1 tuorlo) con 2 cucchiai di latte`);
+  steps.push({key:`incisione`,title:`Spennella e inforna`,start:pl.stesStart,end:pl.cottStart,hands:true,body:OL([`Sbatti ${brushMix}.${pr?` In alternativa, per un potato roll classico e opaco puoi spennellare solo con un velo di burro fuso (o infornare anche senza spennellare).`:``}`,`Spennella i panini piano, senza farlo colare e senza schiacciarli: danno colore e lucido.`,P.sesame?`Spargi i semi di sesamo subito sopra e premili appena con la mano così non cadono dopo la cottura.`:`Lasciali lisci, senza sesamo.`])});
   steps.push({key:`cottura`,title:`Cuoci`,start:pl.cottStart,end:pl.coolStart,first:pl.cottStart+bk.per*MIN,hands:true,timer:bk.timer,body:bk.how+batchTimes(pl)});
-  steps.push({key:`raffreddamento`,title:`Lascia intiepidire`,start:pl.coolStart,end:pl.tFirst,hands:false,body:`<p>Sulla griglia, non sulla teglia, per almeno <b>30 minuti</b>: pronti alle <b>${tAt(pl.tFirst)}</b>.</p><p><b>Prima di farcire, tostali:</b> tagliati a metà, lato tagliato in padella calda con un velo di burro per 30–60 secondi. La crosticina non fa inzuppare il panino.${flat?` Per lo smash burger è il passaggio che fa la differenza.`:``}</p><p><b>Per conservarli:</b> in un sacchetto per alimenti, morbidi 2–3 giorni${I.tz?` (4 con il tangzhong)`:``}. Oppure congelali già tagliati e tostali da congelati.</p>`});
+  steps.push({key:`raffreddamento`,title:`Lascia intiepidire`,start:pl.coolStart,end:pl.tFirst,hands:false,body:`<p>Sulla griglia, non sulla teglia, per almeno <b>30 minuti</b>: pronti alle <b>${tAt(pl.tFirst)}</b>.</p><p><b>Prima di farcire, tostali:</b> tagliati a metà, lato tagliato in padella calda con un velo di burro per 30–60 secondi. La crosticina non fa inzuppare il panino.${flat||pr?` Per smash burger e burger succosi è il passaggio che fa la differenza.`:``}</p><p><b>Per conservarli:</b> in un sacchetto per alimenti, morbidi 2–3 giorni${I.tz||I.potato>0||I.flakes>0?` (anche 4 grazie ${I.tz&&(I.potato>0||I.flakes>0)?`a patate e tangzhong`:I.tz?`al tangzhong`:`alle patate`})`:``}. Oppure congelali già tagliati e tostali da congelati.</p>`});
   steps.sort((a,b)=>a.start-b.start);
   return steps;
 }
@@ -3494,7 +3646,8 @@ function makeBreadSteps(pl,P,I){
       });
     }
     if(k===`frigo`){
-      steps.push({key:k,title:`Metti l'impasto in frigo`,start:s,end:e,hands:true,body:`<p>Contenitore ben coperto, così com'è, su un ripiano centrale (la porta è il punto più caldo), per ${fmtDur(d)}. Il freddo lungo dà profumo e crosta più colorita. Toglilo alle <b>${tAt(e)}</b>: freddo si forma meglio.</p>`});
+      steps.push({key:`infrigo`,title:`Metti l'impasto in frigo`,start:s,end:s+5*MIN,hands:true,body:`<p>Contenitore ben coperto, così com'è, su un ripiano centrale (la porta è il punto più caldo).</p>`});
+      steps.push({key:k,title:`In frigorifero`,start:s,end:e,hands:false,body:`<p>Riposa al freddo per ${fmtDur(d)}: il freddo lungo dà profumo e crosta più colorita. Toglilo alle <b>${tAt(e)}</b>: freddo si forma meglio.</p>`});
     }
     if(k===`formatura`){
       const out=`${hasFridge?`Togli l'impasto dal frigo e rovescialo`:`Rovescia l'impasto`}`, div=many?` e dividilo in <b>${n} pezzi da ${g(I.piece)}</b>, pesandoli`:``;
@@ -3514,11 +3667,13 @@ function makeBreadSteps(pl,P,I){
       steps.push({key:k,title:`Seconda lievitazione (appretto)`,start:s,end:e,hands:false,body:`<p>Copri ${where} con un sacchetto o un canovaccio appena umido e lascia a ${state.room} °C per circa ${fmtDur(d)}${hasFridge?` (esce freddo dal frigo, ci mette di più)`:``}. ${S.shape===`stampo`?`È pronto quando la cupola supera di 1–2 cm il bordo dello stampo.`:`Deve diventare gonfio e leggero, quasi raddoppiato.`} Se fa più caldo del previsto, controlla già dalle ${tAt(Math.max(s,e-45*MIN))}.${ot?` Con l'aria secca puoi metterlo ${ot.where}, con una tazza d'acqua bollente accanto: è anche più tiepido, controllalo prima.${ot.rem}`:``}</p><p><b>È pronto</b> quando, premendo piano con un dito infarinato, l'impronta risale lentamente. Se risale di scatto aspetta; se il buco resta, ${chill?`mettilo subito in frigo`:`inforna appena puoi`}.</p>${chill?`<p>Poi ${many?`i cestini passano`:`il cestino passa`} ${fmtDur(CHILL_H)} in frigo prima di cuocere.</p>`:``}`});
     }
     if(k===`frigobreve`){
-      steps.push({key:k,title:`Metti ${many?`i cestini`:`il cestino`} in frigo`,start:s,end:e,hands:true,body:`<p>Chiudi ${many?`i cestini`:`il cestino`} in un sacchetto e ${many?`mettili`:`mettilo`} in frigo, su un ripiano centrale, per <b>${fmtDur(d)}</b>, con la chiusura in alto. ${d>3?`Lì fa la sua seconda lievitazione, piano, per tutta la notte. `:``}Al freddo il pane si rassoda: si capovolge senza allargarsi e si incide netto.</p><p>Togli${many?` un cestino alla volta`:`lo`} dal frigo <b>solo al momento di infornare</b>, alle ${tAt(e)}: va in forno freddo.</p>`});
+      steps.push({key:`infrigobreve`,title:`Metti ${many?`i cestini`:`il cestino`} in frigo`,start:s,end:s+5*MIN,hands:true,body:`<p>Chiudi ${many?`i cestini`:`il cestino`} in un sacchetto e ${many?`mettili`:`mettilo`} in frigo, su un ripiano centrale, con la chiusura in alto.</p>`});
+      steps.push({key:k,title:d>3?(many?`I cestini in frigo (notte)`:`Il cestino in frigo (notte)`):(many?`I cestini riposano in frigo`:`Il cestino riposa in frigo`),start:s,end:e,hands:false,body:`<p>Resta in frigo per <b>${fmtDur(d)}</b>. ${d>3?`Lì fa la sua seconda lievitazione, piano, per tutta la notte. `:``}Al freddo il pane si rassoda: si capovolge senza allargarsi e si incide netto.</p><p>Togli${many?` un cestino alla volta`:`lo`} dal frigo <b>solo al momento di infornare</b>, alle ${tAt(e)}: va in forno freddo.</p>`});
     }
     t=e;
   }
-  steps.push({key:`preriscaldo`,title:state.oven===`legna`?`Accendi il forno a legna`:`Accendi il forno`,start:preheatAt,end:pl.stesStart,hands:true,body:`<p>${bk.pre}</p>${state.oven===`legna`?``:`<p>Statico, non ventilato: la ventola secca la superficie. Molti forni segnano 10–20 °C più del reale: se puoi, controlla con un termometro.</p>`}`});
+  steps.push({key:`preriscaldo`,title:state.oven===`legna`?`Accendi il forno a legna`:`Accendi il forno`,start:preheatAt,end:preheatAt+5*MIN,dur:bk.preheat*MIN,hands:true,body:`<p>${bk.pre}</p>${state.oven===`legna`?``:`<p>Statico, non ventilato: la ventola secca la superficie. Molti forni segnano 10–20 °C più del reale: se puoi, controlla con un termometro.</p>`}`});
+  steps.push({key:`riscaldamento`,title:state.oven===`legna`?`Il forno a legna si scalda`:`Il forno si scalda`,start:preheatAt,end:pl.stesStart,hands:false,timer:bk.preheat,body:`<p>Lascia scaldare per <b>${fmtDur(bk.preheat/60)}</b>: pronto per infornare alle <b>${tAt(pl.stesStart)}</b>.</p>`});
   let inc;
   if(shape===`ciabatta`) inc=`<p>La ciabatta non si incide. Trasferiscila tenendola per la carta forno, con la parte infarinata sopra.</p>`;
   else if(shape===`mafalda`) inc=`<p>La mafalda non si incide: le curve della serpentina fanno da incisione e si aprono da sole in forno. Se il sesamo si è asciugato, spruzza appena un velo d'acqua.</p>`;
@@ -3539,11 +3694,21 @@ function midSteps(steps,pl,P){
   for(let i=steps.length-1;i>=0;i--) if(steps[i].key===`appretto`&&steps[i].end-steps[i].start<MIN) steps.splice(i,1);
   // già fatto: i passaggi prima della fase in corso e quelli da fare già passati (le pieghe: i consigli dicono come rimediare)
   const now=pl.begin;
-  steps.forEach(s=>{ if(s.end<=m.since+MIN&&s.start<m.since||s.hands&&s.key!==m.phase&&s.key!==`condimento`&&s.start<now-MIN&&s.start>=m.since-MIN) s.past=true; });
+  steps.forEach(s=>{
+    if(s.end<=m.since+MIN&&s.start<m.since
+      ||s.hands&&s.key!==m.phase&&s.key!==`condimento`&&s.start<now-MIN&&s.start>=m.since-MIN
+      ||s.key===`infrigo`&&m.phase===`frigo`&&Math.abs(s.start-m.since)<MIN
+      ||s.key===`infrigobreve`&&m.phase===`frigobreve`&&Math.abs(s.start-m.since)<MIN
+      ||s.key===`fuorifrigo`&&m.phase===`appretto`&&Math.abs(s.start-m.since)<MIN) s.past=true;
+  });
   // panetti o palla in frigo durante l'ultima lievitazione, per aspettare l'ora scelta
   if(m.hold&&m.phase===`appretto`&&!W.bread&&!W.bun){
-    const f=steps.find(s=>s.key===`frigo`&&s.start>=m.since-MIN);
-    if(f) Object.assign(f,{title:W.teglia?`Metti la palla in frigo`:`Metti i panetti in frigo`,hands:true,body:`<p>${W.teglia?`Il contenitore della palla`:`Il contenitore dei panetti`}, ben coperto, su un ripiano centrale del frigo (non nella porta), per <b>${fmtDur((f.end-f.start)/H)}</b>. Il freddo frena la lievitazione e ${W.teglia?`la rassoda`:`li rassoda`}: ${W.teglia?`toglila`:`toglili`} alle <b>${tAt(f.end)}</b>, poi ${W.teglia?`finisce`:`finiscono`} di lievitare fuori.</p>`});
+    const fi=steps.findIndex(s=>s.key===`frigo`&&s.start>=m.since-MIN);
+    if(fi>=0){
+      const f=steps[fi];
+      if(!steps[fi-1]||steps[fi-1].key!==`infrigo`) steps.splice(fi,0,{key:`infrigo`,title:W.teglia?`Metti la palla in frigo`:`Metti i panetti in frigo`,start:f.start,end:f.start+5*MIN,hands:true,body:`<p>${W.teglia?`Il contenitore della palla`:`Il contenitore dei panetti`}, ben coperto, su un ripiano centrale del frigo (non nella porta).</p>`});
+      Object.assign(f,{title:`In frigorifero`,hands:false,body:`<p>Resta in frigo per <b>${fmtDur((f.end-f.start)/H)}</b>. Il freddo frena la lievitazione e ${W.teglia?`la rassoda`:`li rassoda`}: ${W.teglia?`toglila`:`toglili`} alle <b>${tAt(f.end)}</b>, poi ${W.teglia?`finisce`:`finiscono`} di lievitare fuori.</p>`});
+    }
   }
   const cur=steps.find(s=>s.key===m.phase&&!s.past&&s.end>m.since);
   if(cur){
@@ -3583,7 +3748,7 @@ function midAdviceHtml(pl,steps,short){
     if(m.rise===`molto`) li.push(`È più avanti del previsto, forse il frigo è un po’ più caldo di quanto pensi: fuori gli servirà meno tempo, l’ho già calcolato.`);
     if(m.over) li.push(`È andato oltre: procedi appena puoi e maneggia${lo} con delicatezza${W.tonda&&m.balls?`. Se i panetti si sono uniti, separali con una spatola infarinata senza schiacciarli`:`, senza sgonfiar${lo}`}.`);
   } else {
-    const ovenAt=pre?pre.start:null, ovenH=pre?(pre.end-pre.start)/H:0;
+    const ovenAt=pre?pre.start:null, ovenH=pre?(pre.dur||(pre.end-pre.start))/H:0;
     if(m.hold) li.push(`<b>Metti ${it} in frigo adesso</b>${X===`appretto`&&W.bread?`, coperto`:``}: così ${pl2?`aspettano`:`aspetta`} l’ora che hai scelto senza andare oltre. Gli orari sono qui sotto.`);
     else if(m.over) li.push(`<b>È andato oltre:</b> accendi subito il forno e, mentre si scalda, tieni ${it} in frigo: il freddo ${lo} frena e ${lo} rassoda. ${W.pizza?`Stendi con poche mosse decise e condisci in fretta.`:`Incidi poco profondo, o non incidere.`}`);
     else if(m.rem<=.1) li.push(`<b>${pl2?`Sono`:`È`} pront${e}:</b> accendi il forno adesso${ovenH>=.5?`. Il forno ci mette circa ${fmtDur(ovenH)}: se intanto ${pl2?`gonfiano`:`gonfia`} troppo, tieni${lo} in frigo e toglil${lo===`li`?`i`:`o`} poco prima`:``}.`);
@@ -3658,29 +3823,47 @@ function breadSecretsHtml(S){
 }
 
 /* ---------- bun: differenze, segreti e tangzhong (testi del team, vedi docs/bun.md) ---------- */
+function bunLiqTableHtml(){
+  return `<div class="tbl-wrap"><table class="cmp-t"><thead><tr><th>Liquido</th><th>Mollica</th><th>Crosta e colore</th><th>Durata</th><th>Lattosio</th></tr></thead><tbody>
+    <tr><th scope="row">Solo latte intero</th><td>Vellutata, fine e morbidissima</td><td>Sottile, lucida, colora in fretta</td><td>Più lunga (3–4 giorni)</td><td>Sì</td></tr>
+    <tr><th scope="row">Metà latte e metà acqua</th><td>Leggera, ariosa ma tenera</td><td>Sottile e ben dorata</td><td>Buona (2–3 giorni)</td><td>Metà</td></tr>
+    <tr><th scope="row">Solo acqua</th><td>Più elastica e ariosa; ottima con patate o tangzhong</td><td>Più chiara e leggermente più consistente</td><td>Si asciuga prima</td><td>No nei liquidi</td></tr>
+    <tr><th scope="row">Bevanda vegetale</th><td>Morbida (soia: più struttura; avena: più dolce)</td><td>Dorata (l'avena colora prima)</td><td>Buona (2–3 giorni)</td><td>No (100% vegetale nel bun all'olio)</td></tr>
+  </tbody></table></div>`;
+}
 function bunCompareHtml(){
-  const rows=Object.entries(STYLES).filter(([k])=>catOf(k)===`bun`).map(([k,S])=>`<tr><th scope="row">${S.name}</th><td>${S.hyd}% ${S.fat===`olio`?`latte o acqua`:`latte`}${S.egg?`, uova ${S.egg}%`:``}${S.potato?`, patate ${S.potato}%`:``}</td><td>${S.fat===`olio`?`olio`:`burro`} ${S.oil}%, zucchero ${S.sugar}%</td><td>${S.ball} g, ${S.diam}</td><td>${S.crumb}</td></tr>`).join(``);
-  return `<details class="custom"><summary>Le differenze tra i bun</summary>
-    <p class="hint">Cambiano soprattutto i grassi e le uova. Più burro e uova danno un panino più ricco, dorato e scuro, che però vuole una farina forte. Le patate rendono la mollica umida e cedevole: per questo il bun dello smash burger è spesso “potato bun”.</p>
-    <div class="tbl-wrap"><table class="cmp-t"><thead><tr><th>Bun</th><th>Liquidi</th><th>Grassi e zucchero</th><th>Peso e misura</th><th>Crosta e mollica</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="hint">La percentuale nei liquidi è solo il latte: anche le uova (per circa tre quarti acqua) e le patate lesse (quasi quattro quinti acqua) portano liquidi, per questo brioche e smash hanno meno latte ma restano morbidi.</p>
+  const rows=Object.entries(STYLES).filter(([k])=>catOf(k)===`bun`).map(([k,S])=>{
+    const lq=BUN_LIQS[S.liq||`latte`].short.toLowerCase();
+    return `<tr><th scope="row">${S.name}</th><td>${S.hyd}% ${lq}${S.egg?`, uova ${S.egg}%`:``}${S.potato?`, patate ${S.potato}%`:``}</td><td>${S.fat===`olio`?`olio`:`burro`} ${S.oil}%, zucchero ${S.sugar}%</td><td>${S.ball} g, ${S.diam}</td><td>${S.crumb}</td></tr>`;
+  }).join(``);
+  return `<details class="custom"><summary>Le differenze tra i bun (e le varianti senza 100% latte)</summary>
+    <p class="hint">Cambiano grassi, uova, patate e liquidi. Più burro e uova danno un panino più ricco e dorato, che vuole una farina forte. Le patate (lesse o in fiocchi) danno una mollica umida e cedevole per giorni: il <b>Potato roll</b> è il classico panino americano nuvoloso (stile Martin's), mentre lo <b>Smash</b> è più piccolo e schiacciato basso.</p>
+    <div class="tbl-wrap"><table class="cmp-t"><thead><tr><th>Bun</th><th>Liquidi e patate</th><th>Grassi e zucchero</th><th>Peso e misura</th><th>Crosta e mollica</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="hint">La percentuale nei liquidi non conta uova (per circa tre quarti acqua) né patate lesse (quasi quattro quinti acqua): per questo potato roll, brioche e smash hanno meno liquidi aggiunti ma restano morbidissimi.</p>
+    <p class="hint"><b>Non vuoi usare il latte al 100%?</b> Nella pagina <b>Ingredienti</b> puoi scegliere per qualsiasi bun tra solo latte intero, metà latte e metà acqua, solo acqua (o acqua di cottura delle patate) e bevanda vegetale: l'app regola da sola le dosi per mantenere la stessa consistenza.</p>
+    ${bunLiqTableHtml()}
     <p class="hint">Smash burger o burger classico? Lo smash è sottile e croccante, schiacciato sulla piastra: vuole un panino più piccolo e morbido, che si comprime al morso. Il burger alto da 150–200 g vuole un bun più grande e robusto, che regga il succo.</p></details>`;
 }
-/* Tangzhong: cos'è e perché, per la pagina Dettagli e per il piano. */
-const TZ_INFO={pro:[`Mollica più soffice, elastica e a buchi fini`,`Resta morbido per qualche giorno in più`,`Impasto meno appiccicoso, più facile da lavorare`],con:[`Un pentolino e 10 minuti in più, più il tempo per raffreddarlo`,`Se lo scaldi troppo o lo usi caldo, perde l'effetto o accelera il lievito`]};
+/* Tangzhong / water roux / milk roux: cos'è, differenze con lo yudane e consigli pratici. */
+const TZ_INFO={pro:[`Mollica più soffice, elastica e a buchi fini`,`Resta morbido per qualche giorno in più`,`Utile soprattutto negli impasti leggeri (con sola acqua o senza burro)`],con:[`Un pentolino e 10 minuti in più, più il tempo per raffreddarlo`,`Se lo scaldi troppo o lo usi caldo, perde l'effetto o accelera il lievito`]};
 function tzExplainHtml(){
-  return `<p>Il <b>tangzhong</b> (si dice “tang-giong”; in inglese anche <i>water roux</i>) è una tecnica nata in Asia e resa famosa dal pane al latte giapponese. Una piccola parte della farina, qui l'${TZ.pct}% (un po' meno se il latte è poco: una parte deve restare libera per sciogliere il lievito), si cuoce in un pentolino con ${TZ.ratio} volte il suo peso di latte, fino a una crema densa. Non è un prefermento: non c'è lievito e non fermenta.</p>
-    <p><b>Perché funziona.</b> Verso i 65 °C l'amido della farina si gonfia e assorbe molta più acqua del normale, e la trattiene. Nell'impasto quest'acqua “chiusa” nell'amido rende la mollica più tenera; dopo la cottura viene rilasciata lentamente. Il pane diventa duro non tanto perché si secca, ma perché l'amido, raffreddandosi, si irrigidisce e cede l'acqua: con il tangzhong succede più piano. Per questo i bun restano morbidi più a lungo.</p>
-    <p><b>Nella pratica.</b> Si prende dal totale: non cambia né la quantità di farina né quella di latte, e non cambia il lievito. Di solito si usa a temperatura di casa; quando in casa fa fresco il piano ti dice di usarlo ancora tiepido, quando fa caldo freddo di frigo. Si può fare la sera prima e tenere in frigo. Chi ha più esperienza, con il tangzhong, può aggiungere qualche cucchiaio di latte in più: l'impasto lo regge.</p>`;
+  return `<p><b>Tangzhong, water roux e milk roux</b> sono nomi diversi per la stessa tecnica (si pronuncia “tang-giong”): una piccola parte della farina, qui l'${TZ.pct}% (un po' meno se i liquidi sono pochi: almeno un quarto deve restare libero per sciogliere il lievito), si cuoce in un pentolino con ${TZ.ratio} volte il suo peso di liquido fino a ottenere una crema densa. Con l'acqua si chiama <i>water roux</i>, con il latte <i>milk roux</i>. Non è un prefermento: non c'è lievito e non fermenta.</p>
+    <p><b>Perché funziona.</b> Verso i 65 °C l'amido della farina si gonfia (gelatinizza), assorbe molta più acqua del normale e la trattiene. Inoltre quella piccola parte di farina cotta non forma glutine tenace: l'impasto resta più estensibile e in forno si gonfia di più. Il pane diventa duro soprattutto perché l'amido raffreddandosi si irrigidisce e cede acqua: con il tangzhong succede molto più piano.</p>
+    <p><b>Water roux (acqua) o milk roux (latte)?</b> Con l'<b>acqua</b> l'amido gelatinizza in modo pulito e neutro: è l'ideale se nel resto dell'impasto hai già burro e uova, oppure se vuoi panini soffici senza lattosio e con pochi grassi (come nel bun all'olio o con sola acqua). Con il <b>latte</b> (o metà e metà) porti anche lattosio e proteine: gusto più rotondo e crosta più dorata. Se usi la <b>bevanda d'avena</b> fai attenzione: addensa molto in fretta.</p>
+    <p><b>E lo yudane?</b> È il parente giapponese: stessa idea (gelatinizzare l'amido sopra i 65 °C), ma invece di cuocere in pentolino 1:5 si versa acqua <b>bollente</b> sulla farina in rapporto <b>1:1</b> (sul 10–20% della farina) e si lascia raffreddare. Il risultato è molto simile; qui usiamo il tangzhong 1:5 perché diventa una crema morbida che si amalgama più facilmente anche impastando a mano.</p>
+    <p><b>Tangzhong o patate?</b> Nei potato roll e nello smash bun le patate lesse (o i fiocchi) portano già amido gelatinizzato, aggiungendo colore giallo e gusto. Per questo nel Potato roll il tangzhong parte spento, ma puoi comunque attivarlo se cerchi la massima sofficità.</p>
+    <p><b>Nella pratica.</b> Farina e liquidi sono presi dal totale: non cambia il lievito. Copri sempre con <b>pellicola a contatto</b> per non far fare la pelle; puoi prepararlo 1–2 giorni prima in frigo (non oltre). Cuocendo evapora un po' di liquido (circa 10 g): se vuoi essere preciso, pesalo a fine cottura e aggiungi i grammi mancanti di liquido freddo nell'impasto.</p>`;
 }
 function bunSecretsHtml(S,P){
+  const lw=bunLiqWords(P), pot=P.potato>0;
   const G=[
-    [`Impasto e burro`,[
-      `<b>Burro morbido, non sciolto,</b> e aggiunto alla fine: se lo metti all'inizio avvolge la farina e la maglia di glutine si forma male. Se lo sciogli, l'impasto diventa unto.`,
-      `<b>L'impasto si sfalda quando entra il burro:</b> è normale. Continua a impastare e in qualche minuto torna liscio e lucido.`,
-      `<b>Non superare i 26 °C</b> con l'impastatrice: il burro si scioglie e l'impasto si affloscia. Fermati qualche minuto, o metti la ciotola 10 minuti in frigo.`,
-      `<b>Latte e uova a temperatura ambiente,</b> non freddi di frigo: l'impasto parte più regolare. Solo d'estate, se il piano te lo chiede, uova e tangzhong vanno freddi di frigo.`,
-      `<b>Serve una farina forte:</b> con burro, uova e zucchero l'impasto è “pesante” e ha bisogno di una maglia robusta. La Manitoba del supermercato va benissimo.`]],
+    [`Impasto e ${S.fat===`olio`?`olio`:`burro`}`,[
+      S.fat===`olio`?`<b>Olio aggiunto alla fine, a filo:</b> se lo metti all'inizio avvolge la farina e la maglia di glutine si forma male.`:`<b>Burro morbido, non sciolto,</b> e aggiunto alla fine: se lo metti all'inizio avvolge la farina e la maglia di glutine si forma male. Se lo sciogli, l'impasto diventa unto.`,
+      `<b>L'impasto si sfalda quando entra ${S.fat===`olio`?`l'olio`:`il burro`}:</b> è normale. Continua a impastare e in qualche minuto torna liscio e lucido.`,
+      `<b>Non superare i 26 °C</b> con l'impastatrice: ${S.fat===`olio`?`l'impasto si scalda e`:`il burro si scioglie e l'impasto`} si affloscia. Fermati qualche minuto, o metti la ciotola 10 minuti in frigo.`,
+      `<b>${lw.Art}${P.egg>0?` e uova`:``} a temperatura ambiente,</b> non freddi di frigo: l'impasto parte più regolare. Solo d'estate, se il piano te lo chiede, ${P.egg>0?`uova e tangzhong`:`i liquidi`} vanno freddi di frigo.`,
+      pot?`<b>Patate lesse o fiocchi:</b> le patate lesse vanno schiacciate ancora calde (fredde diventano colla) e la loro acqua di cottura è piena di amido; i fiocchi devono essere 100% patate, senza sale né latte.`:null,
+      `<b>Serve una farina forte:</b> con burro, uova e zucchero l'impasto è “pesante” e ha bisogno di una maglia robusta. La Manitoba del supermercato va benissimo.`].filter(Boolean)],
     [`Forma e lievitazione`,[
       `<b>Pesa i pezzi:</b> panini dello stesso peso crescono e cuociono insieme.`,
       `<b>Pallina tesa, poi schiacciata:</b> la tensione in superficie fa una cupola regolare; schiacciarli un po' li fa crescere larghi invece che a palla.`,
@@ -3688,9 +3871,9 @@ function bunSecretsHtml(S,P){
       `<b>Coperti, sempre:</b> la pellicola appena unta o una teglia capovolta. Se la superficie fa la pelle, in forno si crepa.`,
       `<b>Forno spento con la luce accesa</b> (25–27 °C) se in casa fa freddo, con una tazza d'acqua bollente per l'umidità.`]],
     [`Cottura`,[
-      `<b>Spennellata di uovo e latte</b> prima di infornare: colore lucido e una spinta in più in forno.`,
-      `<b>Forno statico a ${S.bakeT} °C, senza vapore,</b> sulla griglia centrale. Con zucchero e uova colorano in fretta: se scuriscono, copri con l'alluminio.`,
-      `<b>Burro fuso appena sfornati:</b> la crosta resta morbida e lucida.`,
+      `<b>Spennellata prima di infornare</b> (${P.liq===`acqua`?`uovo e acqua, o olio e acqua`:P.liq===`vegetale`?`uovo o olio con bevanda vegetale`:`uovo e latte`}): colore lucido e una spinta in più in forno.`,
+      `<b>Forno statico a ${S.bakeT} °C, senza vapore,</b> sulla griglia centrale. Con zucchero${P.egg>0?` e uova`:``} colorano in fretta: se scuriscono, copri con l'alluminio.`,
+      `<b>${S.fat===`olio`?`Olio`:`Burro fuso`} appena sfornati:</b> la crosta resta morbida e lucida.`,
       `<b>Cotti davvero:</b> dorati anche sotto, 90–93 °C al centro. Un bun crudo dentro si affloscia appena lo tagli.`]],
     [`Per il burger`,[
       `<b>Tosta sempre il lato tagliato</b> in padella con un velo di burro: la crosticina impedisce a succhi e salse di inzuppare il panino.`,
@@ -3698,7 +3881,7 @@ function bunSecretsHtml(S,P){
       `<b>Smash burger:</b> due polpette sottili da 70–90 g schiacciate sulla piastra rovente stanno meglio in un bun morbido e basso, che si comprime al morso.`,
       `<b>Salsa sul lato tostato,</b> insalata e pomodoro tra la carne e il pane di sopra: il fondo resta asciutto.`]],
     [`Conservazione`,[
-      `<b>In un sacchetto chiuso</b> appena freddi: restano morbidi 2–3 giorni${P.tz?`, anche 4 con il tangzhong`:``}.`,
+      `<b>In un sacchetto chiuso</b> appena freddi: restano morbidi 2–3 giorni${P.tz||pot?`, anche 4 grazie ${P.tz&&pot?`a patate e tangzhong`:P.tz?`al tangzhong`:`alle patate`}`:``}.`,
       `<b>In freezer già tagliati a metà,</b> fino a un mese: si tostano direttamente da congelati.`,
       `<b>Del giorno prima?</b> 3–4 minuti in forno a 160 °C, chiusi nell'alluminio, e tornano come appena fatti.`]],
     [`Se qualcosa va storto`,[
@@ -3708,7 +3891,7 @@ function bunSecretsHtml(S,P){
       `<b>Sanno di lievito:</b> con tanto lievito e poco tempo succede. Una notte in frigo ne usa molto meno.`,
       `<b>Crosta che si crepa:</b> superficie seccata durante l'appretto: copri meglio.`]]
   ];
-  return `<div class="panel secrets"><h3>Segreti e accorgimenti</h3>${P.tz?`<details><summary>Il tangzhong in questa ricetta</summary>${tzExplainHtml()}</details>`:``}${G.map(([t,l],i)=>`<details ${i===3?`open`:``}><summary>${t}</summary><ul>${l.map(x=>`<li>${x}</li>`).join(``)}</ul></details>`).join(``)}</div>`;
+  return `<div class="panel secrets"><h3>Segreti e accorgimenti</h3>${P.tz?`<details><summary>Il tangzhong (water roux) in questa ricetta</summary>${tzExplainHtml()}</details>`:``}${G.map(([t,l],i)=>`<details ${i===3?`open`:``}><summary>${t}</summary><ul>${l.map(x=>`<li>${x}</li>`).join(``)}</ul></details>`).join(``)}</div>`;
 }
 
 /* ---------- procedura, piano e conferme ---------- */
@@ -3730,9 +3913,10 @@ const INFO={
     integrale:{lvl:1,pro:[`Lo stampo fa la forma al posto tuo`,`Più fibre e sapore di grano`],con:[`Cresce meno di un pane bianco`,`La crusca assorbe tanta acqua: impasto appiccicoso`]},
     cassetta:{lvl:1,pro:[`Morbido e regolare, perfetto per toast`,`Nessun vapore, nessuna incisione`],con:[`Serve uno stampo da plumcake`,`Con zucchero e grassi lievita più piano`]},
     bun:{lvl:1,pro:[`Morbido ma robusto: regge carne, formaggio e salse`,`Pronto in circa 3 ore, anche a mano`],con:[`Serve una farina forte`,`Il burro va aggiunto alla fine, con un po' di pazienza`]},
-    smash:{lvl:2,pro:[`Basso e cedevole: perfetto per lo smash burger`,`Le patate lo tengono umido per giorni`],con:[`Bisogna lessare e schiacciare le patate`,`Impasto più morbido e appiccicoso`]},
+    potato_roll:{lvl:2,pro:[`Mollica gialla, nuvolosa e cedevole che dura giorni`,`Scegli tra patate lesse o fiocchi di patate rapidi`,`Di base metà latte e metà acqua di cottura (o solo acqua)`],con:[`Con patate lesse si parte 1 ora e mezza prima`,`Impasto morbido e un po' appiccicoso`]},
+    smash:{lvl:2,pro:[`Basso e cedevole: perfetto per lo smash burger`,`Le patate (lesse o fiocchi) lo tengono umido per giorni`],con:[`Con patate lesse bisogna lessarle e schiacciarle`,`Impasto più morbido e appiccicoso`]},
     brioche:{lvl:3,pro:[`Ricco, dorato e lucido: il bun delle hamburgerie`,`Mollica gialla e profumata di burro`],con:[`Tanto burro: serve una farina forte e meglio l'impastatrice`,`Colora in fretta in forno`]},
-    bun_olio:{lvl:1,pro:[`Senza uova e senza burro, più leggero`,`Il più semplice da impastare a mano`],con:[`Meno ricco e un po' più asciutto`,`Si conserva meno a lungo`]}
+    bun_olio:{lvl:1,pro:[`Senza uova e senza burro, più leggero`,`Con sola acqua o bevanda vegetale è 100% vegetale`],con:[`Meno ricco e un po' più asciutto`,`Si conserva meno a lungo`]}
   },
   bunFlour:{
     debole:{pro:[`Si trova ovunque`],con:[`Troppo debole per burro e uova: panini bassi e appiccicosi`]},
@@ -3801,17 +3985,18 @@ const ART={
     return svg(`${board}<path d="M24 124 Q24 48 100 44 Q176 48 176 124 Z" fill="${fill}"/>${score}${seeds}${k===`pagnotta`?dust([[56,96],[148,98],[100,108,1.8]]):``}`);
   },
   /* bun: vista di lato, con la base tagliata e, per alcuni, il sesamo */
-  bun(k){
+  bun(k,sesame){
     const board=`<rect x="14" y="124" width="172" height="12" rx="6" fill="var(--a-brick)" opacity=".55"/>`;
-    const flat=k===`smash`, top=flat?84:58, fill=k===`brioche`?`var(--a-loaf-dark)`:k===`bun_olio`?`var(--a-semola)`:`var(--a-loaf)`;
-    const seeds=k===`bun`||k===`bun_olio`?[[62,84],[78,72],[96,66],[114,68],[132,76],[146,90],[70,98],[92,86],[110,84],[128,92],[56,104],[140,104],[100,98]].map(([x,y])=>`<ellipse cx="${x}" cy="${y+(top-58)*.6}" rx="2.6" ry="1.3" fill="var(--a-dust)" transform="rotate(${(x*7)%60-30} ${x} ${y})"/>`).join(``):``;
-    const shine=k===`brioche`?`<path d="M64 ${top+18} Q100 ${top+4} 136 ${top+18}" stroke="#fff" stroke-opacity=".35" stroke-width="5" fill="none" stroke-linecap="round"/>`:``;
+    const flat=k===`smash`, top=flat?84:k===`potato_roll`?64:58, fill=k===`brioche`?`var(--a-loaf-dark)`:k===`bun_olio`||k===`potato_roll`?`var(--a-semola)`:`var(--a-loaf)`;
+    const hasSeeds=sesame!=null?!!sesame:(STYLES[k]?!!STYLES[k].sesame:(k===`bun`||k===`bun_olio`));
+    const seeds=hasSeeds?[[62,84],[78,72],[96,66],[114,68],[132,76],[146,90],[70,98],[92,86],[110,84],[128,92],[56,104],[140,104],[100,98]].map(([x,y])=>`<ellipse cx="${x}" cy="${y+(top-58)*.6}" rx="2.6" ry="1.3" fill="var(--a-dust)" transform="rotate(${(x*7)%60-30} ${x} ${y})"/>`).join(``):``;
+    const shine=k===`brioche`||k===`potato_roll`?`<path d="M64 ${top+18} Q100 ${top+4} 136 ${top+18}" stroke="#fff" stroke-opacity="${k===`potato_roll`?`.28`:`.35`}" stroke-width="5" fill="none" stroke-linecap="round"/>`:``;
     return svg(`${board}<rect x="30" y="108" width="140" height="16" rx="7" fill="${fill}"/><rect x="34" y="106" width="132" height="5" rx="2.5" fill="var(--a-cheese)" opacity=".7"/><path d="M26 106 Q26 ${top} 100 ${top-4} Q174 ${top} 174 106 Z" fill="${fill}"/>${shine}${seeds}`);
   },
   miniBun(){ return `<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M2 16 Q2 6 13 5 Q24 6 24 16 Z" fill="var(--a-loaf)"/><rect x="3" y="17" width="20" height="5" rx="2.5" fill="var(--a-loaf)"/>${[[8,11],[13,9],[18,11]].map(([x,y])=>`<ellipse cx="${x}" cy="${y}" rx="1.4" ry=".7" fill="var(--a-dust)"/>`).join(``)}</svg>`; },
   miniBread(){ return `<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M2 22 Q2 6 13 5 Q24 6 24 22 Z" fill="var(--a-loaf)"/><path d="M8 12 Q13 8 18 12" stroke="var(--a-score)" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`; },
-  style(k,o){
-    if(STYLES[k]&&STYLES[k].bun) return ART.bun(k);
+  style(k,o,sesame){
+    if(STYLES[k]&&STYLES[k].bun) return ART.bun(k,sesame);
     if(STYLES[k]&&STYLES[k].bread) return ART.bread(k);
     if(k===`teglia`) return svg(`<rect x="20" y="10" width="160" height="92" rx="8" fill="var(--a-tray)"/><rect x="26" y="16" width="148" height="80" rx="5" fill="var(--a-crust)"/><rect x="31" y="21" width="138" height="70" rx="4" fill="var(--a-sauce)"/>${cheese([[58,40,10],[95,34,9],[132,44,11],[72,70,10],[112,72,9],[150,72,8]])}${basil([[80,52],[140,60,20],[104,56]])}<rect x="24" y="118" width="152" height="18" rx="4" fill="var(--a-crust)"/><rect x="28" y="116" width="144" height="3" rx="1.5" fill="var(--a-sauce)"/><path d="M18 138h164" stroke="var(--a-tray)" stroke-width="4" stroke-linecap="round"/>`);
     const c={classica:{w:9,p:13,ch:1},contemporanea:{w:13,p:21,ch:1},canotto:{w:17,p:31,ch:1},romana:{w:4,p:5,ch:0}}[k];
@@ -4010,7 +4195,7 @@ const HOW={
   },
   loaf(c){
     /* profilo laterale del pane per la cottura: [crudo, cotto] */
-    const fill=c.style===`brioche`?`hw-loafd`:[`semola`,`siciliano`,`pugliese`,`bun_olio`].includes(c.style)?`hw-semola`:`hw-loaf`;
+    const fill=c.style===`brioche`?`hw-loafd`:[`semola`,`siciliano`,`pugliese`,`bun_olio`,`potato_roll`].includes(c.style)?`hw-semola`:`hw-loaf`;
     const dome=(w,h,cls)=>`<path class="${cls}" d="M${-w} 0 Q${-w-1} ${-h} 0 ${-h} Q${w+1} ${-h} ${w} 0 Z"/>`;
     if(c.bun) return [[-30,0,30].map(x=>`<g transform="translate(${x} 0)">${dome(12,11,`hw-dough`)}</g>`).join(``),[-30,0,30].map(x=>`<g transform="translate(${x} 0)">${dome(13,14,fill)}<path d="M-7 -10 Q0 -13 7 -10" class="hw-shine"/></g>`).join(``)];
     if(c.shape===`stampo`) return [`<path class="hw-dough" d="M-24 -4 V-22 Q-22 -32 0 -32 Q22 -32 24 -22 V-4 Z"/><path class="hw-pan" d="M-28 -24 H28 L25 0 H-25 Z"/>`,`<path class="${fill}" d="M-25 -4 V-24 Q-23 -38 0 -38 Q23 -38 25 -24 V-4 Z"/><path class="hw-pan" d="M-28 -24 H28 L25 0 H-25 Z"/>`];
@@ -4089,10 +4274,11 @@ function howScenes(key,c){
     case `pieghe`: if(key===`pieghe1`&&c.lam) return [[HOW.laminate(),`Sul piano bagnato allarga l'impasto in un foglio sottilissimo, poi richiudilo a pacchetto.`]];
       if(coilFold(key,c)) return [[HOW.coil(),`Mani bagnate sotto il centro: solleva l'impasto, lascia che i lembi si ripieghino sotto, gira il contenitore e ripeti.`]];
       return [[HOW.pieghe(),`Mano bagnata: tira su un lembo e piegalo sopra l'impasto. Gira il contenitore e ripeti sui quattro lati.`]];
-    case `bigainfrigo`: case `frigo`: return [[HOW.fridge(c,`in`),`Coperto, su un ripiano centrale del frigo: la porta è il punto più caldo.`]];
-    case `frigobreve`: return [[HOW.fridge(c,`in`),`Il cestino chiuso in un sacchetto, in piano sul ripiano centrale: esce solo al momento di infornare.`]];
-    case `bigafrigo`: return [[HOW.fridge(c,`rest`),`Lascia lavorare il freddo: non serve aprire il frigo per controllare.`]];
-    case `bigafuori`: return [[HOW.fridge(c,`out`),`Tira fuori il contenitore e lascialo coperto sul piano.`]];
+    case `bigainfrigo`: case `infrigo`: return [[HOW.fridge(c,`in`),`Coperto, su un ripiano centrale del frigo: la porta è il punto più caldo.`]];
+    case `infrigobreve`: return [[HOW.fridge(c,`in`),`Il cestino chiuso in un sacchetto, in piano sul ripiano centrale: esce solo al momento di infornare.`]];
+    case `frigo`: case `bigafrigo`: return [[HOW.fridge(c,`rest`),`Lascia lavorare il freddo: non serve aprire il frigo per controllare.`]];
+    case `frigobreve`: return [[HOW.fridge(c,`rest`),`Il cestino riposa al freddo: l'impasto si rassoda e si incide netto.`]];
+    case `bigafuori`: case `fuorifrigo`: return [[HOW.fridge(c,`out`),`Tira fuori il contenitore e lascialo coperto sul piano.`]];
     case `staglio`: case `formatura`:
       if(c.bun) return [[HOW.divide(c.piece),`Dividi con il tarocco e pesa ogni pezzo.`],[HOW.pirla(.8),`Chiudi i bordi sotto e fai girare la pallina sotto la mano a coppa finché è liscia e tesa.`]];
       if(pz&&!c.teglia) return [[HOW.divide(c.piece),`Taglia un pezzo con il tarocco e pesalo: tutti i panetti uguali cuociono uguali.`],[HOW.pirla(),`Porta i bordi sotto, poi fai girare il panetto sotto la mano a coppa: la superficie diventa liscia e tesa.`]];
@@ -4104,7 +4290,7 @@ function howScenes(key,c){
       if(c.shape===`accavallato`) return [[HOW.pirla(1.35),`Arrotonda l'impasto in una palla tesa.`],[HOW.cavallo(),`Ripiega la metà di sopra su quella di sotto, lasciando sporgere il bordo: è la piega “a cavallo”.`]];
       return [[HOW.pirla(1.35),`Arrotonda l'impasto in una palla tesa.`]];
     case `appretto`: return [[HOW.proof(c),c.bun?`Panini coperti sulla teglia: devono quasi raddoppiare.`:c.shape===`stampo`?`Coperto: è pronto quando supera il bordo dello stampo.`:c.bread?`Coperto: deve gonfiarsi e, premuto con un dito, tornare su piano.`:`Panetti coperti: si gonfiano e si allargano. Premuti con un dito, tornano su piano.`]];
-    case `preriscaldo`: return [[HOW.preheat(c),`Accendi in anticipo: ${c.oven===`pentola`?`la pentola deve scaldarsi dentro il forno, coperchio compreso.`:`${pz?`pietra, acciaio o platea`:`il forno`} deve arrivare a temperatura in ogni punto, non solo l'aria.`}`]];
+    case `preriscaldo`: case `riscaldamento`: return [[HOW.preheat(c),`Accendi in anticipo: ${c.oven===`pentola`?`la pentola deve scaldarsi dentro il forno, coperchio compreso.`:`${pz?`pietra, acciaio o platea`:`il forno`} deve arrivare a temperatura in ogni punto, non solo l'aria.`}`]];
     case `stesura`:
       if(c.teglia) return [[HOW.trayPress(),`Con i polpastrelli unti premi dal centro verso gli angoli. Se torna indietro, aspetta qualche minuto e riprova.`],[HOW.trayTop(),`Condisci in modo uniforme fino ai bordi.`]];
       if(c.style===`romana`) return [[HOW.pin(),`Infarina il piano e passa il mattarello dal centro verso il bordo, girando spesso il disco.`],[HOW.top(c),`Sugo a spirale dal centro, poi la mozzarella.`]];
@@ -4137,7 +4323,8 @@ const HOW_VID={
   pesata:{id:`s-_d4XTFSq4`,t:108,e:215,lbl:`Pesare piccole dosi di lievito senza bilancia di precisione`,who:`Gigio Attanasio`},
   patate:{id:`tCJqL5vNzRQ`,t:92,e:129,lbl:`Preparare le patate per i burger bun`,who:`Forno e Pietra`},
   condimento:{id:`A4Qy6YWGNuc`,t:155,e:250,lbl:`Tagliare la mozzarella e preparare il pomodoro`,who:`Malati di Pizza`},
-  tangzhong:{id:`C2q4j7qp6vk`,t:95,e:145,lbl:`Preparare il tangzhong con latte e farina`,who:`Malati di Pizza`},
+  tangzhong:{id:`C2q4j7qp6vk`,t:95,e:145,lbl:`Preparare il tangzhong (milk roux) con latte e farina`,who:`Malati di Pizza`},
+  water_roux:{id:`RegGCKDQ6xs`,t:117,e:260,lbl:`Preparare il water roux (tangzhong ad acqua)`,who:`tu_valentina`},
   puntata:{id:`jg5yB-qCbnA`,t:332,e:382,lbl:`Controllare il raddoppio nella prima lievitazione`,who:`Forno e Pietra`},
   mat_biga:{id:`ZVU9D4OkviM`,t:425,e:472,lbl:`Come riconoscere la biga matura`,who:`Malati di Pizza`},
   mat_poolish:{id:`mgiyd8eTAvE`,t:183,e:218,lbl:`Come riconoscere il poolish maturo`,who:`Vincenzo Capuano`},
@@ -4198,12 +4385,12 @@ function howVideo(key,c){
     case `pesata`: return HOW_VID.pesata;
     case `patate`: return HOW_VID.patate;
     case `condimento`: return HOW_VID.condimento;
-    case `tangzhong`: return HOW_VID.tangzhong;
+    case `tangzhong`: return c.liq===`acqua`||!c.bun?HOW_VID.water_roux:HOW_VID.tangzhong;
     case `puntata`: return HOW_VID.puntata;
     case `maturazione`: case `avvio`: case `acclimata`: return c.method===`poolish`?HOW_VID.mat_poolish:HOW_VID.mat_biga;
     case `pieghe`: return key===`pieghe1`&&c.lam?HOW_VID.laminazione:coilFold(key,c)?HOW_VID.pieghe_bobina:HOW_VID.pieghe;
-    case `frigobreve`: return HOW_VID.frigobreve;
-    case `bigainfrigo`: case `frigo`: case `bigafrigo`: case `bigafuori`: return HOW_VID.frigo;
+    case `infrigobreve`: case `frigobreve`: return HOW_VID.frigobreve;
+    case `bigainfrigo`: case `infrigo`: case `frigo`: case `bigafrigo`: case `bigafuori`: case `fuorifrigo`: return HOW_VID.frigo;
     case `staglio`: case `formatura`:
       if(c.bun) return HOW_VID.staglio_bun;
       if(pz&&!c.teglia) return HOW_VID.staglio_pizza;
@@ -4215,7 +4402,7 @@ function howVideo(key,c){
       if(c.shape===`accavallato`) return HOW_VID.form_cavallo;
       return HOW_VID.form_boule;
     case `appretto`: return c.bun?HOW_VID.appretto_bun:c.bread?HOW_VID.appretto_pane:HOW_VID.appretto_pizza;
-    case `preriscaldo`:
+    case `preriscaldo`: case `riscaldamento`:
       if(c.oven===`pentola`) return HOW_VID.pre_pentola;
       if(c.oven===`legna`) return HOW_VID.pre_legna;
       if(c.oven===`portatile`) return HOW_VID.pre_portatile;
@@ -4278,7 +4465,7 @@ document.addEventListener(`click`,e=>{
 });
 function howCtx(){
   const S=STYLES[state.style]||{};
-  return {style:state.style,cat:catOf(state.style),teglia:!!S.teglia,bread:!!S.bread,bun:!!S.bun,shape:S.shape,mixer:!!state.mixer,method:state.method,pref:state.method&&state.method!==`diretto`,oven:state.oven,fridge:state.fridge,aut:!!(R&&R.steps&&R.steps.some(s=>s.key===`autolisi`)),piece:R&&R.I&&R.I.piece?g(R.I.piece):``,hyd:R&&R.P?R.P.hyd:0,lam:!!(R&&R.P&&lamOn(S,flourParts(state),R.P.hyd)),flour:R&&R.I&&R.I.flour?g(R.I.final?R.I.final.flour:R.I.flour-(R.I.tz?R.I.tz.flour:0)):``};
+  return {style:state.style,cat:catOf(state.style),teglia:!!S.teglia,bread:!!S.bread,bun:!!S.bun,liq:R&&R.P?R.P.liq:null,shape:S.shape,mixer:!!state.mixer,method:state.method,pref:state.method&&state.method!==`diretto`,oven:state.oven,fridge:state.fridge,aut:!!(R&&R.steps&&R.steps.some(s=>s.key===`autolisi`)),piece:R&&R.I&&R.I.piece?g(R.I.piece):``,hyd:R&&R.P?R.P.hyd:0,lam:!!(R&&R.P&&lamOn(S,flourParts(state),R.P.hyd)),flour:R&&R.I&&R.I.flour?g(R.I.final?R.I.final.flour:R.I.flour-(R.I.tz?R.I.tz.flour:0)):``};
 }
 function howHtml(key){
   const c=howCtx(), sc=howScenes(key,c), v=howVideo(key,c);
@@ -4302,7 +4489,7 @@ function outlook(){
 const howOpen=new Set();
 function howDetails(key){ const s=howHtml(key); return s?`<details class="how-d" data-how="${key}" ${howOpen.has(key)?`open`:``}><summary>Guarda come si fa</summary>${howOpen.has(key)?s:``}</details>`:``; }
 document.addEventListener(`toggle`,e=>{ const d=e.target; if(!d.matches||!d.matches(`.how-d`)) return; const k=d.dataset.how; if(d.open){ howOpen.add(k); if(!d.querySelector(`.how`)) d.insertAdjacentHTML(`beforeend`,howHtml(k)); } else { howOpen.delete(k); const w=d.querySelector(`.how-vw`); if(w&&w.querySelector(`.how-player`)&&HOW_VID[w.dataset.vidWrap]) w.innerHTML=howVidBtnHtml(HOW_VID[w.dataset.vidWrap],w.dataset.vidWrap); } },true);
-function outlookHtml(){ return `<div class="how-out"><div class="art-o">${ART.style(state.style,state.oven)}</div><p><b>Come deve venire</b>${outlook()}</p></div>`; }
+function outlookHtml(){ const ses=isBun()?params(state).sesame:null; return `<div class="how-out"><div class="art-o">${ART.style(state.style,state.oven,ses)}</div><p><b>Come deve venire</b>${outlook()}</p></div>`; }
 
 
 /* ---------- procedura a pagine ---------- */
@@ -4327,17 +4514,27 @@ const PAGES_PANE={
 const PAGES_BUN={
   1:[`Quando`,`Quanti panini e per quando?`,`Quanti panini, per quando ti servono e quanta lievitazione: calcolo quando iniziare, cottura compresa. Se hai già iniziato, riparto da dove sei.`],
   3:[`Forno`,`Con che forno cuoci?`,`I bun si cuociono in teglia nel forno di casa.`],
+  5:[`Ingredienti`,`Farina, liquidi e lievito`,`Scegli la farina, il tipo di liquido (latte, metà acqua, sola acqua o bevanda vegetale) e il lievito: ti spiego cosa cambia nel panino.`],
   6:[`Dettagli`,`Ultimi dettagli`,`Il tangzhong e le percentuali della ricetta. Facoltativo: se vanno bene i valori consigliati, vai al piano.`]};
 function pageInfo(i){ return isBun()&&PAGES_BUN[i]||isBread()&&PAGES_PANE[i]||PAGES[i]; }
 
 function opt(set,val,on,art,body,dis){ return `<button type="button" class="opt ${on?`on`:``}${art?``:` noart`}" data-set="${set}" data-val="${val}" aria-pressed="${on}" ${dis?`disabled`:``}>${art?`<span class="art">${art}</span>`:``}<span class="ob">${body}</span></button>`; }
 
+function bunSesameHtml(){
+  const S=STYLES[state.style]; if(!S||!S.bun) return ``;
+  const P=params(state), on=P.sesame, def=!!S.sesame;
+  return `<h3 class="sect">Vuoi i semi di sesamo sopra?</h3>
+    <div class="opts two" id="bunsesopts">
+      <button type="button" class="opt noart${on?` on`:``}" data-bun-sesame="true" aria-pressed="${on}"><span class="ob"><span class="ot"><b>Con semi di sesamo</b>${def?`<em class="tag">consigliato</em>`:``}</span><span class="od">Il classico panino da burger: profumo leggermente tostato in forno. Li premi appena dopo la spennellata così non cadono.</span></span></button>
+      <button type="button" class="opt noart${!on?` on`:``}" data-bun-sesame="false" aria-pressed="${!on}"><span class="ob"><span class="ot"><b>Lisci, senza sesamo</b>${!def?`<em class="tag">consigliato</em>`:``}</span><span class="od">Superficie liscia e dorata, come nei potato roll americani, nello smash burger e nei brioche bun.</span></span></button>
+    </div>`;
+}
 function pgStyle(){
   const cat=catOf(state.style);
-  const pick=`<div class="opts two cat-pick">${opt(`cat`,`pizza`,cat===`pizza`,ART.style(`contemporanea`),`<b>Pizza</b><span class="od">Napoletana, contemporanea, canotto, romana, in teglia.</span>`)}${opt(`cat`,`pane`,cat===`pane`,ART.bread(`pagnotta`),`<b>Pane</b><span class="od">Pagnotta, filoncini, ciabatta, siciliano, pugliese, semola, integrale, pan bauletto.</span>`)}${opt(`cat`,`bun`,cat===`bun`,ART.bun(`bun`),`<b>Burger bun</b><span class="od">Panini per burger e smash burger, anche con il tangzhong.</span>`)}</div>`;
+  const pick=`<div class="opts two cat-pick">${opt(`cat`,`pizza`,cat===`pizza`,ART.style(`contemporanea`),`<b>Pizza</b><span class="od">Napoletana, contemporanea, canotto, romana, in teglia.</span>`)}${opt(`cat`,`pane`,cat===`pane`,ART.bread(`pagnotta`),`<b>Pane</b><span class="od">Pagnotta, filoncini, ciabatta, siciliano, pugliese, semola, integrale, pan bauletto.</span>`)}${opt(`cat`,`bun`,cat===`bun`,ART.bun(`bun`),`<b>Burger bun</b><span class="od">Bun al latte, potato roll, smash burger, brioche e all'olio.</span>`)}</div>`;
   const list=Object.entries(STYLES).filter(([k])=>catOf(k)===cat).map(([k,s])=>{const i=INFO.style[k];
-    return opt(`style`,k,k===state.style,ART.style(k),`<span class="ot"><b>${s.name}</b>${lvl(i.lvl)}</span><span class="od">${s.desc}</span>${pc(i)}`);}).join(``);
-  return `${pick}<h3 class="sect">${cat===`bun`?`Che bun vuoi?`:cat===`pane`?`Che pane vuoi?`:`Che pizza vuoi?`}</h3><div class="opts">${list}</div>${cat===`pane`?breadCompareHtml():cat===`bun`?bunCompareHtml():``}`;
+    return opt(`style`,k,k===state.style,ART.style(k,null,k===state.style&&cat===`bun`?params(state).sesame:null),`<span class="ot"><b>${s.name}</b>${lvl(i.lvl)}</span><span class="od">${s.desc}</span>${pc(i)}`);}).join(``);
+  return `${pick}<h3 class="sect">${cat===`bun`?`Che bun vuoi?`:cat===`pane`?`Che pane vuoi?`:`Che pizza vuoi?`}</h3><div class="opts">${list}</div>${cat===`bun`?`${bunLiqBoxHtml({noPot:true})}${bunSesameHtml()}${bunCompareHtml()}`:cat===`pane`?breadCompareHtml():``}`;
 }
 /* orari delle scorciatoie: la pizza alle 20; pane e bun a pranzo (12:30) e a cena (19:00), già pronti */
 function dinnerAt(add,h=20,m=0){ const d=new Date(); d.setDate(d.getDate()+add); d.setHours(h,m,0,0); return d; }
@@ -4606,7 +4803,8 @@ function soonHtml(){
     if(on) any=true;
     const sub=o.warm?`In giornata, prima lievitazione al caldo (forno spento con la luce)`:o.n?`In giornata, ${o.n} pani da ${g(o.ball)} invece di ${state.n>1?`${state.n} da`:`1 da`} ${g(cur.ball)}: si raffreddano prima`
       :o.pk===`giornata`?`In giornata, senza frigo`:o.pk===`prefermento`?`Con ${(METHODS[state.method]||``).toLowerCase()}`:o.lateStart&&o.fridgeH?`${PLANS[o.pk].name} (frigo ${fmtDur(o.fridgeH)}, ${fmtDur(o.total)} in tutto)`:`${PLANS[o.pk].name}: ${PLANS[o.pk].short.toLowerCase()}`;
-    return `<button type="button" class="dchip${on?` on`:``}" data-ready-at="${o.t}" data-pk="${o.pk}"${o.n?` data-n="${o.n}" data-ball="${o.ball}"`:``} aria-pressed="${on}"${o.warm?` data-warm="1"`:``}><b>${Cap(when(o.t))}</b>${o.out?`<span>${bun?`Esce dal forno`:`Sforni`} alle ${hm(o.out)}, ${bun?`intiepidito`:`raffreddato`} alle ${hm(o.t)}</span>`:``}<span>${sub}</span></button>`;
+    const nightWarn=o.night!=null&&!state.nightOk?`<span class="warn">Include passaggi di notte (dalle ${hm(o.night)})</span>`:``;
+    return `<button type="button" class="dchip${on?` on`:``}" data-ready-at="${o.t}" data-pk="${o.pk}"${o.n?` data-n="${o.n}" data-ball="${o.ball}"`:``} aria-pressed="${on}"${o.warm?` data-warm="1"`:``}><b>${Cap(when(o.t))}</b>${o.out?`<span>${bun?`Esce dal forno`:`Sforni`} alle ${hm(o.out)}, ${bun?`intiepidito`:`raffreddato`} alle ${hm(o.t)}</span>`:``}<span>${sub}</span>${nightWarn}</button>`;
   });
   const night=state.nightOk?``:`, tra le 7 e le 23`;
   return `<h4 class="card-t">Quando può essere pronto?</h4><p class="hint">${state.prepMode===`started`?`Hai iniziato a impastare ${when(start)}: ${w.can} al più presto`:`Partendo ${start>now+MIN?when(start):`adesso`}, ${w.can} al più presto`}:</p>
@@ -4846,8 +5044,15 @@ const normTxt=x=>String(x).toLowerCase().normalize(`NFD`).replace(/[̀-ͯ]/g,``)
 const prodsFor=cat=>FLOUR_PRODUCTS.filter(p=>(p.cats||FLOURS[p.k].cats).includes(cat));
 const TYPE_BADGE={'00':`00`,'0':`0`,'1':`1`,integrale:`Int.`,semola:`Sem.`};
 /* va bene per lo stile scelto? troppo debole, oppure va bene ma con meno acqua */
-function prodVerdict(F,S){
+function prodVerdict(F,S,cfg){
   if(S.minLevel&&F.level<S.minLevel) return [`warn`,`troppo debole`,`Per ${S.name.toLowerCase()} serve una farina più forte.`];
+  // metodo indiretto (biga/poolish) e ore della lievitazione scelta, quando passati
+  if(cfg&&!S.bread){
+    const mLv=methodMinLevel(cfg);
+    if(mLv&&F.level<mLv) return [`warn`,`troppo debole`,`Con ${cfg.method===`biga`?`questa biga`:`il poolish`} serve una farina più forte.`];
+    const pk=cfg.plan&&PLANS[cfg.plan]?cfg.plan:null;
+    if(pk&&PLANS[pk].h>0&&F.maxH<PLANS[pk].h) return [`warn`,`troppe ore`,`Regge fino a ${F.maxH} ore: per la lievitazione di ${PLANS[pk].name} è rischiosa.`];
+  }
   // come candidateOk: i bun con uova o tanto burro vogliono almeno una farina media
   if(S.bun&&(S.egg||S.oil>=8)&&F.level<2) return [`warn`,`troppo debole`,`Con burro e uova una farina debole non regge: i panini si allargano invece di crescere.`];
   // i pani che prendono il nome dalla farina (come breadWarnings)
@@ -4864,12 +5069,12 @@ function prodListHtml(){
   const q=normTxt(ui.fq||``).split(/\s+/).filter(Boolean);
   const L=prodsFor(cat).filter(p=>{ const t=normTxt(`${p.brand} ${p.name} ${p.type} tipo ${p.type} ${p.k===`forte`?`manitoba forte`:``}`); return q.every(w=>t.includes(w)); });
   if(!L.length) return `<p class="hint">Nessuna farina trovata. Prova con la sola marca, oppure usa le proteine scritte sul pacco qui sotto.</p>`;
-  return `<div class="fprods">${L.map(p=>{ const F=prodFlour(p,cat), [w,v]=prodVerdict(F,S), on=!!cur&&cur.id===p.id;
+  return `<div class="fprods">${L.map(p=>{ const F=prodFlour(p,cat), [w,v]=prodVerdict(F,S,state), on=!!cur&&cur.id===p.id;
     return `<button type="button" class="fprod${on?` on`:``}" data-fprod="${p.id}" aria-pressed="${on}"><span class="fp-type" aria-hidden="true">${TYPE_BADGE[p.type]||``}</span><span class="fp-b"><b>${esc(p.brand)} ${esc(p.name)}</b><span>${esc(F.sub)}</span></span><em class="tag${w?` warn`:``}">${v}</em></button>`; }).join(``)}</div>`;
 }
 function prodCardHtml(){
   const p=prodOf(state); if(!p) return ``;
-  const cat=catOf(state.style), F=prodFlour(p,cat), S=STYLES[state.style], [w,,say]=prodVerdict(F,S);
+  const cat=catOf(state.style), F=prodFlour(p,cat), S=STYLES[state.style], [w,,say]=prodVerdict(F,S,state);
   return `<div class="fsel"><div class="fsel-h"><b>${esc(prodName(p))}</b>${p.est?`<em class="tag">stima</em>`:``}</div>
     <ul><li>Forza: <b>${esc(F.sub)}</b></li>${S.bun?``:`<li>Acqua: fino al <b>${F.maxHyd}%</b> circa</li>`}${S.bread?``:`<li>Lievitazione: fino a <b>${F.maxH} ore</b>${p.h?` (lo dice il mulino)`:``}</li>`}<li${w?` class="warn"`:``}>${esc(say)}</li></ul>
     ${p.est?`<p class="hint">Dalle proteine si stima la forza, non si misura: per stare tranquilli la stima è prudente. Guarda sempre l'impasto.</p>`:p.src?`<a class="ext" href="${esc(p.src)}" target="_blank" rel="noopener">Scheda del mulino ↗</a>`:``}</div>`;
@@ -4930,6 +5135,38 @@ function byFlourBox(){
     <label class="fld fld-inline" for="flour-kg">Farina da usare<input id="flour-kg" type="number" inputmode="decimal" min="0.25" max="10" step="0.25" value="${ui.flourKg||1}"><i>kg</i></label>
     <div id="byflour-out">${byFlourHtml()}</div></details>`;
 }
+/* Scelta del liquido (latte, metà acqua, sola acqua, bevanda vegetale) e della forma delle patate per i bun. */
+function bunLiqBoxHtml(opts){
+  const S=STYLES[state.style]; if(!S||!S.bun) return ``;
+  const P=params(state), cur=P.liq, def=S.liq||`latte`, vegOk=S.fat===`olio`&&P.egg===0;
+  const cards=Object.entries(BUN_LIQS).map(([k,L])=>{
+    const on=k===cur, h=state.over.hyd!=null?state.over.hyd:bunLiqHyd(S,k);
+    const hEff=P.potKind===`fiocchi`&&P.potato>0?h+P.potato*POT_FLAKES.water:h;
+    const tags=`${k===def?`<em class="tag">consigliato</em>`:``}${k===`acqua`||k===`vegetale`?(vegOk?`<em class="tag">100% vegetale</em>`:`<em class="tag">senza lattosio</em>`):``}`;
+    const sub=k===`misto`?`${num(hEff,1)}% liquidi (metà latte, metà acqua${P.potato>0&&P.potKind!==`fiocchi`?` di patate`:``})`:k===`acqua`&&P.potato>0&&P.potKind!==`fiocchi`?`${num(hEff,1)}% acqua di cottura delle patate`:`${num(hEff,1)}% ${L.short.toLowerCase()}`;
+    return `<button type="button" class="opt noart${on?` on`:``}" data-bun-liq="${k}" aria-pressed="${on}"><span class="ob"><span class="ot"><b>${L.name}</b>${tags}</span><span class="ox">${sub}</span><span class="od">${L.desc}</span>${pc(L)}</span></button>`;
+  }).join(``);
+  let potHtml=``;
+  if(P.potato>0&&!(opts&&opts.noPot)){
+    const pk=P.potKind||`lesse`;
+    const pCards=Object.entries(BUN_POTS).map(([k,K])=>{
+      const on=k===pk;
+      const sub=k===`fiocchi`?`${num(P.potato*POT_FLAKES.solid,1)}% fiocchi + ${num(P.potato*POT_FLAKES.water,1)}% liquidi · niente bollitura`:`${num(P.potato)}% patate lesse · si inizia 1 ora e mezza prima`;
+      return `<button type="button" class="opt noart${on?` on`:``}" data-bun-pot="${k}" aria-pressed="${on}"><span class="ob"><span class="ot"><b>${K.name}</b>${k===`lesse`?`<em class="tag">tradizionale</em>`:`<em class="tag">più rapido</em>`}</span><span class="ox">${sub}</span><span class="od">${K.desc}</span>${pc(K)}</span></button>`;
+    }).join(``);
+    potHtml=`<h3 class="sect">Patate fresche o fiocchi di patate?</h3>
+      <p class="hint">Sia le patate lesse sia i fiocchi secchi del purè (100% patate, senza sale né latte) tengono la mollica umida per giorni. Con i fiocchi non devi bollire nulla e l'app ricalcola da sola il liquido in più.</p>
+      <div class="opts two" id="bunpotopts">${pCards}</div>`;
+  }
+  return `<h3 class="sect">Che liquido usi?</h3>
+    <p class="hint">Non serve per forza il 100% di latte: puoi usare metà latte e metà acqua, solo acqua o una bevanda vegetale. Il latte intero è acqua solo all'88% (il resto sono grassi, proteine e lattosio), quindi cambiando liquido l'app adegua automaticamente la percentuale per tenere la stessa consistenza dell'impasto.</p>
+    <div class="opts two" id="bunliqopts">${cards}</div>
+    <details class="custom"><summary>Latte, metà acqua, sola acqua o bevanda vegetale: le differenze a confronto</summary>
+      ${bunLiqTableHtml()}
+      <ul class="gsay"><li><b>Metà latte e metà acqua:</b> è il compromesso usato in molti burger bun e potato roll: l'acqua aiuta il volume, il latte ammorbidisce la mollica.</li>
+      <li><b>Solo acqua:</b> comoda e leggera; se usi patate lesse, la loro acqua di cottura (piena di amido) sostituisce benissimo il latte per la morbidezza.</li>
+      <li><b>Bevanda vegetale:</b> la <b>soia</b> senza zucchero ha proteine e lecitina naturale (regge bene burger succosi e fa un tangzhong liscio); l'<b>avena</b> (meglio tipo barista) è più dolce e colora prima, ma nel tangzhong addensa in fretta.</li></ul></details>${potHtml}`;
+}
 function pgIngr(){
   const cat=catOf(state.style), info=cat===`bun`?INFO.bunFlour:cat===`pane`?INFO.breadFlour:INFO.flour;
   const named=prodOf(state);
@@ -4939,6 +5176,7 @@ function pgIngr(){
   ${state.flour===`mix`?`<div class="card mixbox" id="mixbox">${mixEditorHtml()}</div>`:`<div class="card flournow" id="flournow">${flourNowHtml()}</div>`}
   <p class="hint">Sul pacco trovi la “W” o le ore di lievitazione consigliate: scegli la categoria più vicina.${named?` Scegliendo un tipo, il nome della farina si toglie.`:``}</p>
   <div id="hydbox">${hydBoxHtml()}</div>
+  <div id="bunliqbox">${bunLiqBoxHtml()}</div>
   <h3 class="sect">Che lievito hai?</h3>
   <div class="opts two">${opt(`yeast`,`fresco`,state.yeast===`fresco`,ART.yeast(`fresco`),`<b>Lievito di birra fresco</b><span class="od">Il cubetto da 25 g del banco frigo.</span>`)}${opt(`yeast`,`secco`,state.yeast===`secco`,ART.yeast(`secco`),`<b>Lievito secco</b><span class="od">La bustina da 7 g. Ne serve circa un terzo del fresco.</span>`)}</div>`;
 }
@@ -5092,16 +5330,18 @@ function prefermentWeighing(p){
   return ys?`<p>Per questa dose piccola puoi sciogliere ${ys.G} g di lievito in ${ys.L} g d’acqua. Mescola bene e usa subito <b>${ys.X} g</b> di soluzione; aggiungi a parte solo <b>${Math.max(0,Math.round(p.water-ys.W))} g</b> d’acqua. Scarta il resto della soluzione. Questa quantità sostituisce il lievito e parte dell’acqua indicati sopra.</p>`:`<p>Serve una bilancia da 0,01 g per il lievito: non arrotondare la dose a un grammo intero.</p>`;
 }
 function pgPlan(){
-  const S=STYLES[state.style], P=params(state), bread=!!S.bread, bun=!!S.bun;
-  const tz=tzAllowed(S)?`<h3 class="sect">Tangzhong</h3><div class="card"><p class="hint" style="margin-top:0">${bun?`Per i bun lo consiglio: la mollica viene più soffice e resta morbida più a lungo.`:`Nel pan bauletto rende la mollica più soffice e la fa durare di più.`} Costa 10 minuti e un pentolino.</p><div class="opts two">${opt(`tz`,`true`,P.tz,``,`<b>Con il tangzhong</b><span class="od">L'${TZ.pct}% della farina cotto con il ${bun?`latte`:`liquido`}, un'ora prima di impastare.</span>${pc(TZ_INFO)}`)}${opt(`tz`,`false`,!P.tz,``,`<b>Senza tangzhong</b><span class="od">Tutti gli ingredienti insieme. Più semplice, mollica un po' meno soffice.</span>`)}</div><details class="custom"><summary>Che cos'è il tangzhong e perché funziona</summary>${tzExplainHtml()}</details></div>`:``;
+  const S=STYLES[state.style], P=params(state), bread=!!S.bread, bun=!!S.bun, lw=bun?bunLiqWords(P):null;
+  const tzName=bun?(P.liq===`acqua`?`water roux (tangzhong)`:P.liq===`latte`?`tangzhong (milk roux)`:`tangzhong (water roux)`):`tangzhong (water roux)`;
+  const tzLeadHint=bun?(P.potato>0?`Con le patate l'impasto è già molto morbido; il tangzhong (o water roux) è facoltativo e aggiunge ancora più sofficità.`:P.liq===`acqua`||S.fat===`olio`?`Negli impasti più leggeri (con sola acqua o senza burro e uova) il water roux fa la differenza più grande: regala morbidezza senza aggiungere grassi.`:`Per i bun lo consiglio: la mollica viene più soffice e resta morbida più a lungo.`):`Nel pan bauletto rende la mollica più soffice e la fa durare di più.`;
+  const tz=tzAllowed(S)?`<h3 class="sect">Tangzhong (water roux)</h3><div class="card"><p class="hint" style="margin-top:0">${tzLeadHint} Costa 10 minuti e un pentolino.</p><div class="opts two">${opt(`tz`,`true`,P.tz,``,`<b>Con il ${tzName}</b><span class="od">L'${TZ.pct}% della farina cotto con ${bun?lw.art:`il liquido`}, un'ora prima di impastare.</span>${pc(TZ_INFO)}`)}${opt(`tz`,`false`,!P.tz,``,`<b>Senza tangzhong / water roux</b><span class="od">Tutti gli ingredienti insieme. Più semplice, mollica un po' meno soffice.</span>`)}</div><details class="custom"><summary>Water roux, milk roux, tangzhong e yudane: cos'è e come cambia</summary>${tzExplainHtml()}</details></div>`:``;
   const midNote=midPhase(state)?`<p class="hint">L’impasto ce l’hai già: qui sotto cambia solo quello che vale per la prossima volta, oppure vai dritto al piano.</p>`:``;
   return `${midNote}${bread?`<h3 class="sect">Impasto diretto</h3><p class="hint">Per ora ${bun?`i bun si preparano`:`il pane si prepara`} con impasto diretto: tutti gli ingredienti insieme. Biga e poolish arriveranno più avanti. La lievitazione si sceglie nella pagina Quando.</p>${tz}`:prefermentForm()}
   <details class="custom" id="custom" ${state.customOpen?`open`:``}><summary>Personalizza la ricetta</summary>
-    <p class="hint">Cambia le percentuali (sul peso della farina). Prima di applicare ogni modifica ti spiego cosa cambia ${bun?`nei panini`:bread?`nel pane`:`nella pizza`} e nei numeri.${bun?` Qui la percentuale di latte conta solo il latte: anche uova (circa tre quarti acqua) e patate lesse portano liquidi.`:` Non sai quanta acqua mettere? <button type="button" class="linkbtn" data-page="${PG.ingr}">Nella pagina Ingredienti</button> trovi le scelte spiegate una per una.`}</p>
+    <p class="hint">Cambia le percentuali (sul peso della farina). Prima di applicare ogni modifica ti spiego cosa cambia ${bun?`nei panini`:bread?`nel pane`:`nella pizza`} e nei numeri.${bun?` Qui la percentuale di liquidi conta solo ${lw.art}: anche uova (circa tre quarti acqua) e patate portano umidità. Vuoi cambiare tipo di liquido${P.potato>0?` o usare i fiocchi di patate`:``}? <button type="button" class="linkbtn" data-page="${PG.ingr}">Nella pagina Ingredienti</button> trovi le varianti spiegate.`:` Non sai quanta acqua mettere? <button type="button" class="linkbtn" data-page="${PG.ingr}">Nella pagina Ingredienti</button> trovi le scelte spiegate una per una.`}</p>
     <div class="row">
-      ${bun?`<label class="fld" for="c-hyd">${S.fat===`olio`?`Latte o acqua`:`Latte`}<input id="c-hyd" data-over="hyd" type="number" step="1" min="20" max="80" value="${P.hyd}"><i>%</i></label>
+      ${bun?`<label class="fld" for="c-hyd">${overLbl(`hyd`,S,P)[1]}<input id="c-hyd" data-over="hyd" type="number" step="1" min="20" max="80" value="${P.hyd}"><i>%</i></label>
       <label class="fld" for="c-egg">Uova<input id="c-egg" data-over="egg" type="number" step="1" min="0" max="40" value="${P.egg}"><i>%</i></label>
-      <label class="fld" for="c-potato">Patate lesse<input id="c-potato" data-over="potato" type="number" step="1" min="0" max="50" value="${P.potato}"><i>%</i></label>`:`<label class="fld" for="c-hyd">Idratazione<input id="c-hyd" data-over="hyd" type="number" step="1" min="50" max="90" value="${P.hyd}"><i>%</i></label>`}
+      <label class="fld" for="c-potato">Patate (equiv. lesse)<input id="c-potato" data-over="potato" type="number" step="1" min="0" max="50" value="${P.potato}"><i>%</i></label>`:`<label class="fld" for="c-hyd">Idratazione<input id="c-hyd" data-over="hyd" type="number" step="1" min="50" max="90" value="${P.hyd}"><i>%</i></label>`}
       <label class="fld" for="c-salt">Sale<input id="c-salt" data-over="salt" type="number" step="0.1" min="1" max="3.5" value="${P.salt}"><i>%</i></label>
       <label class="fld" for="c-oil">${bun?(S.fat===`olio`?`Olio`:`Burro`):bread?`Olio o burro`:`Olio`}<input id="c-oil" data-over="oil" type="number" step="0.5" min="0" max="${bun?30:10}" value="${P.oil}"><i>%</i></label>
       ${bread?`<label class="fld" for="c-sugar">Zucchero o miele<input id="c-sugar" data-over="sugar" type="number" step="0.5" min="0" max="${bun?15:10}" value="${P.sugar}"><i>%</i></label>
@@ -5109,7 +5349,7 @@ function pgPlan(){
       :`<label class="fld" for="c-ball">Peso panetto<input id="c-ball" data-over="ball" type="number" step="5" min="120" max="400" value="${P.ball}"><i>g</i></label>`}
     </div>
     ${P.yk!==1?`<p class="hint">Lievito: <b>${ykLbl(P.yk)}</b> rispetto al calcolo, deciso dopo le tue cotture.</p>`:``}
-    ${Object.keys(state.over).length?`<div style="margin-top:12px"><button type="button" class="linkbtn" id="c-reset">Torna ai valori dello stile</button></div>`:``}
+    ${Object.keys(state.over).some(k=>![`tz`,`liq`,`potKind`,`sesame`].includes(k))?`<div style="margin-top:12px"><button type="button" class="linkbtn" id="c-reset">Torna ai valori dello stile</button></div>`:``}
   </details>`;
 }
 const PAGE_FN=[pgStyle,pgWhen,pgRoom,pgOven,pgMixer,pgIngr,pgPlan];
@@ -5198,14 +5438,20 @@ function renderOut(){
   let linked=``;
   if(state.link){ const r=mem.recipes.find(x=>x.id===state.link.id); if(r){ linked=`<div class="linked"><span>Stai usando <b>${esc(r.name)}</b> · versione ${state.link.v+1}</span>${isDirty()?`<span class="dirty">modifiche non salvate</span>`:``}<button type="button" class="linkbtn" id="unlink">Scollega</button></div>`; } else state.link=null; }
   const ylbl=state.yeast===`secco`?`Lievito secco`:`Lievito di birra fresco`;
-  const bun=!!S.bun, bunOil=S.fat===`olio`;
-  const rows=[[`Farina${prodOf(state)?` <small>${esc(flourLabel(state))}</small>`:``}`,g(I.flour),`100%`],[`${bun?(bunOil?`Latte (o metà acqua)`:`Latte intero`):`Acqua`}${pl.pref?``:I.ice?` <small>fredda di frigo, di cui ${g(I.ice)} di ghiaccio tritato</small>`:` <small>a circa ${I.waterT} °C${I.tz?`, tangzhong a parte`:``}</small>`}`,g(I.water),num(P.hyd)+`%`],[`Sale`,g(I.salt),num(P.salt)+`%`],[ylbl+(I.yeastDone?` <small>quello che hai messo</small>`:``),gy(I.yeast),num(I.ypct,2)+`%`]];
+  const bun=!!S.bun, bunOil=S.fat===`olio`, lw=bun?bunLiqWords(P,I):null;
+  const liqPct=I.hydEff??P.hyd;
+  const rows=[[`Farina${prodOf(state)?` <small>${esc(flourLabel(state))}</small>`:``}`,g(I.flour),`100%`],[`${bun?lw.lbl:`Acqua`}${pl.pref?``:I.ice?` <small>fredda di frigo, di cui ${g(I.ice)} di ghiaccio tritato</small>`:` <small>a circa ${I.waterT} °C${I.tz?`, tangzhong a parte`:``}</small>`}`,g(I.water),num(liqPct,1)+`%`],[`Sale`,g(I.salt),num(P.salt)+`%`],[ylbl+(I.yeastDone?` <small>quello che hai messo</small>`:``),gy(I.yeast),num(I.ypct,2)+`%`]];
+  if(bun&&P.liq===`misto`) rows.splice(2,0,[`<i>di cui latte intero</i>`,g(I.milk),`50%`],[`<i>di cui acqua${I.potato>0?` di cottura delle patate`:``}</i>`,g(I.aqua),`50%`]);
   if(I.egg>0) rows.push([`Uova intere sbattute <small>${I.egg<44?`da un uovo sbattuto, pesato`:`circa ${num(I.egg/55,1)} uova da 55 g`}</small>`,g(I.egg),num(P.egg)+`%`]);
   if(I.potato>0) rows.push([`Patate lesse schiacciate`,g(I.potato),num(P.potato)+`%`]);
+  if(I.flakes>0) rows.push([`Fiocchi di patate <small>purè secco, 100% patate</small>`,g(I.flakes),num(P.potato*POT_FLAKES.solid,1)+`%`]);
   if(I.oil>0) rows.push([bun?(bunOil?`Olio`:`Burro morbido`):S.soft?`Olio o burro morbido`:`Olio extravergine`,g(I.oil),num(P.oil)+`%`]);
   if(I.sugar>0) rows.push([bun?`Zucchero`:`Zucchero o miele`,g(I.sugar),num(P.sugar)+`%`]);
   if(state.flour===`mix`) mixGrams(I.flour,state.flourMix,catOf(state.style)).forEach((p,i)=>rows.splice(1+i,0,[`<i>di cui ${partName(p.k,catOf(state.style))}</i>`,g(p.g),`${p.pct}% del mix`]));
-  if(I.tz) rows.push([`<i>di cui nel tangzhong</i>`,`${g(I.tz.flour)} farina + ${g(I.tz.liquid)} ${bun?`latte`:`liquido`}`,`${num(tzPct(P.hyd),2)}% + ${num(tzPct(P.hyd)*TZ.ratio,2)}%`]);
+  if(I.tz){
+    const tzLiq=bun&&P.liq===`misto`&&I.tz.aqua>0&&I.tz.milk>0?`${g(I.tz.aqua)} acqua + ${g(I.tz.milk)} latte`:`${g(I.tz.liquid)} ${bun?lw.short:`liquido`}`;
+    rows.push([`<i>di cui nel tangzhong</i>`,`${g(I.tz.flour)} farina + ${tzLiq}`,`${num(tzPct(liqPct),2)}% + ${num(tzPct(liqPct)*TZ.ratio,2)}%`]);
+  }
   const mid=pl.mid, midInfo=mid?midPhaseInfo(mid.phase):null;
   let lastDay=null, tl=``;
   const done=mid?steps.filter(s=>s.past):[];
@@ -5232,7 +5478,7 @@ function renderOut(){
       ${linked}
       <div class="hero">
         <div class="times"><div><span class="lbl">${mid?`Riprendi`:`Inizi`}</span><span class="big">${hm(pl.begin??pl.mixStart)}</span><div class="meta">${dayLabel(pl.begin??pl.mixStart)}</div></div><div><span class="lbl">${bread?readyLbl():`Prima pizza`}</span><span class="big">${hm(pl.tFirst)}</span><div class="meta">${dayLabel(pl.tFirst)}</div></div></div>
-        <div class="art-h">${ART.style(state.style,state.oven)}</div>
+        <div class="art-h">${ART.style(state.style,state.oven,bun?P.sesame:null)}</div>
         <div class="meta">${qty} · ${ovenOf(state).name}</div>
       </div>
       ${runBanner()}
@@ -5252,7 +5498,7 @@ function renderOut(){
       <div class="panel"><h3>Cosa aspettarti</h3><p class="why" style="margin-top:0">${outlook()}</p>${pc(exp)}</div>
       ${W.length?`<ul class="alerts">${W.map(w=>`<li class="${w.w?`warn`:``}">${w.t}</li>`).join(``)}</ul>`:``}
       <div class="panel"><h3>Le tue scelte</h3><ul class="choices">
-        ${choice(bun?`Bun`:bread?`Pane`:`Pizza`,S.name,PG.cosa)}${choice(`Quantità`,qty,PG.quando)}${choice(`In casa`,state.room+` °C`,PG.casa)}${choice(`Forno`,ovenOf(state).name,PG.forno)}${choice(`Impasto`,state.mixer?`con l'impastatrice`:`a mano`,PG.impasto)}${choice(`Farina`,flourLabel(state),PG.ingr)}${mid?choice(`A che punto sei`,midInfo[0],PG.quando):choice(`Lievitazione`,PLANS[R.pk].name,PG.quando)}${bread||mid?``:choice(`Metodo`,METHODS[state.method]+(pl.pref?` · ${num(pl.pref.pct)}% della farina`:``),PG.lievit)}
+        ${choice(bun?`Bun`:bread?`Pane`:`Pizza`,S.name,PG.cosa)}${choice(`Quantità`,qty,PG.quando)}${choice(`In casa`,state.room+` °C`,PG.casa)}${choice(`Forno`,ovenOf(state).name,PG.forno)}${choice(`Impasto`,state.mixer?`con l'impastatrice`:`a mano`,PG.impasto)}${choice(`Farina`,flourLabel(state),PG.ingr)}${bun?choice(`Liquidi`,BUN_LIQS[P.liq].name+(P.potato>0?` · ${BUN_POTS[P.potKind].short}`:``),PG.cosa)+choice(`Sesamo`,P.sesame?`con semi di sesamo`:`lisci, senza sesamo`,PG.cosa):``}${mid?choice(`A che punto sei`,midInfo[0],PG.quando):choice(`Lievitazione`,PLANS[R.pk].name,PG.quando)}${bread||mid?``:choice(`Metodo`,METHODS[state.method]+(pl.pref?` · ${num(pl.pref.pct)}% della farina`:``),PG.lievit)}
       </ul></div>
     </div>
     <div class="col"><div class="panel"><h3>Passaggi</h3><ol class="timeline">${tl}</ol></div>${bun?bunSecretsHtml(S,P):bread?breadSecretsHtml(S):``}</div>
@@ -5261,14 +5507,20 @@ function renderOut(){
 
 /* ---------- conferma delle modifiche, con spiegazione ---------- */
 /* Nomi delle personalizzazioni secondo la categoria: nei bun l'idratazione è il latte e il grasso il burro (o l'olio). */
-function overLbl(o,S){
-  if(S&&S.bun&&o===`hyd`) return [`il latte`,`Latte`,`%`];
+function overLbl(o,S,P){
+  if(S&&S.bun&&o===`hyd`){
+    const q=P&&P.liq||S.liq||`latte`;
+    if(q===`acqua`) return [`l'acqua`,`Acqua`,`%`];
+    if(q===`vegetale`) return [`la bevanda vegetale`,`Bevanda vegetale`,`%`];
+    if(q===`misto`) return [`i liquidi`,`Latte e acqua`,`%`];
+    return [`il latte`,`Latte`,`%`];
+  }
   if(S&&S.bun&&o===`oil`) return S.fat===`olio`?OVER_LBL.oil:[`il burro`,`Burro`,`%`];
   if(S&&S.bread&&o===`oil`&&S.soft) return [`i grassi`,`Olio o burro`,`%`];
   if(S&&S.bread&&o===`ball`) return S.bun?[`il peso di ogni panino`,`Peso di ogni panino`,` g`]:[`il peso di ogni pane`,`Peso di ogni pane`,` g`];
   return OVER_LBL[o];
 }
-const OVER_LBL={tz:[`il tangzhong`,`Tangzhong`,``],egg:[`le uova`,`Uova`,`%`],potato:[`le patate`,`Patate lesse`,`%`],sugar:[`lo zucchero`,`Zucchero`,`%`],hyd:[`l'idratazione`,`Idratazione`,`%`],salt:[`il sale`,`Sale`,`%`],oil:[`l'olio`,`Olio`,`%`],ball:[`il peso del panetto`,`Peso panetto`,` g`],gcm2:[`l'impasto per cm²`,`Impasto per cm²`,` g`]};
+const OVER_LBL={tz:[`il tangzhong`,`Tangzhong`,``],liq:[`il liquido`,`Liquidi`,``],potKind:[`il tipo di patate`,`Patate`,``],sesame:[`il sesamo`,`Sesamo`,``],egg:[`le uova`,`Uova`,`%`],potato:[`le patate`,`Patate lesse`,`%`],sugar:[`lo zucchero`,`Zucchero`,`%`],hyd:[`l'idratazione`,`Idratazione`,`%`],salt:[`il sale`,`Sale`,`%`],oil:[`l'olio`,`Olio`,`%`],ball:[`il peso del panetto`,`Peso panetto`,` g`],gcm2:[`l'impasto per cm²`,`Impasto per cm²`,` g`]};
 const KEY_LBL={style:`lo stile`,flour:`la farina`,flourProd:`la farina`,flourProt:`la farina`,ovenModel:`il forno`,flourMix:`il mix di farine`,plan:`la lievitazione`,oven:`il forno`,yeast:`il lievito`,mixer:`il modo di impastare`,method:`il metodo`,prefPct:`la percentuale di prefermento`,prefTemp:`la temperatura del prefermento`,prefHours:`le ore del prefermento`,prefFridge:`le ore in frigo`,prefOut:`le ore finali fuori frigo`,prefAdd:`il lievito al rimpasto della biga`,prefKind:`il tipo di biga`,prepMode:`quando prepari`,prepClock:`l’ora da cui puoi iniziare`,batch:`il prefermento già fatto`,reset:`le percentuali`};
 function cfgNow(){ return {...prefConfig(state),style:state.style,flour:state.flour,flourMix:clone(state.flourMix),flourProd:state.flourProd||null,flourProt:state.flourProt??null,oven:state.oven,ovenModel:state.ovenModel||null,plan:state.plan,yeast:state.yeast,mixer:state.mixer,over:clone(state.over),n:state.n}; }
 /* Cambiando stile si può passare dalla pizza al pane e viceversa: farina, forno, metodo e quantità
@@ -5295,7 +5547,7 @@ function switchStyle(v){
 function choicePatch(c,from){
   if(c.k===`flour`) return {flour:c.v,flourProd:null,flourProt:null};
   if(c.k===`flourMix`&&from.flour!==`mix`) return {flour:`mix`,flourMix:mixParts(c.v,catOf(from.style)),flourProd:null,flourProt:null};
-  if(c.k===`flourProd`){ const p=prodById(c.v); return p?{flour:p.k,flourProd:p.id,flourProt:null}:{flourProd:null}; }
+  if(c.k===`flourProd`){ const p=prodById(c.v); if(p) return {flour:p.k,flourProd:p.id,flourProt:null}; const cat=catOf(from.style), ok=FLOURS[from.flour]&&FLOURS[from.flour].cats.includes(cat); return ok?{flourProd:null}:{flour:STYLES[from.style].flour||`media`,flourProd:null}; }
   if(c.k===`flourProt`) return c.v==null?{flourProt:null}:{flour:kFromW(wFromProt(c.v)),flourProd:null,flourProt:c.v};
   if(c.k===`oven`){ const m=modelOf({...from,oven:c.v}); return {oven:c.v,ovenModel:m?m.id:null,bakeTogether:null}; }
   if(c.k===`ovenModel`){ const m=OVEN_MODELS.find(x=>x.id===c.v); return m?{oven:m.k,ovenModel:m.id,bakeTogether:null}:{ovenModel:null,bakeTogether:null}; }
@@ -5310,7 +5562,7 @@ function applyChange(c){
   if(c.k===`prepMode`&&c.v===`started`&&!(state.prepFrom<=Date.now()&&state.prepFrom>Date.now()-midMaxH(midPhase({...state,prepMode:`started`}))*H)) state.prepFrom=midDefaultFrom(state.startedPhase||`impasto`);
   if(c.k===`batch`){ state.batch={...state.batch,[c.o]:c.v}; }
   else if(c.k===`over`){ if(c.v==null) delete state.over[c.o]; else state.over[c.o]=c.v; }
-  else if(c.k===`reset`) state.over=state.over.tz!=null?{tz:state.over.tz}:{}; // il tangzhong è una scelta di metodo, non una percentuale
+  else if(c.k===`reset`){ const keep={}; for(const k of [`tz`,`liq`,`potKind`,`sesame`]) if(state.over[k]!=null) keep[k]=state.over[k]; state.over=keep; } // tangzhong, tipo di liquido, patate e sesamo sono scelte di variante, non percentuali
   else { if(c.k===`method`){ Object.assign(state,methodReset(c.v)); delete state.prefLong; } if(c.k===`prefKind`){ state.prefHours=c.v===`lunga`?24:18; state.prefTemp=c.v===`lunga`?clamp(state.prefTemp,18,20):c.v===`frigo`?clamp(state.room,21,26):clamp(state.prefTemp,16,20); state.prefOut=0; delete state.prefLong; } if(c.k===`style`&&c.v!==state.style){ state.over={}; switchStyle(c.v); } state[c.k]=c.v; }
   if(c.then) Object.assign(state,c.then);   // una scelta che ne porta un'altra (24 ore dalla biga: diretto e 24 ore)
   if(c.k===`prepMode`&&c.v===`started`) midFitDinner();
@@ -5348,9 +5600,9 @@ function explain(c,P0,P1,keep){
     else t.push(F1.level<F0.level?`${c.k===`flourMix`?`Un mix più debole`:`Una farina più debole`} rende rischiose le lievitazioni lunghe: l'impasto può cedere e diventare appiccicoso.${P1.hyd<P0.hyd?` Per questo abbasso l'idratazione.`:``}`:`${c.k===`flourMix`?`Un mix più forte`:`Una farina più forte`} regge impasti più lunghi e più idratati, ma con lievitazioni brevi dà una pizza più gommosa.`);
     return {t,pc:c.k===`flourMix`?null:(cat===`pane`?INFO.breadFlour:INFO.flour)[nk]}; }
   if(c.k===`plan`){ t.push(`Cambiano l'ora di inizio e la dose di lievito: con più ore ne serve meno, con meno ore ne serve di più.`); return {t,pc:(cat===`bun`?INFO.bunPlan:cat===`pane`?INFO.breadPlan:INFO.plan)[b]}; }
-  if(c.k===`oven`||c.k===`ovenModel`){ const O0=ovenOf(keep),O1=ovenOf({...keep,...choicePatch(c,keep)});
+  if(c.k===`oven`||c.k===`ovenModel`){ const cp=choicePatch(c,keep), O0=ovenOf(keep),O1=ovenOf({...keep,...cp});
     if(O1.model) t.push(`Uso i dati del tuo ${O1.name}: fino a ${O1.maxT} °C, pizza fino a circa ${O1.model.pizza} cm, ${O1.model.fuel.map(f=>FUEL_LBL[f]).join(` o `)}.`);
-    if(choicePatch(c,keep).oven!==keep.oven) t.push(`Cambiano accensione (${O1.preheat} minuti invece di ${O0.preheat}) e tempi di cottura: il nuovo forno arriva a circa ${O1.maxT} °C.`);
+    if(cp.oven&&cp.oven!==keep.oven) t.push(`Cambiano accensione (${O1.preheat} minuti invece di ${O0.preheat}) e tempi di cottura: il nuovo forno arriva a circa ${O1.maxT} °C.`);
     else if(!O1.model) t.push(`Tempi e temperature tornano quelli generali per ${OVENS[keep.oven].name.toLowerCase()}.`);
     if((O0.maxT<350)!==(O1.maxT<350)&&P0.oil!==P1.oil) t.push(O1.maxT<350?`Nel forno di casa la cottura è più lunga: aggiungo un po' d'olio perché il cornicione non si secchi.`:`Con un forno così caldo l'olio non serve più e può bruciare: lo tolgo.`);
     return {t}; }
@@ -5358,10 +5610,23 @@ function explain(c,P0,P1,keep){
   if(c.k===`mixer`){ t.push(b?`L'impastatrice scalda l'impasto più delle mani, quindi ti chiedo acqua più fredda. Gli impasti molto idratati diventano più facili.`:`A mano l'impasto si scalda meno, quindi l'acqua può essere un po' più tiepida. Con impasti molto idratati servono le mani bagnate e qualche pausa.`); return {t}; }
   if(c.k===`reset`){ t.push(`Idratazione, sale, ${STYLES[state.style].bread?`grassi, zucchero`:`olio`} e peso tornano ai valori consigliati per lo stile${keep.over.yk!=null?`, e il lievito torna quello calcolato`:``}. Le tue note sui passaggi restano.`); return {t}; }
   const o=c.o, isB=!!STYLES[state.style].bun;
-  if(o===`tz`){ t.push(b?`Prima di impastare cuoci l'${num(tzPct(P1.hyd),2)}% della farina con ${TZ.ratio} volte il suo peso di ${isB?`latte`:`liquido`}, presi dal totale: un passaggio in più, un'ora prima. Le dosi totali e il lievito non cambiano.`:`Tutti gli ingredienti vanno insieme nella ciotola, senza il passaggio nel pentolino. Si inizia un'ora più tardi; la mollica viene un po' meno soffice e si indurisce prima.`); return {t,pc:b?TZ_INFO:null}; }
-  if(o===`egg`) t.push(up?`Più uova: panino più giallo, saporito e lucido, mollica più fine. L'impasto diventa più morbido: se serve, togli un po' di latte.`:`Meno uova: panino più chiaro e semplice. Se le togli tutte, aggiungi un po' di latte al loro posto.`);
-  if(o===`potato`) t.push(up?`Più patate: mollica più umida e cedevole, che resta morbida a lungo, come nei potato bun. L'impasto diventa più appiccicoso: meglio togliere un po' di latte.`:`Meno patate: panino più leggero e asciutto.`);
-  if(o===`hyd`&&isB){ t.push(up?`Più latte: impasto più morbido e panino più soffice, ma più appiccicoso da formare.`:`Meno latte: impasto più sodo e facile da formare, panino più compatto.`); return {t}; }
+  if(o===`liq`){
+    const L=BUN_LIQS[b]; t.push(L.desc);
+    if(keep.over.hyd==null&&P0.hyd!==P1.hyd) t.push(`I liquidi passano dal ${P0.hyd}% al ${P1.hyd}%: il latte intero è acqua solo all'88%, quindi la dose si adegua per mantenere la stessa consistenza dell'impasto.`);
+    if(b===`acqua`&&P1.potato>0&&P1.potKind!==`fiocchi`) t.push(`Con le patate lesse puoi usare la loro acqua di cottura, tenuta da parte prima di scolarle: l'amido tiene la mollica morbida.`);
+    if(b===`vegetale`) t.push(`Scegli soia (più struttura, ottima anche nel tangzhong) o avena tipo barista (più dolce, colora prima), sempre senza zucchero né aromi.`);
+    return {t,pc:L};
+  }
+  if(o===`potKind`){
+    const K=BUN_POTS[b]; t.push(K.desc);
+    t.push(b===`fiocchi`?`I fiocchi secchi assorbono molta acqua: al posto del ${num(P1.potato)}% di patate lesse uso il ${num(P1.potato*POT_FLAKES.solid,1)}% di fiocchi e aggiungo il ${num(P1.potato*POT_FLAKES.water,1)}% di liquidi. Il passaggio delle patate sparisce e inizi un'ora e mezza più tardi.`:`Torni alle patate lesse e schiacciate: si aggiunge il passaggio per lessarle e raffreddarle un'ora e mezza prima di impastare.`);
+    return {t,pc:K};
+  }
+  if(o===`sesame`){ t.push(b?`Aggiungi i semi di sesamo sulla superficie dopo la spennellata, premendoli appena così restano attaccati in cottura. Li aggiungo anche alla lista “Prima di partire”.`:`Lasci i panini lisci, senza sesamo, come nei potato roll e nello smash burger. Tolgo il sesamo dalla lista “Prima di partire”.`); return {t}; }
+  if(o===`tz`){ const lq=isB?bunLiqWords(P1).short:`liquido`; t.push(b?`Prima di impastare cuoci l'${num(tzPct(P1.potKind===`fiocchi`&&P1.potato>0?P1.hyd+P1.potato*POT_FLAKES.water:P1.hyd),2)}% della farina con ${TZ.ratio} volte il suo peso di ${lq}, presi dal totale: un passaggio in più, un'ora prima. Le dosi totali e il lievito non cambiano.`:`Tutti gli ingredienti vanno insieme nella ciotola, senza il passaggio nel pentolino. Si inizia un'ora più tardi; la mollica viene un po' meno soffice e si indurisce prima.`); return {t,pc:b?TZ_INFO:null}; }
+  if(o===`egg`) t.push(up?`Più uova: panino più giallo, saporito e lucido, mollica più fine. L'impasto diventa più morbido: se serve, togli un po' di liquidi.`:`Meno uova: panino più chiaro e semplice. Se le togli tutte, aggiungi un po' di liquidi al loro posto.`);
+  if(o===`potato`) t.push(up?`Più patate: mollica più umida e cedevole, che resta morbida a lungo, come nei potato roll. L'impasto diventa più appiccicoso: meglio togliere un po' di liquidi.`:`Meno patate: panino più leggero e asciutto.`);
+  if(o===`hyd`&&isB){ const lw=bunLiqWords(P1); t.push(up?`Più ${lw.short}: impasto più morbido e panino più soffice, ma più appiccicoso da formare.`:`Meno ${lw.short}: impasto più sodo e facile da formare, panino più compatto.`); return {t}; }
   if(o===`hyd`) t.push(up?`Più acqua: cornicione più arioso e morbido, ma l'impasto diventa più appiccicoso e difficile da stendere.`:`Meno acqua: impasto più facile da lavorare, ma pizza più compatta e asciutta.`);
   if(o===`salt`) t.push(up?`Più sale: più sapore e impasto più tenace, la lievitazione rallenta appena. Sopra il 3% la pizza sa troppo di sale.`:`Meno sale: lievitazione un po' più veloce, ma impasto meno tenace e sapore più piatto.`);
   const br=!!STYLES[state.style].bread;
@@ -5374,7 +5639,7 @@ function explain(c,P0,P1,keep){
 }
 function requestChange(c){
   const cpS=choicePatch(c,state);
-  const same=cpS?Object.keys(cpS).every(k=>(state[k]??null)===(cpS[k]??null)):c.k===`flourMix`?sameMix(mixParts(state.flourMix,catOf(state.style)),mixParts(c.v,catOf(state.style))):c.k===`batch`?state.batch[c.o]===c.v:c.k===`over`?(c.v==null?state.over[c.o]==null:state.over[c.o]===c.v):c.k===`reset`?!Object.keys(state.over).length:state[c.k]===c.v;
+  const same=cpS?Object.keys(cpS).every(k=>(state[k]??null)===(cpS[k]??null)):c.k===`flourMix`?sameMix(mixParts(state.flourMix,catOf(state.style)),mixParts(c.v,catOf(state.style))):c.k===`batch`?state.batch[c.o]===c.v:c.k===`over`?(c.v==null?state.over[c.o]==null:state.over[c.o]===c.v):c.k===`reset`?!Object.keys(state.over).some(k=>![`tz`,`liq`,`potKind`,`sesame`].includes(k)):state[c.k]===c.v;
   if(same) return;
   if(c.k===`plan`&&R&&!R.none&&R.pk===c.v){ state.plan=c.v; renderAll(); return; }
   const ask=[`batch`,`prefPct`,`prefTemp`,`prefHours`,`prefFridge`,`prefOut`,`prefAdd`,`prefKind`].includes(c.k)||c.k===`over`&&!c.soft||c.k===`reset`||ui.reviewed||!!state.link;
@@ -5386,7 +5651,10 @@ function requestChange(c){
   let title, from, to;
   if(c.k===`batch`){ title=`Aggiornare “${({flour:`Farina`,water:`Acqua`,yeast:`Lievito`,started:`Ora di preparazione`,cold:`Ore in frigo`})[c.o]}” del prefermento?`; from=c.o===`started`?(keep.batch.started?when(keep.batch.started):`non indicato`):num(keep.batch[c.o]); to=c.o===`started`?when(c.v):num(c.v); }
   else if(c.k===`over`&&c.o===`tz`){ title=c.v?`Vuoi fare il tangzhong?`:`Vuoi togliere il tangzhong?`; from=P0.tz?`con tangzhong`:`senza tangzhong`; to=P1.tz?`con tangzhong`:`senza tangzhong`; }
-  else if(c.k===`over`){ const L=overLbl(c.o,STYLES[state.style]); title=`Vuoi cambiare ${L[0]}?`; from=num(P0[c.o],2)+L[2]; to=num(P1[c.o],2)+L[2]; }
+  else if(c.k===`over`&&c.o===`liq`){ title=`Vuoi cambiare il liquido?`; from=BUN_LIQS[P0.liq].name; to=BUN_LIQS[P1.liq].name; }
+  else if(c.k===`over`&&c.o===`potKind`){ title=`Vuoi cambiare tipo di patate?`; from=BUN_POTS[P0.potKind].name; to=BUN_POTS[P1.potKind].name; }
+  else if(c.k===`over`&&c.o===`sesame`){ title=P1.sesame?`Vuoi aggiungere i semi di sesamo?`:`Vuoi togliere i semi di sesamo?`; from=P0.sesame?`con sesamo`:`lisci, senza sesamo`; to=P1.sesame?`con sesamo`:`lisci, senza sesamo`; }
+  else if(c.k===`over`){ const L=overLbl(c.o,STYLES[state.style],P1); title=`Vuoi cambiare ${L[0]}?`; from=num(P0[c.o],2)+L[2]; to=num(P1[c.o],2)+L[2]; }
   else if(c.k===`reset`){ title=`Tornare ai valori dello stile?`; }
   else if(c.k===`flourMix`){ const cat=catOf(state.style); title=keep.flour===`mix`?`Vuoi cambiare il mix di farine?`:`Vuoi usare questo mix di farine?`; from=keep.flour===`mix`?mixFlour(keep.flourMix,cat).label:flourLabel(keep); to=mixFlour(c.v,cat).label; }
   else if([`flour`,`flourProd`,`flourProt`].includes(c.k)){ title=`Vuoi cambiare la farina?`; from=flourLabel(keep); to=flourLabel({...keep,...choicePatch(c,keep)}); }
@@ -5401,12 +5669,14 @@ function requestChange(c){
     add(`Inizi`,when(before.pl.begin??before.pl.mixStart),when(after.pl.begin??after.pl.mixStart));
     add(`Ore in frigo`,fmtDur(before.pl.fridgeH),fmtDur(after.pl.fridgeH)); add(`Riposo finale fuori frigo`,fmtDur(before.pl.A),fmtDur(after.pl.A));
     const S1=STYLES[c.k===`style`?c.v:state.style], fat=overLbl(`oil`,S1)[1];
-    add(`Farina`,g(A.flour),g(B.flour)); add(S1.bun?`Latte`:`Acqua`,g(A.water)+(A.waterT==null?``:` a ${A.waterT} °C`),g(B.water)+(B.waterT==null?``:` a ${B.waterT} °C`)); add(`Sale`,g(A.salt),g(B.salt));
+    const liqLbl=S1.bun?(P0.liq===P1.liq?overLbl(`hyd`,S1,P1)[1]:`Liquidi`):`Acqua`;
+    add(`Farina`,g(A.flour),g(B.flour)); add(liqLbl,g(A.water)+(A.waterT==null?``:` a ${A.waterT} °C`),g(B.water)+(B.waterT==null?``:` a ${B.waterT} °C`)); add(`Sale`,g(A.salt),g(B.salt));
     add(state.yeast===`secco`&&c.k!==`yeast`?`Lievito secco`:`Lievito`,gy(A.yeast),gy(B.yeast)); add(fat,g(A.oil),g(B.oil));
     if(A.egg||B.egg) add(`Uova`,g(A.egg),g(B.egg));
     if(A.potato||B.potato) add(`Patate lesse`,g(A.potato),g(B.potato));
+    if(A.flakes||B.flakes) add(`Fiocchi di patate`,g(A.flakes),g(B.flakes));
     if(A.sugar||B.sugar) add(`Zucchero`,g(A.sugar),g(B.sugar));
-    if(A.tz||B.tz) add(`Tangzhong`,A.tz?`${g(A.tz.flour)} di farina e ${g(A.tz.liquid)} di ${S1.bun?`latte`:`liquido`}`:`no`,B.tz?`${g(B.tz.flour)} di farina e ${g(B.tz.liquid)} di ${S1.bun?`latte`:`liquido`}`:`no`);
+    if(A.tz||B.tz) add(`Tangzhong`,A.tz?`${g(A.tz.flour)} di farina e ${g(A.tz.liquid)} di ${P0.S.bun?bunLiqWords(P0).short:`liquido`}`:`no`,B.tz?`${g(B.tz.flour)} di farina e ${g(B.tz.liquid)} di ${S1.bun?bunLiqWords(P1).short:`liquido`}`:`no`);
     if(A.pref&&B.pref){
       add(`Farina nel prefermento`,g(A.pref.flour),g(B.pref.flour));
       add(`Lievito al rimpasto`,A.final.yeast>0?gy(A.final.yeast):`nessuno`,B.final.yeast>0?gy(B.final.yeast):`nessuno`);
@@ -5472,6 +5742,9 @@ document.addEventListener(`click`,e=>{
   const gl=e.target.closest(`[data-goal]`); if(gl&&gl.closest(`#page`)){ ui.flourGoal=ui.flourGoal===gl.dataset.goal?null:gl.dataset.goal; const b=$(`#goalbox`); if(b) b.innerHTML=goalBoxHtml(); return; }
   const gu=e.target.closest(`[data-goal-use]`); if(gu&&gu.closest(`#page`)){ const c=flourAdvice(state,ui.flourGoal)[Number(gu.dataset.goalUse)]; if(c) requestChange(c.k===`mix`?{k:`flourMix`,v:c.parts}:{k:`flour`,v:c.k}); return; }
   const hy=e.target.closest(`[data-hyd]`); if(hy&&hy.closest(`#page`)){ const h=Number(hy.dataset.hyd); requestChange({k:`over`,o:`hyd`,v:h===hydRec(state)?null:h,soft:true}); return; }
+  const bl=e.target.closest(`[data-bun-liq]`); if(bl&&bl.closest(`#page`)){ const v=bl.dataset.bunLiq, def=STYLES[state.style].liq||`latte`; requestChange({k:`over`,o:`liq`,v:v===def?null:v,soft:true}); return; }
+  const bp=e.target.closest(`[data-bun-pot]`); if(bp&&bp.closest(`#page`)){ const v=bp.dataset.bunPot; requestChange({k:`over`,o:`potKind`,v:v===`lesse`?null:v,soft:true}); return; }
+  const bs=e.target.closest(`[data-bun-sesame]`); if(bs&&bs.closest(`#page`)){ const on=bs.dataset.bunSesame===`true`, def=!!STYLES[state.style].sesame; requestChange({k:`over`,o:`sesame`,v:on===def?null:on,soft:true}); return; }
   // farina per marca, proteine del pacco, quantità dalla farina
   const fp=e.target.closest(`[data-fprod]`); if(fp&&fp.closest(`#page`)){ requestChange({k:`flourProd`,v:fp.dataset.fprod}); return; }
   if(e.target.id===`fprot-ok`){ const v=Number(String($(`#fprot`).value).replace(`,`,`.`)); if(v>=PROT_MIN&&v<=PROT_MAX) requestChange({k:`flourProt`,v:Math.round(v*10)/10}); else $(`#fprot-say`).textContent=protSay(v); return; }
@@ -5615,8 +5888,11 @@ function diffCfg(a,b){
   if(a.flour===`mix`&&b.flour===`mix`&&!sameMix(mixCfg(a),mixCfg(b))) out.push(`Mix di farine: ${mixFlour(a.flourMix,catOf(a.style)).label} → ${mixFlour(b.flourMix,catOf(b.style)).label}`);
   const pa=params(a), pb=params(b);
   if(pa.tz!==pb.tz) out.push(`Tangzhong: ${pa.tz?`sì`:`no`} → ${pb.tz?`sì`:`no`}`);
+  if(pa.liq&&pb.liq&&pa.liq!==pb.liq) out.push(`Liquidi: ${BUN_LIQS[pa.liq].name} → ${BUN_LIQS[pb.liq].name}`);
+  if(pa.potKind&&pb.potKind&&pa.potKind!==pb.potKind) out.push(`Patate: ${BUN_POTS[pa.potKind].short} → ${BUN_POTS[pb.potKind].short}`);
+  if(pa.S.bun&&pb.S.bun&&pa.sesame!==pb.sesame) out.push(`Sesamo: ${pa.sesame?`sì`:`no`} → ${pb.sesame?`sì`:`no`}`);
   if(pa.yk!==pb.yk) out.push(`Lievito rispetto al calcolo: ${ykLbl(pa.yk)} → ${ykLbl(pb.yk)}`);
-  [`hyd`,`egg`,`potato`,`salt`,`oil`,`sugar`,`ball`,`gcm2`].map(k=>[k,...overLbl(k,pb.S).slice(1)]).forEach(([k,l,u])=>{ if(pa[k]!==pb[k]&&pa[k]!=null&&pb[k]!=null) out.push(`${l}: ${num(pa[k],2)}${u} → ${num(pb[k],2)}${u}`); });
+  [`hyd`,`egg`,`potato`,`salt`,`oil`,`sugar`,`ball`,`gcm2`].map(k=>[k,...overLbl(k,pb.S,pb).slice(1)]).forEach(([k,l,u])=>{ if(pa[k]!==pb[k]&&pa[k]!=null&&pb[k]!=null) out.push(`${l}: ${num(pa[k],2)}${u} → ${num(pb[k],2)}${u}`); });
   const keys=new Set([...Object.keys(a.notes||{}),...Object.keys(b.notes||{})]);
   keys.forEach(k=>{ const x=(a.notes||{})[k], y=(b.notes||{})[k]; const n=STEP_NAMES[k]||k; if(!x&&y) out.push(`Nota aggiunta su “${n}”`); else if(x&&!y) out.push(`Nota tolta da “${n}”`); else if(x!==y) out.push(`Nota modificata su “${n}”`); });
   return out;
@@ -5715,14 +5991,19 @@ document.addEventListener(`visibilitychange`,()=>{
    Un ritardo si propaga ai passaggi successivi; il frigo lungo ne assorbe una parte (fino al 25%,
    restando almeno 8 ore), così l'ora di cena non cambia. I ritardi non anticipano mai il piano;
    solo le risposte ai controlli sull'impasto (più sotto) possono farlo, e sempre chiedendo. */
-const COOK_KEY=`lievita.cook`, LATE_GRACE=5*MIN, ABSORB=TL.absorb, START_ACT=[`frigo`,`frigobreve`,`appretto`,`preriscaldo`];
+const COOK_KEY=`lievita.cook`, LATE_GRACE=5*MIN, ABSORB=TL.absorb, START_ACT=[`infrigo`,`infrigobreve`,`fuorifrigo`,`preriscaldo`,`bigainfrigo`,`bigafuori`];
 function absorbCap(s){ const d=s.end-s.start; return tlFridge(s)&&d>8*H?Math.max(0,Math.min(.25*d,d-8*H,d-(s.fmin||0))):0; }
 function pushDelay(os,oe,j,r){ tlPush({steps:cook.steps,os,oe},j,r); }
 /* ritardo che si accumula restando sul passaggio i adesso */
 function delayAt(i,os,oe,now){
   const s=cook.steps[i]; if(!s||cook.done[i]) return null;
+  // il condimento si prepara in parallelo durante l'appretto: non ritarda il piano finché non sconfina nel passaggio successivo
+  if(s.key===`condimento`){
+    const nx=cook.steps[i+1]; if(!nx) return null;
+    const r=now-(nx.start+os[i+1]); return r>0?{j:i+1,r}:null;
+  }
   if(s.hands){
-    // per frigo, appretto e forno conta quando inizi (10 min di margine); per gli altri quando finisci
+    // per le azioni brevi che avviano un'attesa (mettere/togliere dal frigo, accendere il forno) conta quando inizi (10 min di margine)
     const st=s.start+os[i], a=cook.arr[i], self=a?Math.max(0,a-st):0;
     const r=Math.max(self, now-(START_ACT.includes(s.key)?st+10*MIN:s.end+oe[i]));
     return r>0?{j:i+1,r,self}:null;
@@ -5909,19 +6190,20 @@ function planGates(steps,pl){
   if(pun>=0){
     rise=pun+1; while(rise<steps.length&&(/^pieghe/.test(steps[rise].key)||steps[rise].start<steps[pun].end-MIN)) rise++;
     if(rise<steps.length){
-      // pane formato che passa la notte in frigo: il frigo lungo viene dopo la formatura
-      const nx=steps[rise+1], shaped=steps[rise].key===`formatura`&&!!nx&&nx.key===`frigobreve`&&nx.end-nx.start>TL.minFridge;
+      // pane formato che passa la notte in frigo: il frigo lungo viene dopo la formatura (con infrigobreve prima di frigobreve)
+      const nx=steps[rise+1], fbn=nx&&nx.key===`infrigobreve`?steps[rise+2]:nx;
+      const shaped=steps[rise].key===`formatura`&&!!fbn&&fbn.key===`frigobreve`&&fbn.end-fbn.start>TL.minFridge;
       add(rise,`before`,`rise`,{p:pun,a:app>rise?app:-1,fridgeAfter:fr>=rise||shaped,shaped});
     } else rise=-1;
   }
   if(fr>=0&&fr+1<steps.length&&fr+1!==rise&&app>fr) add(fr+1,`before`,`frigo`,{f:fr,a:app});
   // appretto: prima di accendere il forno; con il forno a legna, che si scalda per due ore, anche prima di stendere.
   // Se il fuoco si accende prima dell'appretto o appena cominciato (forno a legna con i bun, o con la pizza a 26 °C),
-  // a quell'ora l'impasto non dice ancora niente: resta solo il controllo prima di stendere o infornare.
+  // a quell'ora l'impasto non dice ancora niente: resta solo il controllo prima di stendere o di spennellare.
   // pane con il frigo breve dopo l'appretto: la prova del dito si fa prima di metterlo in frigo.
   // Dopo, freddo e sodo, l'impronta risale piano anche se è pronto: un secondo controllo ingannerebbe
-  const fb=first(`frigobreve`);
-  if(app>=0&&fb>app) add(fb,`before`,`proof`,{a:app,s:fb,oven:false,chill:true});
+  const fb=first(`infrigobreve`), fbw=first(`frigobreve`), fbGate=fb>=0?fb:fbw;
+  if(app>=0&&fbGate>app) add(fbGate,`before`,`proof`,{a:app,s:fbGate,f:fbw,oven:false,chill:true});
   else if(app>=0&&pre>=0){
     const st=steps.findIndex((s,m)=>m>Math.max(pre,app)&&(s.key===`stesura`||s.key===`incisione`));
     if(st>0){
@@ -6054,7 +6336,7 @@ const CHECKS={
   rise:{
     title:()=>`Quanto è cresciuto l'impasto?`,
     lead:c=>{
-      const k=cook.steps[c.i].key, next=k===`frigo`?`metterlo in frigo`:k===`formatura`?(c.W.cat===`bun`?`formare i panini`:`formare il pane`):c.teglia?`formare la palla`:`fare i panetti`;
+      const k=cook.steps[c.i].key, next=k===`frigo`||k===`infrigo`?`metterlo in frigo`:k===`formatura`?(c.W.cat===`bun`?`formare i panini`:`formare il pane`):c.teglia?`formare la palla`:`fare i panetti`;
       return `<p>Prima di ${next}, confronta il volume con quello di partenza.${c.target>.5?` Alla fine della prima lievitazione deve essere <b>quasi raddoppiato</b>, gonfio e con qualche bolla in superficie.`:c.def.shaped?` Qui deve essere <b>cresciuto di circa metà</b>, morbido e con qualche bolla: finirà di crescere in frigo, già formato.`:c.def.fridgeAfter?` Qui deve solo <b>iniziare a gonfiarsi</b>: il grosso della lievitazione lo farà in frigo.`:` Qui deve essere <b>appena gonfio</b>, con qualche bollicina: la crescita vera la fanno ${c.W.them}.`}</p><p>Con un contenitore trasparente e il livello segnato è facile; se no, confronta con il ricordo dell'impasto appena fatto.</p>`;
     },
     why:c=>[`Perché conta`,`<p>Il lievito si nutre degli zuccheri della farina e produce gas e aromi. Il volume ti dice quanto ha lavorato davvero, meglio dell'orologio: la temperatura della cucina, quella dell'acqua o una pesata un po' diversa cambiano i tempi.</p><p>Se vai avanti troppo presto l'impasto è ancora “giovane”: ${c.W.cat===`pizza`?`i panetti saranno duri da stendere e la pizza bassa e poco saporita`:`il pane resterà basso, con la mollica fitta`}. Se aspetti troppo, la maglia glutinica si stanca e il gas scappa: l'impasto si affloscia, si attacca e sa di alcol.</p>`],
@@ -6074,7 +6356,7 @@ const CHECKS={
         if(def.fridgeAfter){
           const early=tlS(T,c.i)-now; if(early>5*MIN) tlPull(T,c.i,early,false);
           const r=ckRetime(c,def.a,v.kf);
-          html=`<p>Sta lievitando più in fretta del previsto: ${cook.steps[c.i].key===`frigo`?`mettilo in frigo adesso`:`vai avanti adesso`}, il freddo lo frena.</p>${r.fridge>0?`<p>Fuori dal frigo gli servirà meno tempo: ${W.lo==`li`?`li terrai`:`lo terrai`} al freddo <b>${fmtDur(r.fridge/H)}</b> in più e ${W.dinner} ${W.dinner===`la cena`?`resta`:W.pl?`restano`:`resta`} alla stessa ora.</p>`:``}${nextTimeFast()}`;
+          html=`<p>Sta lievitando più in fretta del previsto: ${cook.steps[c.i].key===`frigo`||cook.steps[c.i].key===`infrigo`?`mettilo in frigo adesso`:`vai avanti adesso`}, il freddo lo frena.</p>${r.fridge>0?`<p>Fuori dal frigo gli servirà meno tempo: ${W.lo==`li`?`li terrai`:`lo terrai`} al freddo <b>${fmtDur(r.fridge/H)}</b> in più e ${W.dinner} ${W.dinner===`la cena`?`resta`:W.pl?`restano`:`resta`} alla stessa ora.</p>`:``}${nextTimeFast()}`;
         } else {
           const r=ckRetime(c,def.a,v.kf,true,!!c.x.alt);
           html=`<p>È più avanti del previsto: vai avanti adesso, senza aspettare.</p>${r.slow>0?`<p>${ckSlowNote(c,def.a,r.slow)}</p>`:``}${r.early>0?`<p>Ho accorciato la seconda lievitazione e anticipato ${W.dinner}.</p>`:``}${nextTimeFast()}`;
@@ -6106,7 +6388,7 @@ const CHECKS={
   },
   proof:{
     title:c=>c.def.chill?(c.W.pl?`${c.W.They} sono pronti per il frigo?`:`${c.W.They} è pronto per il frigo?`):c.W.pl?`${c.W.They} sono pronti per il forno?`:`${c.W.They} è pronto per il forno?`,
-    lead:c=>`<p>${c.def.chill?`Prima di metterlo in frigo`:c.def.oven?`Prima di accendere il forno`:`Prima di ${c.W.cat===`pizza`?`stendere`:`infornare`}`}, fai la <b>prova del dito</b>: infarina un dito e premi piano sul fianco dell'impasto, per circa un centimetro. Poi guarda come risale l'impronta.</p>${STYLES[state.style]&&STYLES[state.style].shape===`stampo`?`<p>Nello stampo guarda anche la cupola: è pronto quando supera il bordo di 1–2 cm.</p>`:``}${c.def.oven?`<p>Il forno impiega circa ${fmtDur((cook.steps[c.i].end-cook.steps[c.i].start)/H)} a scaldarsi: nel frattempo ${c.W.them} ${c.W.pl?`continuano`:`continua`} a lievitare.</p>`:``}`,
+    lead:c=>`<p>${c.def.chill?`Prima di metterlo in frigo`:c.def.oven?`Prima di accendere il forno`:`Prima di ${c.W.cat===`pizza`?`stendere`:`infornare`}`}, fai la <b>prova del dito</b>: infarina un dito e premi piano sul fianco dell'impasto, per circa un centimetro. Poi guarda come risale l'impronta.</p>${STYLES[state.style]&&STYLES[state.style].shape===`stampo`?`<p>Nello stampo guarda anche la cupola: è pronto quando supera il bordo di 1–2 cm.</p>`:``}${c.def.oven?`<p>Il forno impiega circa ${fmtDur((cook.steps[c.i].dur||(cook.steps[c.i].end-cook.steps[c.i].start))/H)} a scaldarsi: nel frattempo ${c.W.them} ${c.W.pl?`continuano`:`continua`} a lievitare.</p>`:``}`,
     why:c=>[`Come leggere la prova del dito`,`<p>Il dito schiaccia le bollicine di gas. Se l'impasto è ancora giovane, la maglia glutinica è tesa e l'impronta sparisce subito, come su una palla di gomma. Quando è pronto la maglia è rilassata ma tiene ancora: l'impronta risale piano e resta appena visibile. Se è andato oltre, la maglia non ha più forza e il buco resta: il gas sta scappando.</p><p>In forno un impasto giovane si strappa e resta compatto; uno andato oltre si sgonfia e resta piatto${c.W.cat===`pizza`?`, e si attacca alla pala`:``}.</p>`],
     opts:c=>{ const P=c.W.pl, a=(s,p)=>P?p:s; return [
       {id:`fermo`,label:a(`Piccolo e sodo, quasi come all'inizio`,`Piccoli e sodi, quasi come all'inizio`),sub:`L'impronta sparisce subito`,art:pokeSvg(0)},
@@ -6127,7 +6409,7 @@ const CHECKS={
         if(v.v===`ok`) return {head:`Perfetto`,html:`<p>${W.pl?`Sono pronti`:`È pronto`}: ${C} in frigo come indicato qui sotto.</p>`};
         if(v.v===`slow`){ const t=now+v.wait*H; return {wait:v.wait,tone:`warn`,head:`Serve ancora un po' di tempo`,html:`<p>${W.They} ${W.pl?`hanno`:`ha`} bisogno di circa <b>${fmtDur(v.wait)}</b> in più a temperatura di casa: ricontrolliamo alle <b>${hm(t)}</b>, poi ${W.pl?`li metti`:`lo metti`} in frigo. Gli orari successivi si spostano di conseguenza.</p>${PROOF_P[c.opt]<=.3?warmTip(W.lo):``}`}; }
         // avanti o andato oltre: in frigo subito, il freddo lo frena. Il frigo dura di più e l'orario non cambia
-        if(early>0) tlStartNow(T,c.i,c.i,now);
+        if(early>0) tlStartNow(T,c.i,def.f>=0?def.f:c.i,now);
         return {tone:`warn`,head:v.v===`over`?(W.pl?`Sono andati un po' oltre`:`È andato un po' oltre`):(W.pl?`Sono più avanti del previsto`:`È più avanti del previsto`),html:`<p>${C[0].toUpperCase()+C.slice(1)} in frigo <b>adesso</b>, senza aspettare: il freddo ${W.lo} frena${early>5*MIN?` e ${W.pl?`ci restano`:`ci resta`} un po' di più, fino all'ora prevista`:``}.</p>${v.v===`over`?`<p>Maneggia${W.lo} con delicatezza: quando inforni, incidi poco profondo, o non incidere affatto.</p>`:``}`};
       }
       if(v.v===`ok`) return {head:v.gaveUp?`Andiamo avanti`:`Perfetto`,html:v.gaveUp?`<p>Dopo tre attese conviene procedere: in forno ${W.them} ${W.pl?`si gonfieranno`:`si gonfierà`} ancora un po'.</p>`:def.oven?`<p>Accendi il forno ${early>10*MIN?`alle <b>${hm(at)}</b>`:`adesso`}: mentre si scalda ${W.them} ${W.pl?`finiscono`:`finisce`} di lievitare.</p>`:`<p>${W.pl?`Sono pronti`:`È pronto`}: puoi procedere.</p>`};
@@ -6382,7 +6664,7 @@ function faultCtx(){
   return {cat:catOf(state.style),style:state.style,oven:state.oven,home:state.oven.startsWith(`casa`),teglia:!!P.S.teglia,romana:state.style===`romana`,shape:P.S.shape||null,
     steam:!!P.S.steam,soft:!!P.S.soft,electric:state.oven===`fornetto`||hotElectric(m),sep:!!(m&&m.sep),
     set:catOf(state.style)===`pizza`?setOf(state.style,m):null,real:!!(m&&m.real),maxT:m?m.maxT:null,
-    direct:!pl.pref,pk:R&&R.pk,hyd:P.hyd,maxHyd:P.S.bun?80:P.F.maxHyd,oil:P.oil,tz:P.tz,tzOk:tzAllowed(P.S),level:P.F.level,
+    direct:!pl.pref&&!(R&&R.pk===`mid`),pk:R&&R.pk,hyd:P.hyd,maxHyd:P.S.bun?80:P.F.maxHyd,oil:P.oil,tz:P.tz,tzOk:tzAllowed(P.S),level:P.F.level,
     room:state.room,fridge:state.fridge,fridgeH:pl.fridgeH||0,yk:P.yk,checks:cookChecks(),steps:(R&&R.steps||[]).map(s=>s.key)};
 }
 /* le note vanno solo su passaggi che esistono in questo piano */

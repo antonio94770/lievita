@@ -164,11 +164,12 @@ test(`panetti pronti e cena lontana: in frigo adesso, poi fuori a finire`, () =>
   const R = plan(a, now + 6 * H);
   assert.equal(R.pk, `mid`, R.reason);
   assert.equal(R.pl.mid.hold, true);
+  const frIn = R.steps.find(s => s.key === `infrigo` && !s.past);
   const fr = R.steps.find(s => s.key === `frigo` && !s.past);
-  assert.ok(fr, `c'è il frigo per aspettare`);
-  assert.equal(fr.title, `Metti i panetti in frigo`);
-  assert.ok(fr.hands);
-  assert.ok(fr.start - now < 20 * MIN, `subito`);
+  assert.ok(frIn && fr, `c'è l'azione e il frigo per aspettare`);
+  assert.equal(frIn.title, `Metti i panetti in frigo`);
+  assert.ok(frIn.hands && !fr.hands);
+  assert.ok(frIn.start - now < 20 * MIN, `subito`);
   assert.match(a.run(`midAdviceHtml(R.pl,R.steps,false)`), /in frigo adesso/);
   // con la cena vicina invece si accende il forno
   const R2 = plan(a, mid(a).range.earliest);

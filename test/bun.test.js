@@ -35,7 +35,7 @@ function app() {
   const run = code => vm.runInContext(code, ctx);
   return { run, element };
 }
-const BUNS = [`bun`, `smash`, `brioche`, `bun_olio`];
+const BUNS = [`bun`, `potato_roll`, `smash`, `brioche`, `bun_olio`];
 // panini pronti a 5 giorni da adesso alle 13: lontano dalla notte e sempre raggiungibile
 function bun(a, style, extra = ``) {
   a.run(`state.style='contemporanea'; state.flour='media'; state.oven='casa_acciaio'; state.over={}; state.plan=null; state.prepMode='plan'; state.n=4;
@@ -74,8 +74,8 @@ test(`bun: ogni tipo, in giornata e con una notte in frigo, a 16, 20 e 26 °C, c
     const { pl, I, steps, P } = r;
     assert.ok(pl.bread && pl.bun, tag);
     assert.equal(P.tz, tz, tag);
-    // bilancio: farina, latte, uova, patate, grassi, zucchero, sale e lievito fanno il totale
-    assert.ok(Math.abs(I.flour + I.water + I.egg + I.potato + I.salt + I.oil + I.sugar + I.yeast - I.total) < 1e-8, tag);
+    // bilancio: farina, liquidi, uova, patate/fiocchi, grassi, zucchero, sale e lievito fanno il totale
+    assert.ok(Math.abs(I.flour + I.water + I.egg + I.potato + (I.flakes || 0) + I.salt + I.oil + I.sugar + I.yeast - I.total) < 1e-8, tag);
     assert.ok(I.ypct >= 0.02 && I.ypct <= 4 + 1e-9, `${tag}: ${I.ypct}`);
     assert.ok(I.waterT >= 4 && I.waterT <= 35, `${tag}: ${I.waterT}`);
     // orari: dall'ora dei panini pronti all'indietro
@@ -319,7 +319,7 @@ test(`bun: lievito difficile da pesare, sciolto nel latte libero`, () => {
     // poco lievito: c'è il consiglio, tranne quando nemmeno 1 g in 10 g di latte sta nel latte libero (un solo panino)
     const small = (y === `secco` ? I.yeast < 0.7 : I.yeast < 2) && Math.round(10 * I.yeast) <= milk0 * .9;
     if ((y === `secco` ? I.yeast < 0.7 : I.yeast < 2) && !small) assert.ok(n <= 2, `${tag}: senza consiglio`);
-    const m = body.match(/Sciogli (\d+) g di lievito in (\d+) g di latte e usa <b>(\d+) g<\/b>/);
+    const m = body.match(/Sciogli (\d+) g di lievito in (\d+) g (?:di latte|di liquido|d'acqua|di bevanda vegetale) e usa <b>(\d+) g<\/b>/);
     assert.equal(!!m, small, tag);
     if (!m) continue;
     seen++;
@@ -390,4 +390,169 @@ test(`bun: la finestra di conferma parla di latte e burro e mostra uova, patate,
   assert.ok(r[0].pc && r[1].pc);
   assert.doesNotMatch(r[0].t.join(` `), /pizza|abbasso l'idratazione/);
   assert.deepEqual(r[1].pc, a.run(`INFO.bunPlan.h24`));
+});
+
+test(`potato roll: ricetta stile americano, acqua di cottura delle patate e variante fiocchi`, () => {
+  const a = app();
+  const r = bun(a, `potato_roll`, `state.room=20; state.plan='giornata';`);
+  const { P, I, pl, steps } = r;
+  assert.equal(P.liq, `misto`);
+  assert.equal(P.potKind, `lesse`);
+  assert.equal(P.potato, 30);
+  assert.equal(P.hyd, 40);
+  assert.equal(P.tz, false);
+  assert.equal(pl.bk.T1, 180);
+  assert.equal(I.piece, 95);
+  assert.equal(I.milk + I.aqua, I.water);
+  assert.ok(I.milk > 0 && I.aqua > 0 && I.potato > 0 && I.flakes === 0);
+  // il passaggio delle patate chiede di tenere da parte l'acqua di cottura
+  const pt = steps.find(s => s.key === `patate`);
+  assert.ok(pt);
+  assert.match(pt.body, /acqua di cottura/);
+  assert.equal(pl.begin, pl.mixStart - 1.5 * H);
+  // la formatura spiega anche l'opzione fianchi vicini stile Martin's
+  assert.match(steps.find(s => s.key === `formatura`).body, /Martin's/);
+  // tabella ingredienti: latte intero + acqua di cottura
+  a.run(`ui.page=LAST; renderAll();`);
+  const out = a.element(`#out`).innerHTML;
+  assert.match(out, /Latte e acqua \(50\/50\)/);
+  assert.match(out, /di cui latte intero/);
+  assert.match(out, /di cui acqua di cottura delle patate/);
+  // variante fiocchi di patate: niente bollitura (si parte più tardi), stesso peso di farina, dosi di liquidi aumentate
+  const fl = bun(a, `potato_roll`, `state.room=20; state.plan='giornata'; state.over.potKind='fiocchi';`);
+  assert.equal(fl.P.potKind, `fiocchi`);
+  assert.equal(fl.I.potato, 0);
+  assert.ok(fl.I.flakes > 0);
+  assert.equal(fl.I.flour, I.flour);
+  assert.ok(fl.I.water > I.water);
+  assert.ok(!fl.steps.some(s => s.key === `patate`));
+  assert.equal(fl.pl.begin, fl.steps.find(s => s.key === `pesata`).start);
+  assert.match(fl.steps.find(s => s.key === `pesata`).body, /fiocchi di patate/);
+  assert.ok(fl.W.some(w => /fiocchi di patate/.test(w.t)));
+  assert.ok(a.run(`readyList(R).buy`).some(x => x.id === `fiocchi`));
+  assert.ok(!a.run(`readyList(R).buy`).some(x => x.id === `patate`));
+  // anche con i fiocchi il bilancio torna
+  assert.ok(Math.abs(fl.I.flour + fl.I.water + fl.I.egg + fl.I.potato + fl.I.flakes + fl.I.salt + fl.I.oil + fl.I.sugar + fl.I.yeast - fl.I.total) < 1e-8);
+});
+
+test(`bun: varianti di liquido (latte, 50/50, solo acqua, bevanda vegetale) regolano dosi, testi, spennellatura e frigo`, () => {
+  const a = app();
+  const hydByLiq = {};
+  for (const liq of [`latte`, `misto`, `acqua`, `vegetale`]) {
+    for (const style of BUNS) for (const tz of [false, true]) {
+      const r = bun(a, style, `state.room=20; state.plan='giornata'; state.over.liq='${liq}'; state.over.tz=${tz};`);
+      const { P, I, steps } = r;
+      const tag = `${style} ${liq} tz=${tz}`;
+      assert.equal(P.liq, liq, tag);
+      assert.equal(I.milk + I.aqua + I.veg, I.water, tag);
+      assert.ok(Math.abs(I.flour + I.water + I.egg + I.potato + I.flakes + I.salt + I.oil + I.sugar + I.yeast - I.total) < 1e-8, tag);
+      if (tz) {
+        assert.equal(I.tz.milk + I.tz.aqua + I.tz.veg, I.tz.liquid, tag);
+        assert.ok(I.tz.milk <= I.milk && I.tz.aqua <= I.aqua && I.tz.veg <= I.veg, tag);
+        assert.ok(I.water - I.tz.liquid >= I.water * .25 - 1e-9, tag);
+      }
+      // niente "latte" nascosto nei passaggi quando si sceglie solo acqua o bevanda vegetale
+      if (liq === `acqua` || liq === `vegetale`) {
+        assert.equal(I.milk, 0, tag);
+        assert.doesNotMatch(steps.find(s => s.key === `incisione`).body, /latte/i, tag);
+        assert.doesNotMatch(steps.find(s => s.key === `pesata`).body, /latte/i, tag);
+        assert.doesNotMatch(steps.find(s => s.key === `impasto`).body, /latte/i, tag);
+        const buyNames = a.run(`readyList(R).buy.map(x=>x.name)`).join(` | `);
+        assert.doesNotMatch(buyNames, /\bLatte\b/, tag);
+      }
+      if (style === `bun` && !tz) hydByLiq[liq] = P.hyd;
+    }
+  }
+  // il latte è acqua solo all'88%: passando a misto/vegetale/acqua il peso scende per la stessa consistenza
+  assert.equal(hydByLiq.latte, 60);
+  assert.ok(hydByLiq.misto < hydByLiq.latte && hydByLiq.acqua < hydByLiq.misto);
+  assert.ok(hydByLiq.vegetale < hydByLiq.latte && hydByLiq.vegetale > hydByLiq.acqua);
+  // se l'utente personalizza l'idratazione, la sua scelta vince
+  const custom = bun(a, `bun`, `state.over={liq:'acqua',hyd:58};`);
+  assert.equal(custom.P.hyd, 58);
+  // frigo a 10 °C: bun con solo acqua ha ancora uova e burro (motivo preciso, senza "latte"); bun_olio con sola acqua non ha latticini né uova
+  const ba = bun(a, `bun`, `state.fridge=10; state.plan='h24'; state.over={liq:'acqua'};`);
+  assert.equal(ba.plans.h24.ok, false);
+  assert.match(ba.plans.h24.reason, /uova e burro/);
+  assert.doesNotMatch(ba.plans.h24.reason, /latte/);
+  const oa = bun(a, `bun_olio`, `state.fridge=10; state.plan='h24'; state.over={liq:'acqua'};`);
+  assert.equal(oa.plans.h24.ok, true);
+});
+
+test(`bun: scelta e confronto varianti nelle pagine Cosa e Ingredienti, conferma, reset e differenze`, () => {
+  const a = app();
+  // pagina Cosa: Potato roll presente, selettore liquidi e sesamo direttamente nella scelta, più tabella confronto
+  bun(a, `potato_roll`, `state.room=20;`);
+  a.run(`ui.page=PG.cosa; renderAll();`);
+  const p0 = a.element(`#page`).innerHTML;
+  assert.match(p0, /data-val="potato_roll"/);
+  assert.match(p0, /Che liquido usi\?/);
+  for (const k of [`latte`, `misto`, `acqua`, `vegetale`]) assert.match(p0, new RegExp(`data-bun-liq="${k}"`));
+  assert.match(p0, /Vuoi i semi di sesamo sopra\?/);
+  assert.match(p0, /data-bun-sesame="true"/);
+  assert.match(p0, /data-bun-sesame="false"/);
+  assert.match(p0, /Non vuoi usare il latte al 100%/);
+  assert.match(p0, /Bevanda vegetale/);
+  // sesamo: potato_roll parte liscio (niente sesamo nella spesa né nei passaggi); attivandolo compare ovunque
+  assert.equal(a.run(`R.P.sesame`), false);
+  assert.ok(!a.run(`readyList(R).buy`).some(x => x.id === `sesamo`));
+  assert.match(a.run(`R.steps.find(s=>s.key==='incisione').body`), /Lasciali lisci, senza sesamo/);
+  a.run(`requestChange({k:'over',o:'sesame',v:true,soft:true}); R=compute();`);
+  assert.equal(a.run(`R.P.sesame`), true);
+  assert.ok(a.run(`readyList(R).buy`).some(x => x.id === `sesamo`));
+  assert.match(a.run(`R.steps.find(s=>s.key==='incisione').body`), /Spargi i semi di sesamo/);
+  assert.ok(a.run(`ART.bun('potato_roll',true)`).includes(`<ellipse`));
+  assert.ok(!a.run(`ART.bun('potato_roll',false)`).includes(`<ellipse`));
+  // pagina Ingredienti: selettore liquidi + selettore patate (lesse vs fiocchi) per potato_roll
+  a.run(`ui.page=PG.ingr; renderAll();`);
+  const p5 = a.element(`#page`).innerHTML;
+  assert.match(p5, /Che liquido usi\?/);
+  for (const k of [`latte`, `misto`, `acqua`, `vegetale`]) assert.match(p5, new RegExp(`data-bun-liq="${k}"`));
+  assert.match(p5, /Patate fresche o fiocchi di patate\?/);
+  assert.match(p5, /data-bun-pot="fiocchi"/);
+  assert.ok(!/undefined|NaN/.test(p5.replace(/data-[a-z-]+="[^"]*"/g, ``)));
+  // su bun senza patate il selettore patate non compare, ma i liquidi sì
+  bun(a, `bun`, `state.room=20;`);
+  a.run(`ui.page=PG.ingr; renderAll();`);
+  const p5b = a.element(`#page`).innerHTML;
+  assert.match(p5b, /Che liquido usi\?/);
+  assert.doesNotMatch(p5b, /data-bun-pot=/);
+  // su bun_olio i liquidi senza lattosio mostrano il tag 100% vegetale
+  bun(a, `bun_olio`, `state.room=20;`);
+  a.run(`ui.page=PG.ingr; renderAll();`);
+  assert.match(a.element(`#page`).innerHTML, /100% vegetale/);
+  // prima di vedere il piano, cambiare liquido con soft:true applica subito; dopo il piano apre la conferma con spiegazione
+  bun(a, `bun`, `state.room=20;`);
+  a.run(`requestChange({k:'over',o:'liq',v:'misto',soft:true}); R=compute();`);
+  assert.equal(a.run(`R.P.liq`), `misto`);
+  a.run(`ui.reviewed=true; requestChange({k:'over',o:'liq',v:'acqua',soft:true});`);
+  assert.equal(a.run(`state.over.liq`), `misto`, `dopo il piano serve conferma`);
+  const mod = a.element(`#modal`).innerHTML;
+  assert.match(mod, /Vuoi cambiare il liquido\?/);
+  assert.match(mod, /Solo acqua/);
+  // reset percentuali conserva liq, potKind, sesame e tz
+  bun(a, `potato_roll`, `state.over={liq:'acqua',potKind:'fiocchi',sesame:true,tz:true,hyd:50};`);
+  a.run(`applyChange({k:'reset'}); R=compute();`);
+  assert.equal(a.run(`state.over.liq`), `acqua`);
+  assert.equal(a.run(`state.over.potKind`), `fiocchi`);
+  assert.equal(a.run(`state.over.sesame`), true);
+  assert.equal(a.run(`state.over.tz`), true);
+  assert.equal(a.run(`state.over.hyd`), undefined);
+  // diffCfg rileva cambi di liquido, tipo di patate e sesamo
+  const s = a.run(`snap()`);
+  const diff = a.run(`diffCfg(${JSON.stringify(s)},{...${JSON.stringify(s)},over:{liq:'vegetale',potKind:'lesse',sesame:false,tz:true}})`);
+  assert.ok(diff.some(d => /Liquidi: Solo acqua → Bevanda vegetale/.test(d)), diff.join(`|`));
+  assert.ok(diff.some(d => /Patate: fiocchi di patate → patate lesse/.test(d)), diff.join(`|`));
+  assert.ok(diff.some(d => /Sesamo: sì → no/.test(d)), diff.join(`|`));
+  // pagina Dettagli: tangzhong / water roux / milk roux / yudane spiegati, e video dedicato per water roux ad acqua
+  bun(a, `bun`, `state.over={liq:'acqua',tz:true};`);
+  a.run(`ui.page=PG.lievit; renderAll();`);
+  const det = a.element(`#page`).innerHTML;
+  assert.match(det, /Tangzhong \(water roux\)/);
+  assert.match(det, /milk roux/i);
+  assert.match(det, /yudane/i);
+  assert.match(det, /evapora/i);
+  assert.equal(a.run(`howVideo('tangzhong',howCtx()).id`), `RegGCKDQ6xs`);
+  bun(a, `bun`, `state.over={liq:'latte',tz:true};`);
+  assert.equal(a.run(`howVideo('tangzhong',howCtx()).id`), `C2q4j7qp6vk`);
 });

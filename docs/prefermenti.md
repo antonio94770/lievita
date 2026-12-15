@@ -358,9 +358,12 @@ Tacqua = ((23 − attrito) × ΣC − Cpref × Tpref − Cfarina × Tcasa) / Cac
 C = massa × calore specifico (acqua 4,18; farina 1,75 kJ/kg·K)
 ```
 
-L'attrito vale 2 °C a mano e 8 °C con l'impastatrice, come nel diretto. Il risultato
-è limitato tra 2 e 35 °C, con un avviso quando servirebbe acqua più fredda o più calda.
-È una stima: il piano chiede sempre di controllare con il termometro.
+Nel bilancio termico pesato sulle masse, l'attrito è il riscaldamento effettivo dell'impasto:
+circa 0,7 °C a mano (2/3 °C, coerente con la formula a 3 fattori del diretto), circa 2,7 °C con
+l'impastatrice sul poolish (8/3 °C) e circa 4 °C sulla biga asciutta al 45%. Il risultato
+è limitato tra 4 e 35 °C (sotto i 4 °C si sostituisce una parte dell'acqua con ghiaccio tritato),
+con un avviso quando servirebbe acqua fuori intervallo. È una stima: il piano chiede sempre di
+controllare con il termometro.
 
 ### Confronto e consigli
 

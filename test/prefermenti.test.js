@@ -207,11 +207,13 @@ test('indiretti con frigo: sequenza, bilanci e promemoria di ingresso e uscita',
     assert.ok(keys.indexOf('frigo')<keys.indexOf('appretto'));
     assert.equal(keys.indexOf('frigo')<keys.indexOf('staglio'),style==='teglia');
     assert.equal(keys.includes('avvio'),method==='biga'&&style!=='teglia');
-    const cold=r.steps.find(s=>s.key==='frigo');
-    const exit=r.steps.find(s=>s.key===(style==='teglia'?'staglio':'appretto'));
-    assert.ok(cold.hands&&exit.hands);
+    const coldIn=r.steps.find(s=>s.key==='infrigo'), cold=r.steps.find(s=>s.key==='frigo');
+    const exit=r.steps.find(s=>s.key===(style==='teglia'?'staglio':'fuorifrigo'));
+    assert.ok(coldIn.hands&&!cold.hands&&exit.hands);
+    assert.equal(coldIn.start,cold.start);
     assert.equal(cold.end,exit.start);
-    assert.ok(a.run('calSteps().map(s=>s.key)').includes('frigo'));
+    assert.ok(a.run('calSteps().map(s=>s.key)').includes('infrigo'));
+    assert.ok(a.run('calSteps().map(s=>s.key)').includes(exit.key));
     if(method==='biga') assert.equal(r.I.final.yeast,0);
     else assert.ok(r.I.final.yeast<a.run('state.prefFridge=0;compute().I.final.yeast'));
     a.run('state.prefFridge=12;R=compute();');
@@ -498,9 +500,9 @@ test('acqua del rimpasto: bilancio termico pesato e coerente', () => {
   assert.ok(mixer.raw<hand.raw);
   const cold=a.run('state.mixer=false;state.prefTemp=16;R=compute();R.I.remixT');
   assert.ok(cold.raw>hand.raw);
-  // Verifica diretta del bilancio: la miscela con l'attrito torna a 23 °C.
+  // Verifica diretta del bilancio: la miscela con l'attrito (2/3 °C a mano) torna a 23 °C.
   const I=a.run('R.I'), c=(f,w)=>1.75*f+4.18*w;
-  const mix=(c(I.pref.flour,I.pref.water)*16+c(I.final.flour,0)*20+c(0,I.final.water)*cold.raw)/(c(I.pref.flour,I.pref.water)+c(I.final.flour,I.final.water))+2;
+  const mix=(c(I.pref.flour,I.pref.water)*16+c(I.final.flour,0)*20+c(0,I.final.water)*cold.raw)/(c(I.pref.flour,I.pref.water)+c(I.final.flour,I.final.water))+2/3;
   assert.ok(Math.abs(mix-23)<1e-9);
 });
 
