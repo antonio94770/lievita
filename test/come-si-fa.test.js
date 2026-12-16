@@ -35,7 +35,7 @@ function app(data = new Map(), sess = new Map()) {
   const run = code => vm.runInContext(code, ctx);
   return { run, element, data, sess };
 }
-const BUNS = [`bun`, `smash`, `brioche`, `bun_olio`];
+const BUNS = [`bun`, `potato_roll`, `brioche`, `bun_olio`];
 // panini pronti a 5 giorni da adesso alle 13: lontano dalla notte e sempre raggiungibile
 
 function plan(a, style, extra = ``) {

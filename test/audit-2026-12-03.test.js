@@ -132,9 +132,9 @@ test(`pizza in giornata alle 8 di mattina: nessun passaggio notturno a sorpresa 
   assert.equal(pl.ok, false, `non deve accettare giornata che impasta alle 23:30`);
 });
 
-test(`smash burger: patate e tangzhong non si sovrappongono`, () => {
+test(`potato roll con tangzhong: patate e tangzhong non si sovrappongono`, () => {
   const a = app();
-  setup(a, `smash`, `state.plan='giornata';`);
+  setup(a, `potato_roll`, `state.plan='giornata'; state.over.tz=true;`);
   const pt = a.run(`R.steps.find(s=>s.key==='patate')`);
   const tz = a.run(`R.steps.find(s=>s.key==='tangzhong')`);
   assert.ok(pt && tz);
@@ -193,17 +193,17 @@ test(`prefermenti: remixWaterT usa flourT, calcola il ghiaccio sotto i 4 °C, e 
   assert.ok(yMix < yForte, `ferm>1 riduce il lievito al rimpasto (${yMix} < ${yForte})`);
 });
 
-test(`micro-dosi e byFlourOpts: idratazione precisa su 1 smash bun e 1 kg di farina più accurato`, () => {
+test(`micro-dosi e byFlourOpts: idratazione precisa su 1 potato roll e 1 kg di farina più accurato`, () => {
   const a = app();
-  setup(a, `smash`, `state.n=1;`);
+  setup(a, `potato_roll`, `state.n=1; state.over.ball=80;`);
   const hyd = a.run(`R.I.water / R.I.flour * 100`);
-  assert.ok(Math.abs(hyd - 45) <= 2, `1 smash bun hyd ${hyd.toFixed(1)}% vicino al 45%`);
-  // byFlourOpts su smash con 1 kg
-  setup(a, `smash`);
-  const opt = a.run(`byFlourOpts(1)`).find(o => o.left <= 10);
-  assert.ok(opt);
+  assert.ok(Math.abs(hyd - 40) <= 2, `1 potato roll hyd ${hyd.toFixed(1)}% vicino al 40%`);
+  // byFlourOpts su potato_roll con 1 kg
+  setup(a, `potato_roll`);
+  const opt = a.run(`byFlourOpts(1)`)[0];
+  assert.ok(opt && opt.left <= 20, `left ${opt && opt.left}`);
   a.run(`state.n=${opt.n}; state.over.ball=${opt.ball}; R=compute();`);
-  assert.ok(a.run(`R.I.flour >= 975 && R.I.flour <= 1010`), `farina smash ${a.run(`R.I.flour`)} g`);
+  assert.ok(a.run(`R.I.flour >= 975 && R.I.flour <= 1010`), `farina potato_roll ${a.run(`R.I.flour`)} g`);
 });
 
 test(`pesata con ghiaccio e bun: niente "acqua fredda e calda" con il ghiaccio, e avviso bilancia per bun con poco lievito`, () => {

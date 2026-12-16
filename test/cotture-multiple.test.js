@@ -187,16 +187,16 @@ test(`cambio forno azzera bakeTogether e la conferma mostra le infornate`, () =>
   assert.equal(a.run(`state.bakeTogether`), null);
 });
 
-test(`interfaccia Quando, Forno, Piano e salvataggio di bakeTogether`, () => {
+test(`interfaccia Quantità, Forno, Piano e salvataggio di bakeTogether`, () => {
   const a = app();
   // con 1 pagnotta nessun selettore di cottura multipla
   setup(a, `pagnotta`, `state.n=1; state.oven='casa_teglia';`);
-  a.run(`ui.page=PG.quando; renderAll();`);
+  a.run(`ui.page=PG.quantita; renderAll();`);
   assert.doesNotMatch(a.element(`#page`).innerHTML, /data-bake-tog/);
 
-  // con 2 pagnotte su casa_teglia il selettore appare in Quando e in Forno
+  // con 2 pagnotte su casa_teglia il selettore appare in Quantità e in Forno
   setup(a, `pagnotta`, `state.n=2; state.oven='casa_teglia';`);
-  a.run(`ui.page=PG.quando; renderAll();`);
+  a.run(`ui.page=PG.quantita; renderAll();`);
   assert.match(a.element(`#page`).innerHTML, /data-bake-tog="0"/);
   assert.match(a.element(`#page`).innerHTML, /data-bake-tog="1"/);
   a.run(`ui.page=PG.forno; renderAll();`);
@@ -208,9 +208,9 @@ test(`interfaccia Quando, Forno, Piano e salvataggio di bakeTogether`, () => {
   assert.doesNotMatch(a.element(`#page`).innerHTML, /data-bake-tog/);
   assert.match(a.element(`#page`).innerHTML, /un pane per volta/);
 
-  // con 2 teglie 37×37 in casa_acciaio: selettore in Quando e Forno, piano e lista Prima di partire senza errori
+  // con 2 teglie 37×37 in casa_acciaio: selettore in Quantità e Forno, piano e lista Prima di partire senza errori
   setup(a, `teglia`, `state.tw=37; state.th=37; state.tn=2; state.oven='casa_acciaio';`);
-  a.run(`ui.page=PG.quando; renderAll();`);
+  a.run(`ui.page=PG.quantita; renderAll();`);
   assert.match(a.element(`#page`).innerHTML, /Una per volta \(2 infornate\)/);
   assert.match(a.element(`#page`).innerHTML, /Insieme su due ripiani/);
   a.run(`ui.page=LAST; renderAll();`);

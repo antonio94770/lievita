@@ -319,3 +319,30 @@ test(`orari d'ufficio: in "So per quando mi serve" si scelgono inizio (giorno/or
   assert.equal(a.run(`state.prepMode`), `plan`);
   assert.equal(a.run(`state.dayFrom`), `17:30`);
 });
+
+test('Setup guidato separa quantità, orari, farina e ingredienti e collega il piano alle scelte', () => {
+  const a = app();
+  setup(a, 'contemporanea', 'state.dinner=new Date(__t+30*H)');
+  const page = key => {
+    a.run('go(PG.' + key + ')');
+    return a.element('#page').innerHTML;
+  };
+  const quantity = page('quantita');
+  assert.match(quantity, /id="n-out"/);
+  assert.doesNotMatch(quantity, /id="dinner"/);
+  const when = page('quando');
+  assert.match(when, /id="dinner"/);
+  assert.match(when, /<section [^>]*id="duration">/);
+  assert.doesNotMatch(when, /<details [^>]*id="duration"/);
+  assert.match(when, /data-val="h24"[^>]*>\s*<b>Una notte in frigo/);
+  assert.match(when, /data-val="giornata"/);
+  assert.doesNotMatch(when, /id="n-out"/);
+  assert.match(page('ingr'), /Farina selezionata/);
+  const liquids = page('liquidi');
+  assert.match(liquids, /data-set="yeast"/);
+  assert.doesNotMatch(liquids, /id="fsearch"/);
+  a.run('go(LAST)');
+  const plan = a.element('#out').innerHTML;
+  assert.match(plan, new RegExp('Quantità</span><b>[^<]*<button[^>]*data-page="' + a.run('PG.quantita') + '"'));
+  assert.match(plan, /data-panel="duration"/);
+});

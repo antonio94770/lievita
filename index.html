@@ -96,19 +96,17 @@ button{cursor:pointer}
 .count{font-variant-numeric:tabular-nums;opacity:.8}
 .storage{background:var(--warn-soft);color:var(--ink);border-radius:var(--r);padding:10px 14px;margin-bottom:16px;font-size:.9rem}
 /* barra dei passaggi */
-.steps{margin:0 0 20px}
-.steps ol{list-style:none;margin:0;padding:0;display:flex;gap:6px;align-items:center}
-.steps li{flex:1;min-width:0;display:flex;align-items:center;gap:6px}
-.steps li:not(:last-child)::after{content:"";flex:1;height:2px;background:var(--line);border-radius:2px;min-width:8px}
-.steps li.ok:not(:last-child)::after{background:var(--accent)}
-.steps button{border:0;background:none;padding:4px;display:flex;align-items:center;gap:8px;color:var(--muted);font-weight:700;font-size:.88rem;white-space:nowrap;border-radius:999px}
-.steps button:disabled{cursor:default;opacity:.6}
-.steps .dot{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;border:2px solid var(--line);background:var(--surface);font-size:.85rem;flex:none;font-variant-numeric:tabular-nums}
-.steps .ok .dot{border-color:var(--accent);color:var(--accent)}
-.steps .cur .dot{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.steps .cur{color:var(--ink)}
-@media (max-width:980px){.steps .lbl{display:none}.steps .cur .lbl{display:inline}.steps li.cur{flex:0 0 auto}.steps li.cur:not(:last-child)::after{flex:0 0 12px}}
-/* pagine */
+.steps{max-width:920px;margin:0 auto 12px;scroll-margin-top:12px}
+.steps ol{list-style:none;padding:0;margin:0;display:flex}
+.steps li{flex:1;min-width:0}
+.steps button{display:block;width:100%;padding:10px 0;background:none;border:0;color:var(--muted);font-size:.82rem;font-weight:700}
+.steps button::after{content:"";display:block;background:var(--line);border-radius:8px;height:5px;margin:8px 2px 0}
+.steps button:disabled{cursor:default}
+.steps .dot{display:none}
+.steps .cur button,.step-name{color:var(--accent)}
+.steps .ok button::after,.steps .cur button::after{background:var(--accent)}
+.step-name{font-size:.78rem;letter-spacing:.07em;text-transform:uppercase;font-weight:800;margin-bottom:4px}
+.steps .cur button::after{box-shadow:0 0 0 3px var(--accent-soft)}
 .page{max-width:920px;margin:0 auto;animation:in .25s ease}
 .page.wide{max-width:none}
 @keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -453,12 +451,54 @@ table.chg{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numer
 .ck-inner h2{font-size:clamp(1.8rem,6vw,2.5rem)}
 .ck-body{font-size:1.15rem;line-height:1.6}
 .ck-body p{margin:0 0 12px}
-.timer{display:flex;flex-wrap:wrap;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px}
-.timer .clock{font-family:var(--font-d);font-size:2.4rem;font-variant-numeric:tabular-nums;min-width:120px}
-.timer [hidden]{display:none}
+.ck-tabs{display:flex;flex:none;gap:4px;padding:8px 14px 0}
+.ck-tabs button{flex:1;min-height:44px;background:transparent;color:var(--muted);font-weight:700;font-size:.95rem;border:0;border-bottom:3px solid transparent;padding:6px 0}
+.ck-tabs button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+.ck-pane{display:flex;flex-direction:column;gap:12px}
+.ck-pane[hidden],.timer [hidden],#ck-late:empty{display:none}
+#cook>:is(.ck-top,.ck-seg,.ck-tabs,.timer,.ck-nav,.ck-wait){width:min(100%,712px);margin-inline:auto;flex-shrink:0}
+.ck-main{min-height:0;overscroll-behavior:contain}
+.timer,.ck-nav{display:flex;align-items:center;gap:10px;background:var(--surface);padding:10px 16px;border-top:1px solid var(--line)}
+.timer-time{margin-right:auto;display:grid;line-height:1.15;font-variant-numeric:tabular-nums}
+.timer-time small{font-weight:700;font-size:.8rem;color:var(--muted)}
+.timer .clock{font-size:clamp(1.7rem,6vw,2rem);font-weight:750;letter-spacing:-.03em}
 .timer.done{border-color:var(--ember);background:var(--ember-soft)}
-.ck-nav{display:flex;gap:12px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
-.ck-nav .btn{flex:1;justify-content:center;padding:14px;font-size:1.05rem}
+.ck-nav{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+#cook :is(.timer,.ck-nav) .btn{min-height:48px;border-radius:13px;font-size:1rem;padding:10px 16px}
+.ck-nav .btn{flex:1;justify-content:center}
+.ck-nav #ck-next{flex:2}
+.timer #t-start,.timer #t-pause{min-width:32%}
+.timer:has(#t-stop[hidden]) #t-start{min-width:46%}
+.timer #t-pause{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.timer #t-stop{color:var(--muted);border-color:transparent}
+.timer:not(.done)+.ck-nav #ck-next{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+#cook .ck-wait{border-radius:0;padding:9px 16px}
+#cook .ck-wait .clock{font:700 1.65rem var(--font-b);font-variant-numeric:tabular-nums}
+@media(max-width:540px),(max-height:650px){
+  .ck-top{padding:6px 14px;border:0}
+  .ck-top .btn{min-height:40px}
+  .ck-tabs{padding-top:2px}
+  .ck-tabs button{font-size:.87rem}
+  .ck-main{padding:14px}
+  .ck-pane{gap:10px}
+  .ck-inner h2{font-size:1.55rem}
+  .ck-body{font-size:1.03rem;line-height:1.5}
+  .ck-body :is(ol,ul){padding-left:22px;margin:6px 0}
+  .ck-body li+li{margin-top:7px}
+  .timer,.ck-nav{padding-inline:12px;gap:6px}
+  #cook :is(.timer,.ck-nav) .btn{font-size:.94rem;padding:8px 11px}
+  #cook .ck-wait{font-size:.87rem}
+  .ck-pills .pill{height:28px;font-size:.81rem;padding:0 8px}
+}
+@media(min-width:660px) and (max-height:500px){
+  #cook:has(.timer){display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto 1fr auto}
+  #cook:has(.timer)[hidden]{display:none}
+  #cook:has(.timer) .ck-seg{display:none}
+  #cook:has(.timer) .ck-main{grid-column:1/-1;grid-row:2/4}
+  #cook:has(.timer) :is(.timer,.ck-nav){grid-row:4}
+  #cook:has(.timer) .btn{padding-inline:7px}
+  #cook:has(.timer) .timer{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+}
 .ck-seg{display:flex;gap:3px;padding:8px 16px 0}
 .ck-seg i{flex:1;height:5px;border-radius:3px;background:var(--line);transition:background .3s}
 .ck-seg i.done{background:var(--accent)}
@@ -486,7 +526,7 @@ table.chg{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numer
 .lt-bar{height:8px;border-radius:999px;background:var(--line);overflow:hidden}
 .lt-bar i{display:block;height:100%;border-radius:inherit;background:var(--accent);transition:width .4s}
 .ck-late:not(.ok) .lt-bar i{background:var(--ember)}
-.ck-plan{margin-top:8px;padding-top:16px;border-top:1px solid var(--line)}
+.ck-plan{margin:0}
 .ck-plan h3{font-size:1.05rem;margin:0 0 10px}
 .ck-tl{list-style:none;margin:0;padding:0}
 .ck-tl li{position:relative;display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;padding:0 0 12px 22px;font-size:.95rem}
@@ -828,6 +868,164 @@ table.chg{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numer
 @keyframes tz-c{0%,20%{opacity:0}70%,92%{opacity:1}100%{opacity:0}}
 @keyframes tz-t{0%,66%{opacity:0}74%,92%{opacity:1}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Configurazione */
+.lead h2:focus{outline:none}
+.lead h2{font-size:clamp(1.65rem,3vw,2.1rem);letter-spacing:-.035em}
+.step-name{font-variant-numeric:tabular-nums}
+.steps small{display:none}
+.page:not(.wide) :is(.opt,.seg-b,.card){box-shadow:none;border-radius:14px}
+.page:not(.wide) .opt.on,.seg-b.on{background:color-mix(in srgb,var(--accent-soft) 64%,var(--surface));border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.opts.two.cat-pick{background:color-mix(in srgb,var(--line) 54%,var(--surface-2));border-radius:14px;padding:4px;gap:4px;margin:0 0 16px}
+#page .cat-pick .opt{align-items:center;justify-content:center;min-height:44px;background:transparent;border:0;box-shadow:none;border-radius:11px;color:var(--muted)}
+#page .cat-pick .opt.on{background:var(--surface);color:var(--accent);box-shadow:var(--shadow)}
+.cat-pick .opt.on::after{display:none}
+#page .cat-pick .opt .ob{padding:3px;text-align:center}
+.cat-pick .ob b{font-size:.98rem;color:inherit}
+.styles,.opts.two:not(.cat-pick),#type-path .opts{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+:is(.styles,.opts.small,#type-path) .opt{flex-direction:row;align-items:center}
+:is(.styles,.opts.small,#type-path) .art{flex:0 0 26%;padding:8px;border:0;background:none}
+:is(.styles,.opts.small,#type-path) .ob{padding:12px 32px 12px 2px;gap:3px;min-width:0}
+:is(.styles,.opts.small,#type-path) .opt.on::after{width:19px;height:19px;top:10px;right:9px;font-size:.74rem}
+#type-path .opt:not(.on) .pc{display:none}
+.fold,.flour-choice,.review-list{margin:12px 0;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.fold>summary,.hours>summary{cursor:pointer;color:var(--ink);font-weight:700;padding:15px 16px}
+.fold>summary::marker,.hours>summary::marker{color:var(--accent)}
+.fold[open]{padding:0 16px 16px}
+.fold[open]>summary{margin:0 -16px}
+.fpick:has(#fsearch:placeholder-shown) #fresults,.fpick #fsel:empty{display:none}
+.fold .card{padding:0;border:0;box-shadow:none}
+.fold .sect:first-of-type,#liquid-path .sect:first-child{margin-top:0}
+.hours>summary{font-size:.88rem;padding:10px 0;color:var(--accent)}
+.flour-choice{display:flex;align-items:center;gap:16px;padding:14px;background:var(--accent-soft);border:0}
+.flour-choice svg{width:86px;flex:none}
+.flour-choice small{display:block;color:var(--muted)}
+.flour-choice b{font-size:1.15rem}
+.question{margin-top:18px}
+.question h3,.page:not(.wide) .sect{font:700 1.04rem/1.35 var(--font-b);letter-spacing:-.015em}
+.picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0 0}
+.picks button{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:12px 12px 12px 38px;line-height:1.3;font-size:.94rem}
+.picks button:before{content:"";position:absolute;left:12px;top:15px;height:15px;width:15px;border-radius:50%;border:1.5px solid var(--muted);box-sizing:border-box}
+.picks button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.picks button[aria-pressed=true]:before{border:5px solid var(--accent);background:var(--surface)}
+.picks button:disabled{background:var(--surface-2);color:var(--muted);cursor:default}
+.picks button:disabled:before{border-color:var(--line)}
+.picks button:hover:enabled{border-color:var(--accent)}
+.picks small{color:var(--muted);font-size:.82rem}
+.picks .weak{color:var(--warn)}
+#bunsesopts button{align-items:center;flex-direction:row;gap:8px;min-height:62px}
+#bunsesopts button:before{top:calc(50% - 8px)}
+#bunsesopts svg{width:68px;height:44px}
+#liquid-path .tag{white-space:normal}
+#liquid-path .sect{margin:14px 0 6px}
+#liquid-path+.sect+.opts .opt{flex-direction:row;align-items:center}
+#liquid-path+.sect+.opts .art{width:28%;flex:none;padding:6px;border:0;background:none}
+#liquid-path+.sect+.opts .ob{padding:12px 26px 12px 4px}
+#liquid-path+.sect+.opts .opt.on:after{width:18px;height:18px;font-size:.74rem;right:6px}
+#plans .picks:has([data-val=h48]){grid-template-columns:repeat(3,minmax(0,1fr))}
+.plan-start{margin:12px 0 0;color:var(--accent);font-size:.95rem}
+#plans .hours{font-size:.9rem}
+#plans .hours ul{padding-left:20px}
+#duration{margin:6px 0 0}
+#dinner-chips .dchips{gap:6px}
+#dinner-chips .dchip{padding:7px 9px;border-radius:10px;justify-content:center}
+#dinner-chips .dchip b{font-size:.86rem}
+#dinner-chips .dchip span{font-size:.77rem}
+.when-card:has(#duration){padding:0;background:none;border:0;gap:6px}
+.when-card:has(#duration)>.hours{border-top:1px solid var(--line)}
+.review-list button{display:grid;align-items:center;grid-template-columns:25% 1fr 10px;gap:12px;width:100%;padding:12px 15px;border:0;background:none;text-align:left;font-size:.94rem}
+.review-list button+button{border-top:1px solid var(--line)}
+.review-list span{color:var(--muted)}
+.review-list button:hover b{color:var(--accent)}
+.live:not(:empty){display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px 16px;background:var(--accent-soft);border:0}
+.live span{display:grid}
+.pnav .btn{border-radius:12px}
+.pnav .primary{min-width:170px}
+@media(min-width:960px){
+  .top{padding:6px 0 20px;margin-bottom:26px;border-bottom:1px solid var(--line)}
+  #view-new:not([hidden]):has(.page:not(.wide)){display:grid;grid-template-columns:240px minmax(0,1fr);column-gap:clamp(34px,5vw,70px);align-items:start}
+  #view-new:has(.page:not(.wide)) .steps{grid-row:1/5;width:100%;margin:0;position:sticky;top:12px}
+  .steps:has(+.page:not(.wide)) ol{display:grid;gap:4px}
+  .steps:has(+.page:not(.wide)) button{display:flex;align-items:center;text-align:left;gap:12px;padding:9px 10px;font-size:.93rem;border-radius:12px}
+  .steps:has(+.page:not(.wide)) button:after{display:none}
+  .steps:has(+.page:not(.wide)) .dot{display:grid;place-items:center;flex:none;width:29px;height:29px;border-radius:50%;border:1px solid var(--line);font-size:.8rem;background:var(--surface)}
+  .steps:has(+.page:not(.wide)) .cur button,.steps:has(+.page:not(.wide)) button:enabled:hover{background:var(--accent-soft)}
+  .steps:has(+.page:not(.wide)) .cur .dot{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  .steps .ok .dot{color:var(--accent)}
+  .steps:has(+.page:not(.wide)) small{display:block;color:var(--muted);font-size:.8rem;font-weight:400}
+  .page:not(.wide),.page:not(.wide)+.live{width:100%;margin-inline:0;min-width:0}
+  .page:not(.wide)~.pnav{margin-inline:0;padding-inline:0}
+  .page:not(.wide)~.pnav,.page:not(.wide)+.live{grid-column:2}
+}
+@media(max-width:959px){
+  .steps .lbl,.brand p{display:none}
+  .steps button::after{margin-top:0}
+  .steps button{padding:12px 0}
+  .steps{margin-bottom:4px}
+}
+@media(max-width:680px){
+  .app{padding:8px 14px 0}
+  .top{padding-bottom:0;gap:6px}
+  .brand svg{width:32px;height:32px}
+  .brand h1{font-size:1.4rem}
+  .lead{margin-bottom:12px}
+  .lead p{font-size:.9rem}
+  .styles,.opts.small,#type-path .opts{grid-template-columns:minmax(0,1fr);gap:8px}
+  #page .styles:not(.pane) .art,#page .opts.small .art{flex-basis:22%;padding:3px}
+  .styles .art svg,.opts.small .art svg{max-height:54px}
+  #page .styles .ob,#page .opts.small .ob{padding:8px 27px 8px 3px}
+  #page .styles .ob{padding-right:33px}
+  .styles .ob b,.cat-pick .ob b{font-size:.93rem}
+  .styles .od{font-size:.82rem;line-height:1.28}
+  .styles.pane{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .styles.pane .opt{flex-direction:column;justify-content:center;padding:5px}
+  .styles.pane .art{flex:none;width:80px;padding:0}
+  .styles.pane .art svg{height:42px}
+  #page .styles.pane .ob{text-align:center;padding:2px;line-height:1.2}
+  .styles.pane .od{display:none}
+  .when-card{gap:10px;padding:14px}
+  .opts.two.cat-pick{margin-bottom:12px}
+  .pnav{margin-inline:-14px;padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+  .pnav-in{gap:6px;flex-wrap:wrap}
+  .pnav .btn{font-size:.92rem;padding:12px}
+  .pnav .primary{min-width:0;flex:1}
+  .pnav .spacer{display:none}
+  .pnav .ghost{order:-1;width:100%;padding:6px}
+  .seg.three{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .seg.three .seg-b{flex-direction:column;text-align:center;gap:4px;padding:7px 2px}
+  .seg.three b{font-size:.82rem}
+  .seg.three small{display:none}
+  .seg.three .seg-ico{width:26px;height:26px}
+  .opts.two:not(.cat-pick){gap:9px}
+  .opts.two:not(.cat-pick) .opt.noart{grid-column:1/-1}
+  .opts.two .ob{padding:10px}
+  .opts.two .noart .ob{padding-right:40px}
+  .picks,#plans .picks:has([data-val=h48]){grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .picks button{font-size:.88rem;padding:10px 6px 10px 29px}
+  .picks button:before{left:8px;top:12px}
+  .picks small{font-size:.77rem}
+  #bunsesopts button{flex-direction:column;gap:2px;padding:7px 3px}
+  #bunsesopts button:before{top:10px}
+  #bunsesopts svg{height:34px}
+  #liquid-path+.sect{margin-top:8px}
+  #liquid-path+.sect+.opts .opt{flex-direction:column}
+  #liquid-path+.sect+.opts .art{width:56px}
+  #liquid-path+.sect+.opts .ob{padding:2px 8px 9px;text-align:center}
+  #liquid-path+.sect+.opts .od{display:none}
+  .review-list button{padding:10px;font-size:.87rem}
+}
+@media(max-width:520px){
+  .top{flex-wrap:nowrap}
+  .top-act{width:auto;gap:4px}
+  .top-act .tabs button{padding:6px;font-size:.79rem}
+  .theme-btn{width:36px;height:36px}
+  .brand{gap:6px}
+  .tabs #tab-new{display:none}
+  .tabs:has(#tab-rec[aria-selected="true"]) #tab-new{display:block}
+  .tabs:has(#tab-rec[aria-selected="true"]) #tab-rec{display:none}
+  .tabs button[aria-selected=false]{color:var(--ink)}
+}
+@media(max-width:370px){.cat-pick .ob b{font-size:.84rem}}
 </style>
 
 </head>
@@ -893,8 +1091,7 @@ const STYLES = {
      patate lesse schiacciate. tz: tangzhong consigliato di base. yeastK da 24 ricette (docs/ricerca/riferimenti-bun.json): mediana 4,15 sulle 12
      migliori, 2,95 su tutte; 3,5 riproduce la ricetta di Malati di Pizza provata in cucina (4% in 3 ore a 20–21 °C). */
   bun:           {name:`Burger bun al latte`, desc:`Il panino da hamburger morbido e lucido, con latte, uova e burro. Regge carne e salse senza sfaldarsi.`, bread:true, bun:true, shape:`bun`, flour:`forte`, liq:`latte`, sesame:true, hyd:60, egg:14, salt:2, oil:10, sugar:10, potato:0, ball:110, cap:9, bakeT:190, steam:false, soft:true, tz:true, yeastK:3.5, unit:[`panino`,`panini`], crumb:`Crosta sottile e lucida, mollica fine come il cotone`, diam:`11–12 cm`},
-  potato_roll:   {name:`Potato roll (stile americano)`, desc:`Il panino americano alle patate (stile Martin's): nuvoloso, leggermente dolce e cedevole. Ottimo per burger, smash e pulled pork.`, bread:true, bun:true, shape:`bun`, flour:`forte`, liq:`misto`, sesame:false, hyd:40, egg:12, salt:2, oil:10, sugar:9, potato:30, ball:95, cap:9, bakeT:180, steam:false, soft:true, tz:false, yeastK:3.5, unit:[`panino`,`panini`], crumb:`Crosta sottilissima e morbida, mollica gialla e nuvolosa`, diam:`10–11 cm`},
-  smash:         {name:`Bun per smash burger`, desc:`Più piccolo e basso, morbidissimo, con le patate lesse: si schiaccia sotto il morso come vuole lo smash burger.`, bread:true, bun:true, shape:`bun`, flat:true, flour:`forte`, liq:`latte`, sesame:false, hyd:45, egg:10, salt:2, oil:8, sugar:8, potato:20, ball:80, cap:9, bakeT:190, steam:false, soft:true, tz:true, yeastK:3.5, unit:[`panino`,`panini`], crumb:`Crosta sottilissima, mollica umida e cedevole`, diam:`10 cm`},
+  potato_roll:   {name:`Potato roll (burger e smash)`, desc:`Il panino americano alle patate (stile Martin's): nuvoloso, leggermente dolce e cedevole. Perfetto per smash burger, burger classici e pulled pork.`, bread:true, bun:true, shape:`bun`, flour:`forte`, liq:`misto`, sesame:false, hyd:40, egg:12, salt:2, oil:10, sugar:9, potato:30, ball:95, cap:9, bakeT:180, steam:false, soft:true, tz:false, yeastK:3.5, unit:[`panino`,`panini`], crumb:`Crosta sottilissima e morbida, mollica gialla e nuvolosa`, diam:`10–11 cm`},
   brioche:       {name:`Brioche bun`, desc:`Ricco di burro e uova, dorato e leggermente dolce: il bun delle hamburgerie.`, bread:true, bun:true, shape:`bun`, flour:`forte`, minLevel:2.25, liq:`latte`, sesame:false, hyd:40, egg:25, salt:2, oil:20, sugar:10, potato:0, ball:100, cap:9, bakeT:180, steam:false, soft:true, tz:true, yeastK:4.5, unit:[`panino`,`panini`], crumb:`Crosta scura e lucida, mollica gialla e burrosa`, diam:`11 cm`},
   bun_olio:      {name:`Bun all'olio, senza uova né burro`, desc:`Più leggero e semplice: olio e poco zucchero, senza uova né burro. Con sola acqua o bevanda vegetale è 100% vegetale.`, bread:true, bun:true, shape:`bun`, fat:`olio`, flour:`media`, liq:`latte`, sesame:true, hyd:62, egg:0, salt:2, oil:7, sugar:4, potato:0, ball:100, cap:9, bakeT:200, steam:false, soft:true, tz:false, yeastK:2.5, unit:[`panino`,`panini`], crumb:`Crosta dorata, mollica soffice e un po' più asciutta`, diam:`11 cm`}
 };
@@ -923,7 +1120,7 @@ const POTATO={lead:1.5,cook:30};
 /* Condimento della pizza: la mozzarella tagliata scola due ore prima di stendere, mentre i panetti fanno l'appretto. */
 const TOPPING={before:2,min:15};
 /* % di farina nel tangzhong: l'8%, ma almeno un quarto del liquido resta libero per sciogliere il lievito
-   (brioche bun 6%, smash 6,75%: le fonti vanno dal 3 al 10%) */
+   (brioche bun e potato roll 6%: le fonti vanno dal 3 al 10%) */
 const tzPct=hyd=>Math.min(TZ.pct,hyd*(1-TZ.free)/TZ.ratio);
 const tzAllowed=S=>!!(S&&(S.bun||S.soft));
 /* Varianti di liquido e forma delle patate per i bun (dal 15 dicembre 2026, vedi docs/bun.md).
@@ -2330,7 +2527,7 @@ function buildPlan(pk,P,cfg,now){
   const realNow=now;
   now=window.start;
   if(P.S.bread) return buildBreadPlan(pk,P,cfg,now,realNow);
-  if(cfg.prepMode===`existing`&&(cfg.method||`diretto`)===`diretto`) return {ok:false,pk,reason:`Hai già un prefermento: scegli biga o poolish nella pagina Dettagli e indica come lo hai preparato.`};
+  if(cfg.prepMode===`existing`&&(cfg.method||`diretto`)===`diretto`) return {ok:false,pk,reason:`Hai già un prefermento: scegli biga o poolish nella pagina Riepilogo e indica come lo hai preparato.`};
   if((cfg.method||`diretto`)!==`diretto`) return buildPrefermentPlan(pk,P,cfg,now,realNow);
   if(pk===`prefermento`) return {ok:false,pk,reason:`Scegli biga o poolish per questo percorso.`};
   const S=P.S, room=state.room, fr=state.fridge, teglia=!!S.teglia;
@@ -2721,7 +2918,7 @@ function buildPrefermentPlan(pk,P,cfg,now,realNow){
   if(![p.pct,p.temp,p.hours,p.fridge,p.out].every(Number.isFinite)) return fail(`Inserisci percentuale, temperatura e ore valide.`);
   const Lm=PREF_LIMITS[p.method]||PREF_LIMITS.biga, Ld=p.long?Lm.long:p.warm?Lm.frigo:Lm;
   const fMax=prefFridgeMax(p);
-  if(p.fridge!==0&&(p.fridge<8||p.fridge>fMax)) return fail(`Scegli 0 ore senza frigo oppure da 8 a ${fMax} ore in frigo dopo l’impasto finale.${biga&&!p.add&&p.fridge>18?` Oltre 18 ore la biga ha bisogno di un po’ di lievito al rimpasto: puoi attivarlo nella pagina Dettagli.`:``}`);
+  if(p.fridge!==0&&(p.fridge<8||p.fridge>fMax)) return fail(`Scegli 0 ore senza frigo oppure da 8 a ${fMax} ore in frigo dopo l’impasto finale.${biga&&!p.add&&p.fridge>18?` Oltre 18 ore la biga ha bisogno di un po’ di lievito al rimpasto: puoi attivarlo nella pagina Riepilogo.`:``}`);
   if(p.fridge>0&&(!Number.isFinite(state.fridge)||state.fridge<3||state.fridge>5)) return fail(`Per questo percorso indiretto serve un frigo misurato tra 3 e 5 °C.`);
   if(p.out!==0&&(p.out<1||p.out>10)) return fail(`Scegli 0 per il tempo fuori frigo suggerito, oppure da 1 a 10 ore.`);
   let actual=null;
@@ -2733,7 +2930,7 @@ function buildPrefermentPlan(pk,P,cfg,now,realNow){
       const [c0,c1]=Ld.coldRange;
       if(b.cold<c0||b.cold>c1) return fail(`Per la ${p.long?`biga lunga`:`biga in frigo`} indica le ore passate in frigo: sono supportate da ${c0} a ${c1}.`);
       p.cold=b.cold;
-    } else if(b.cold!==0) return fail(`Hai indicato un prefermento passato in frigo. Conserviamo le quantità, ma questo percorso richiede una maturazione tutta alla temperatura indicata: non possiamo stimare la maturazione di questa storia termica.${biga?` Se hai fatto una biga lunga (circa 24 ore in frigo, poi fuori) o una biga in frigo (qualche ora fuori, poi in frigo), sceglila nella pagina Dettagli.`:``}`);
+    } else if(b.cold!==0) return fail(`Hai indicato un prefermento passato in frigo. Conserviamo le quantità, ma questo percorso richiede una maturazione tutta alla temperatura indicata: non possiamo stimare la maturazione di questa storia termica.${biga?` Se hai fatto una biga lunga (circa 24 ore in frigo, poi fuori) o una biga in frigo (qualche ora fuori, poi in frigo), sceglila nella pagina Riepilogo.`:``}`);
     const total=(P.S.teglia?state.tw*state.th*P.gcm2*state.tn:P.ball*state.n)*1.02;
     const flour=(total-b.yeast)/(1+(P.hyd+P.salt+P.oil)/100);
     if(flour<=0) return fail(`Il lievito registrato supera il peso dell’impasto richiesto: controlla le quantità.`);
@@ -2781,7 +2978,7 @@ function buildPrefermentPlan(pk,P,cfg,now,realNow){
       cur+=d*H;
     }
     const early=acts.filter(t=>new Date(t).toDateString()===dStr&&t<dayResume).sort((a,b)=>a-b)[0];
-    if(early!=null) return fail(`Con questi tempi dovresti intervenire il giorno della pizza alle ${hm(early)}, prima di quando sei disponibile (${hm(dayResume)}). Modifica le ore in frigo o di riposo nella pagina Dettagli, sposta la cena più avanti oppure anticipa l’orario del giorno della pizza.`);
+    if(early!=null) return fail(`Con questi tempi dovresti intervenire il giorno della pizza alle ${hm(early)}, prima di quando sei disponibile (${hm(dayResume)}). Modifica le ore in frigo o di riposo nella pagina Riepilogo, sposta la cena più avanti oppure anticipa l’orario del giorno della pizza.`);
   }
   // Dose fresca sulla farina del prefermento: biga 1% a 18 °C/18h;
   // poolish 5 g fresco/350 g farina a 12h (Ooni), riferimento termico assunto 20 °C.
@@ -3112,9 +3309,18 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?``:s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const STORE=`lievita.v1`;
 let mem={recipes:[],last:null}, canStore=true;
+/* Migrazione stili accorpati (es. vecchio smash -> potato_roll, conservando gli 80 g nelle ricette/preparazioni salvate). */
+function migrateCfg(c,keepBall=true){
+  if(!c||c.style!==`smash`) return c;
+  c.style=`potato_roll`;
+  if(keepBall){ c.over=c.over||{}; if(c.over.ball==null) c.over.ball=80; }
+  return c;
+}
 function load(){
   try{ localStorage.setItem(STORE+`.t`,`1`); localStorage.removeItem(STORE+`.t`); const r=localStorage.getItem(STORE); if(r) mem=JSON.parse(r); }catch(e){ canStore=false; }
   if(!mem||!Array.isArray(mem.recipes)) mem={recipes:[],last:null};
+  if(mem.last) migrateCfg(mem.last,false);
+  for(const r of mem.recipes) if(Array.isArray(r.versions)) for(const v of r.versions) migrateCfg(v.cfg,true);
 }
 function persist(){ try{ localStorage.setItem(STORE,JSON.stringify(mem)); }catch(e){ canStore=false; $(`#storage-note`).hidden=false; } }
 const uid=()=>`r`+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -3136,7 +3342,7 @@ function rememberForm(){
 }
 /* le ultime scelte all'avvio: l'ora della cena solo se è ancora nel futuro */
 function restoreForm(last){
-  const {dinner,prepFrom,...rest}=last||{}; Object.assign(state,rest);
+  const {dinner,prepFrom,...rest}=migrateCfg(clone(last||{}),false); Object.assign(state,rest);
   if(Number.isFinite(dinner)&&dinner>Date.now()) state.dinner=new Date(dinner);
   state.prepFrom=Number.isFinite(prepFrom)&&prepFrom>Date.now()?prepFrom:0;
   if(state.prepMode===`after`&&!state.prepFrom) state.prepMode=`plan`;
@@ -3153,6 +3359,7 @@ const COOK_STORE=`lievita.cook`;
 function cookCfg(){ return {...prefConfig(state),style:state.style,flour:state.flour,flourMix:mixCfg(state),flourProd:state.flourProd||null,flourProt:state.flourProt??null,flourT:state.flourT??null,oven:state.oven,ovenModel:state.ovenModel||null,plan:state.plan,yeast:state.yeast,mixer:state.mixer,n:state.n,tw:state.tw,th:state.th,tn:state.tn,bakeTogether:state.bakeTogether??null,room:state.room,fridge:state.fridge,over:clone(state.over),dinner:+state.dinner,nightOk:!!state.nightOk,warm:!!state.warm}; }
 function savedCook(){
   let s=null; try{ s=JSON.parse(localStorage.getItem(COOK_STORE)||`null`); }catch(e){}
+  if(s&&s.cfg) migrateCfg(s.cfg,true);
   return s&&s.cfg&&Number.isFinite(s.t0)?s:null;
 }
 /* iniziata: un passaggio fatto, oppure "Iniziamo", un timer, una risposta o la modalità cucina aperta
@@ -3229,7 +3436,7 @@ function compute(){
   if(pl.warm) W.push({w:1,t:`Il tempo è poco: la prima lievitazione si fa al caldo, nel forno spento con la luce accesa (26–28 °C), con più lievito del solito (${num(Math.round(pl.yp*10)/10)}% sulla farina). Il pane viene, ma sa un po' di lievito, ha meno profumo e si conserva meno. Percorso calcolato, da provare in cucina.`});
   if(!P.S.bun&&!pl.warm&&pl.yp>=2.9) W.push({w:1,t:`Con così poco tempo serve tanto lievito: ${bread?`il pane saprà di lievito, avrà meno profumo e si conserverà meno`:`la pizza saprà di lievito e avrà meno profumo`}. Se puoi, sposta ${bread?`l'ora del pane`:`la cena`} più avanti.`});
   if(pl.shiftNote) W.push({w:0,t:pl.shiftNote});
-  if(P.yk!==1) W.push({w:0,t:pl.pref?`Hai una correzione del lievito dalle cotture passate (${ykLbl(P.yk)}): con biga e poolish non si applica, il lievito segue il prefermento.`:`Lievito ${ykLbl(P.yk)} rispetto al calcolo, dalle tue cotture passate${pl.yp>=(P.S.bun?BUN_YCAP:3)-1e-9?` (qui arriva al massimo consentito)`:``}. Per tornare al calcolo usa “Torna ai valori dello stile” in “Personalizza la ricetta”, nella pagina Dettagli.`});
+  if(P.yk!==1) W.push({w:0,t:pl.pref?`Hai una correzione del lievito dalle cotture passate (${ykLbl(P.yk)}): con biga e poolish non si applica, il lievito segue il prefermento.`:`Lievito ${ykLbl(P.yk)} rispetto al calcolo, dalle tue cotture passate${pl.yp>=(P.S.bun?BUN_YCAP:3)-1e-9?` (qui arriva al massimo consentito)`:``}. Per tornare al calcolo usa “Torna ai valori dello stile” in “Personalizza la ricetta”, nella pagina Riepilogo.`});
   P.adapt.forEach(t=>W.push({w:0,t}));
   return {P,plans,rec,pk,pl,I,steps,W,now};
 }
@@ -3693,7 +3900,7 @@ function bunWarnings(P,pl,I,W){
 }
 /* Bun: impasto ricco con il burro aggiunto alla fine, palline sulla teglia, spennellata e cottura breve. */
 function makeBunSteps(pl,P,I){
-  const S=P.S, steps=[], hasFridge=pl.fridgeH>0, bk=pl.bk, n=I.n, flat=!!S.flat, oil=S.fat===`olio`, pr=state.style===`potato_roll`;
+  const S=P.S, steps=[], hasFridge=pl.fridgeH>0, bk=pl.bk, n=I.n, oil=S.fat===`olio`, pr=state.style===`potato_roll`, flat=pr&&I.piece<=85;
   const lw=bunLiqWords(P,I);
   const preheatAt=pl.stesStart-bk.preheat*MIN;
   if(I.tz) steps.push(tzStep(pl,I,lw.short,P));
@@ -3729,7 +3936,7 @@ function makeBunSteps(pl,P,I){
       steps.push({key:k,title:`Forma i panini`,start:s,end:e,hands:true,body:OL([
         `${hasFridge?`Togli l'impasto dal frigo e rovescialo`:`Rovescia l'impasto`} sul piano, senza farina, e dividilo in <b>${n} pezzi da ${g(I.piece)}</b>, pesandoli.`,
         `Per ogni pezzo porta i bordi al centro, giralo con la chiusura sotto e fallo ruotare sotto la mano a coppa finché è una pallina liscia e tesa. Se scivola, il piano è troppo unto o infarinato.`,
-        `Mettile su una teglia con carta forno, ${flat?`distanziate di almeno 4 cm, e schiacciale con il palmo fino a circa 8 cm di diametro: il bun dello smash è largo e basso, circa ${S.diam}.`:pr?`distanziate di 4–5 cm (oppure a 2 cm l'una dall'altra se vuoi i fianchi morbidi da staccare, stile Martin's), e schiacciale appena con il palmo.`:`distanziate di almeno 5 cm, e schiacciale appena con il palmo: crescono larghe e non a palla.`}${pl.bk.trays>1?` Ne entrano ${pl.bk.perTray} per teglia: prepara ${pl.bk.trays} teglie.`:``}`,
+        `Mettile su una teglia con carta forno, ${pr?`distanziate di 4–5 cm (oppure a 2 cm l'una dall'altra se vuoi i fianchi morbidi da staccare, stile Martin's), e schiacciale con il palmo${flat?` fino a circa 8 cm: per lo smash burger viene largo e basso`:` appena — oppure fino a 8 cm se prepari uno smash burger`}.`:`distanziate di almeno 5 cm, e schiacciale appena con il palmo: crescono larghe e non a palla.`}${pl.bk.trays>1?` Ne entrano ${pl.bk.perTray} per teglia: prepara ${pl.bk.trays} teglie.`:``}`,
         `Copri con pellicola appena unta o con una teglia capovolta.`])+`<p>Per panini tutti uguali puoi usare anelli da 10–11 cm imburrati.</p>`});
     }
     if(k===`appretto`){
@@ -3914,7 +4121,7 @@ function breadCompareHtml(){
   return `<details class="custom"><summary>Le differenze tra i pani</summary>
     <p class="hint">Cambiano soprattutto tre cose: la farina, quanta acqua assorbe e la cottura. Più acqua vuol dire una mollica più aperta, ma anche un impasto più difficile da formare. Zucchero e grassi danno un pane morbido, che si cuoce più basso e senza vapore.</p>
     <div class="tbl-wrap"><table class="cmp-t"><thead><tr><th>Pane</th><th>Farina</th><th>Acqua e grassi</th><th>Crosta e mollica</th><th>Cottura</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="hint">Le percentuali sono sul peso della farina: 68% vuol dire 680 g d'acqua per ogni kg di farina. L'acqua si sceglie nella pagina Ingredienti, con cosa cambia per ogni scelta; le altre percentuali in “Personalizza la ricetta”, nella pagina Dettagli.</p></details>`;
+    <p class="hint">Le percentuali sono sul peso della farina: 68% vuol dire 680 g d'acqua per ogni kg di farina. L'acqua si sceglie nella pagina Ingredienti, con cosa cambia per ogni scelta; le altre percentuali in “Personalizza la ricetta”, nella pagina Riepilogo.</p></details>`;
 }
 /* Segreti e accorgimenti, raggruppati. Alcuni dipendono dal tipo di pane e dal forno. */
 function breadSecretsHtml(S){
@@ -3977,12 +4184,12 @@ function bunCompareHtml(){
     return `<tr><th scope="row">${S.name}</th><td>${S.hyd}% ${lq}${S.egg?`, uova ${S.egg}%`:``}${S.potato?`, patate ${S.potato}%`:``}</td><td>${S.fat===`olio`?`olio`:`burro`} ${S.oil}%, zucchero ${S.sugar}%</td><td>${S.ball} g, ${S.diam}</td><td>${S.crumb}</td></tr>`;
   }).join(``);
   return `<details class="custom"><summary>Le differenze tra i bun (e le varianti senza 100% latte)</summary>
-    <p class="hint">Cambiano grassi, uova, patate e liquidi. Più burro e uova danno un panino più ricco e dorato, che vuole una farina forte. Le patate (lesse o in fiocchi) danno una mollica umida e cedevole per giorni: il <b>Potato roll</b> è il classico panino americano nuvoloso (stile Martin's), mentre lo <b>Smash</b> è più piccolo e schiacciato basso.</p>
+    <p class="hint">Cambiano grassi, uova, patate e liquidi. Più burro e uova danno un panino più ricco e dorato, che vuole una farina forte. Le patate (lesse o in fiocchi) danno una mollica gialla, umida e cedevole per giorni: il <b>Potato roll</b> è il classico panino americano nuvoloso (stile Martin's), perfetto sia per burger classici sia — a 75–85 g e schiacciato un po' di più — per lo smash burger.</p>
     <div class="tbl-wrap"><table class="cmp-t"><thead><tr><th>Bun</th><th>Liquidi e patate</th><th>Grassi e zucchero</th><th>Peso e misura</th><th>Crosta e mollica</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="hint">La percentuale nei liquidi non conta uova (per circa tre quarti acqua) né patate lesse (quasi quattro quinti acqua): per questo potato roll, brioche e smash hanno meno liquidi aggiunti ma restano morbidissimi.</p>
+    <p class="hint">La percentuale nei liquidi non conta uova (per circa tre quarti acqua) né patate lesse (quasi quattro quinti acqua): per questo potato roll e brioche hanno meno liquidi aggiunti ma restano morbidissimi.</p>
     <p class="hint"><b>Non vuoi usare il latte al 100%?</b> Nella pagina <b>Ingredienti</b> puoi scegliere per qualsiasi bun tra solo latte intero, metà latte e metà acqua, solo acqua (o acqua di cottura delle patate) e bevanda vegetale: l'app regola da sola le dosi per mantenere la stessa consistenza.</p>
     ${bunLiqTableHtml()}
-    <p class="hint">Smash burger o burger classico? Lo smash è sottile e croccante, schiacciato sulla piastra: vuole un panino più piccolo e morbido, che si comprime al morso. Il burger alto da 150–200 g vuole un bun più grande e robusto, che regga il succo.</p></details>`;
+    <p class="hint">Smash burger o burger classico? Lo smash è sottile e croccante, schiacciato sulla piastra: scegli il <b>Potato roll</b> intorno a 75–85 g, morbido e cedevole al morso. Il burger alto da 150–200 g vuole un bun più grande (100–120 g) e robusto, che regga il succo.</p></details>`;
 }
 /* Tangzhong / water roux / milk roux: cos'è, differenze con lo yudane e consigli pratici. */
 const TZ_INFO={pro:[`Mollica più soffice, elastica e a buchi fini`,`Resta morbido per qualche giorno in più`,`Utile soprattutto negli impasti leggeri (con sola acqua o senza burro)`],con:[`Un pentolino e 10 minuti in più, più il tempo per raffreddarlo`,`Se lo scaldi troppo o lo usi caldo, perde l'effetto o accelera il lievito`]};
@@ -3991,7 +4198,7 @@ function tzExplainHtml(){
     <p><b>Perché funziona.</b> Verso i 65 °C l'amido della farina si gonfia (gelatinizza), assorbe molta più acqua del normale e la trattiene. Inoltre quella piccola parte di farina cotta non forma glutine tenace: l'impasto resta più estensibile e in forno si gonfia di più. Il pane diventa duro soprattutto perché l'amido raffreddandosi si irrigidisce e cede acqua: con il tangzhong succede molto più piano.</p>
     <p><b>Water roux (acqua) o milk roux (latte)?</b> Con l'<b>acqua</b> l'amido gelatinizza in modo pulito e neutro: è l'ideale se nel resto dell'impasto hai già burro e uova, oppure se vuoi panini soffici senza lattosio e con pochi grassi (come nel bun all'olio o con sola acqua). Con il <b>latte</b> (o metà e metà) porti anche lattosio e proteine: gusto più rotondo e crosta più dorata. Se usi la <b>bevanda d'avena</b> fai attenzione: addensa molto in fretta.</p>
     <p><b>E lo yudane?</b> È il parente giapponese: stessa idea (gelatinizzare l'amido sopra i 65 °C), ma invece di cuocere in pentolino 1:5 si versa acqua <b>bollente</b> sulla farina in rapporto <b>1:1</b> (sul 10–20% della farina) e si lascia raffreddare. Il risultato è molto simile; qui usiamo il tangzhong 1:5 perché diventa una crema morbida che si amalgama più facilmente anche impastando a mano.</p>
-    <p><b>Tangzhong o patate?</b> Nei potato roll e nello smash bun le patate lesse (o i fiocchi) portano già amido gelatinizzato, aggiungendo colore giallo e gusto. Per questo nel Potato roll il tangzhong parte spento, ma puoi comunque attivarlo se cerchi la massima sofficità.</p>
+    <p><b>Tangzhong o patate?</b> Nel Potato roll le patate lesse (o i fiocchi) portano già amido gelatinizzato, aggiungendo colore giallo e gusto. Per questo il tangzhong parte spento, ma puoi comunque attivarlo se cerchi la massima sofficità.</p>
     <p><b>Nella pratica.</b> Farina e liquidi sono presi dal totale: non cambia il lievito. Copri sempre con <b>pellicola a contatto</b> per non far fare la pelle; puoi prepararlo 1–2 giorni prima in frigo (non oltre). Cuocendo evapora un po' di liquido (circa 10 g): se vuoi essere preciso, pesalo a fine cottura e aggiungi i grammi mancanti di liquido freddo nell'impasto.</p>`;
 }
 function bunSecretsHtml(S,P){
@@ -4053,8 +4260,7 @@ const INFO={
     integrale:{lvl:1,pro:[`Lo stampo fa la forma al posto tuo`,`Più fibre e sapore di grano`],con:[`Cresce meno di un pane bianco`,`La crusca assorbe tanta acqua: impasto appiccicoso`]},
     cassetta:{lvl:1,pro:[`Morbido e regolare, perfetto per toast`,`Nessun vapore, nessuna incisione`],con:[`Serve uno stampo da plumcake`,`Con zucchero e grassi lievita più piano`]},
     bun:{lvl:1,pro:[`Morbido ma robusto: regge carne, formaggio e salse`,`Pronto in circa 3 ore, anche a mano`],con:[`Serve una farina forte`,`Il burro va aggiunto alla fine, con un po' di pazienza`]},
-    potato_roll:{lvl:2,pro:[`Mollica gialla, nuvolosa e cedevole che dura giorni`,`Scegli tra patate lesse o fiocchi di patate rapidi`,`Di base metà latte e metà acqua di cottura (o solo acqua)`],con:[`Con patate lesse si parte 1 ora e mezza prima`,`Impasto morbido e un po' appiccicoso`]},
-    smash:{lvl:2,pro:[`Basso e cedevole: perfetto per lo smash burger`,`Le patate (lesse o fiocchi) lo tengono umido per giorni`],con:[`Con patate lesse bisogna lessarle e schiacciarle`,`Impasto più morbido e appiccicoso`]},
+    potato_roll:{lvl:2,pro:[`Mollica gialla, nuvolosa e cedevole che dura giorni`,`Ideale sia per burger classici sia per smash burger (a 75–85 g)`,`Scegli tra patate lesse o fiocchi di patate rapidi`],con:[`Con patate lesse si parte 1 ora e mezza prima`,`Impasto morbido e un po' appiccicoso`]},
     brioche:{lvl:3,pro:[`Ricco, dorato e lucido: il bun delle hamburgerie`,`Mollica gialla e profumata di burro`],con:[`Tanto burro: serve una farina forte e meglio l'impastatrice`,`Colora in fretta in forno`]},
     bun_olio:{lvl:1,pro:[`Senza uova e senza burro, più leggero`,`Con sola acqua o bevanda vegetale è 100% vegetale`],con:[`Meno ricco e un po' più asciutto`,`Si conserva meno a lungo`]}
   },
@@ -4127,7 +4333,7 @@ const ART={
   /* bun: vista di lato, con la base tagliata e, per alcuni, il sesamo */
   bun(k,sesame){
     const board=`<rect x="14" y="124" width="172" height="12" rx="6" fill="var(--a-brick)" opacity=".55"/>`;
-    const flat=k===`smash`, top=flat?84:k===`potato_roll`?64:58, fill=k===`brioche`?`var(--a-loaf-dark)`:k===`bun_olio`||k===`potato_roll`?`var(--a-semola)`:`var(--a-loaf)`;
+    const top=k===`potato_roll`?64:58, fill=k===`brioche`?`var(--a-loaf-dark)`:k===`bun_olio`||k===`potato_roll`?`var(--a-semola)`:`var(--a-loaf)`;
     const hasSeeds=sesame!=null?!!sesame:(STYLES[k]?!!STYLES[k].sesame:(k===`bun`||k===`bun_olio`));
     const seeds=hasSeeds?[[62,84],[78,72],[96,66],[114,68],[132,76],[146,90],[70,98],[92,86],[110,84],[128,92],[56,104],[140,104],[100,98]].map(([x,y])=>`<ellipse cx="${x}" cy="${y+(top-58)*.6}" rx="2.6" ry="1.3" fill="var(--a-dust)" transform="rotate(${(x*7)%60-30} ${x} ${y})"/>`).join(``):``;
     const shine=k===`brioche`||k===`potato_roll`?`<path d="M64 ${top+18} Q100 ${top+4} 136 ${top+18}" stroke="#fff" stroke-opacity="${k===`potato_roll`?`.28`:`.35`}" stroke-width="5" fill="none" stroke-linecap="round"/>`:``;
@@ -4461,7 +4667,7 @@ const HOW_VID={
   autolisi_mano:{id:`jg5yB-qCbnA`,t:98,e:140,lbl:`Fare l'autolisi a mano in ciotola`,who:`Forno e Pietra`},
   autolisi_mixer:{id:`L7z9u_RKQFk`,t:255,e:366,lbl:`Fare l'autolisi in planetaria`,who:`Malati di Pizza`},
   pesata:{id:`s-_d4XTFSq4`,t:108,e:215,lbl:`Pesare piccole dosi di lievito senza bilancia di precisione`,who:`Gigio Attanasio`},
-  patate:{id:`tCJqL5vNzRQ`,t:92,e:129,lbl:`Preparare le patate per i burger bun`,who:`Forno e Pietra`},
+  patate:{id:`XnKm3rR0YtM`,t:5,e:38,lbl:`Lessare le patate e schiacciarle a caldo con lo schiacciapatate`,who:`GialloZafferano`},
   condimento:{id:`A4Qy6YWGNuc`,t:155,e:250,lbl:`Tagliare la mozzarella e preparare il pomodoro`,who:`Malati di Pizza`},
   tangzhong:{id:`C2q4j7qp6vk`,t:95,e:145,lbl:`Preparare il tangzhong (milk roux) con latte e farina`,who:`Malati di Pizza`},
   water_roux:{id:`RegGCKDQ6xs`,t:117,e:260,lbl:`Preparare il water roux (tangzhong ad acqua)`,who:`tu_valentina`},
@@ -4635,46 +4841,52 @@ function outlookHtml(){ const ses=isBun()?params(state).sesame:null; return `<di
 /* ---------- procedura a pagine ---------- */
 const ui={page:0,reached:0,reviewed:false};
 const PAGES=[
-  [`Cosa`,`Cosa prepari?`,`Scegli pizza, pane o burger bun, poi lo stile. Per ognuno trovi i pregi e i punti a cui fare attenzione.`],
-  [`Quando`,`Quante e per quando?`,`Quante pizze, quando le vuoi e quanta lievitazione. Se hai già iniziato, dimmi a che punto sei e riparto da lì.`],
-  [`Casa`,`Che temperature hai?`,`La temperatura di casa e del frigo decide quanto lievito serve e quanto durano le attese.`],
-  [`Forno`,`Con che forno cuoci?`,`Il forno cambia temperatura, tempi di cottura e come stendi la pizza.`],
-  [`Impasto`,`Come impasti?`,`A mano o con l'impastatrice: cambiano la temperatura dell'acqua e i gesti da fare.`],
-  [`Ingredienti`,`Farina, acqua e lievito`,`Dimmi come la vuoi e ti consiglio la farina o il mix, oppure cerca la tua per marca. Poi scegli quanta acqua: ti spiego cosa cambia. Non serve conoscere la “W”.`],
-  [`Dettagli`,`Ultimi dettagli`,`Metodo e percentuali della ricetta. Tutto facoltativo: se vanno bene i valori consigliati, vai al piano.`],
-  [`Piano`,`Il tuo piano`,``]
+  [`Ricetta`,`Cosa prepari?`],
+  [`Quantità`,`Quanto ne prepari?`],
+  [`Quando`,`Scegli orario e lievitazione`],
+  [`Temperature`,`Che temperature hai?`,`Servono per calcolare il lievito e i tempi di attesa.`],
+  [`Forno`,`Con che forno cuoci?`],
+  [`Impasto`,`Come impasti?`,`Adatto i passaggi e la temperatura del liquido.`],
+  [`Farina`,`Che farina usi?`,`Puoi tenere quella proposta o sceglierne un’altra.`],
+  [`Ingredienti`,`Acqua e lievito`],
+  [`Riepilogo`,`Controlla la ricetta`],
+  [`Piano`,`Il tuo piano`]
 ];
 const LAST=PAGES.length-1;
-/* indici delle pagine: usare questi, non i numeri */
-const PG={cosa:0,quando:1,casa:2,forno:3,impasto:4,ingr:5,lievit:6};
-const PAGES_PANE={
-  1:[`Quando`,`Quanto pane e per quando?`,`Quanto pane, per quando ti serve e quanta lievitazione: calcolo quando iniziare, raffreddamento compreso. Se hai già iniziato, riparto da dove sei.`],
-  3:[`Forno`,`Con che forno cuoci?`,`Il forno cambia temperatura e tempi di cottura. Per il pane conta anche il vapore.`],
-  6:[`Dettagli`,`Ultimi dettagli`,`Le percentuali della ricetta. Tutto facoltativo: se vanno bene i valori consigliati, vai al piano.`]};
-const PAGES_BUN={
-  1:[`Quando`,`Quanti panini e per quando?`,`Quanti panini, per quando ti servono e quanta lievitazione: calcolo quando iniziare, cottura compresa. Se hai già iniziato, riparto da dove sei.`],
-  3:[`Forno`,`Con che forno cuoci?`,`I bun si cuociono in teglia nel forno di casa.`],
-  5:[`Ingredienti`,`Farina, liquidi e lievito`,`Scegli la farina, il tipo di liquido (latte, metà acqua, sola acqua o bevanda vegetale) e il lievito: ti spiego cosa cambia nel panino.`],
-  6:[`Dettagli`,`Ultimi dettagli`,`Il tangzhong e le percentuali della ricetta. Facoltativo: se vanno bene i valori consigliati, vai al piano.`]};
-function pageInfo(i){ return isBun()&&PAGES_BUN[i]||isBread()&&PAGES_PANE[i]||PAGES[i]; }
+const PG={cosa:0,quantita:1,quando:2,casa:3,forno:4,impasto:5,ingr:6,liquidi:7,lievit:8};
+function pageInfo(i){
+  if(i===PG.quantita) return [PAGES[i][0],STYLES[state.style].teglia?`Misure e quantità`:STYLES[state.style].name];
+  if(i===PG.liquidi&&isBun()) return [PAGES[i][0],`Liquidi e lievito`];
+  return PAGES[i];
+}
 
 function opt(set,val,on,art,body,dis){ return `<button type="button" class="opt ${on?`on`:``}${art?``:` noart`}" data-set="${set}" data-val="${val}" aria-pressed="${on}" ${dis?`disabled`:``}>${art?`<span class="art">${art}</span>`:``}<span class="ob">${body}</span></button>`; }
 
 function bunSesameHtml(){
-  const S=STYLES[state.style]; if(!S||!S.bun) return ``;
-  const P=params(state), on=P.sesame, def=!!S.sesame;
-  return `<h3 class="sect">Vuoi i semi di sesamo sopra?</h3>
-    <div class="opts two" id="bunsesopts">
-      <button type="button" class="opt noart${on?` on`:``}" data-bun-sesame="true" aria-pressed="${on}"><span class="ob"><span class="ot"><b>Con semi di sesamo</b>${def?`<em class="tag">consigliato</em>`:``}</span><span class="od">Il classico panino da burger: profumo leggermente tostato in forno. Li premi appena dopo la spennellata così non cadono.</span></span></button>
-      <button type="button" class="opt noart${!on?` on`:``}" data-bun-sesame="false" aria-pressed="${!on}"><span class="ob"><span class="ot"><b>Lisci, senza sesamo</b>${!def?`<em class="tag">consigliato</em>`:``}</span><span class="od">Superficie liscia e dorata, come nei potato roll americani, nello smash burger e nei brioche bun.</span></span></button>
-    </div>`;
+  if(!isBun()) return ``;
+  const sesame=params(state).sesame;
+  return `<section id="sesame-path" class="question"><h3>Vuoi i semi di sesamo sopra?</h3>
+    <div class="picks" id="bunsesopts">${[true,false].map(on=>
+      `<button type="button" data-bun-sesame="${on}" aria-pressed="${sesame===on}">${ART.bun(state.style,on)}<b>${on?`Con sesamo`:`Senza sesamo`}</b></button>`).join(``)}</div></section>`;
 }
+const styleHint={
+  classica:"Centro sottile e bordo soffice", contemporanea:"Bordo alto e arioso", canotto:"Bordo molto gonfio, più difficile",
+  romana:"Sottile e croccante", teglia:"Alta e soffice, base croccante",
+  bun:"Morbido, con latte e burro", potato_roll:"Con patate, nuvoloso: burger e smash",
+  brioche:"Dorato, ricco di burro e uova", bun_olio:"Leggero e semplice"
+};
 function pgStyle(){
   const cat=catOf(state.style);
-  const pick=`<div class="opts two cat-pick">${opt(`cat`,`pizza`,cat===`pizza`,ART.style(`contemporanea`),`<b>Pizza</b><span class="od">Napoletana, contemporanea, canotto, romana, in teglia.</span>`)}${opt(`cat`,`pane`,cat===`pane`,ART.bread(`pagnotta`),`<b>Pane</b><span class="od">Pagnotta, filoncini, ciabatta, siciliano, pugliese, semola, integrale, pan bauletto.</span>`)}${opt(`cat`,`bun`,cat===`bun`,ART.bun(`bun`),`<b>Burger bun</b><span class="od">Bun al latte, potato roll, smash burger, brioche e all'olio.</span>`)}</div>`;
-  const list=Object.entries(STYLES).filter(([k])=>catOf(k)===cat).map(([k,s])=>{const i=INFO.style[k];
-    return opt(`style`,k,k===state.style,ART.style(k,null,k===state.style&&cat===`bun`?params(state).sesame:null),`<span class="ot"><b>${s.name}</b>${lvl(i.lvl)}</span><span class="od">${s.desc}</span>${pc(i)}`);}).join(``);
-  return `${pick}<h3 class="sect">${cat===`bun`?`Che bun vuoi?`:cat===`pane`?`Che pane vuoi?`:`Che pizza vuoi?`}</h3><div class="opts">${list}</div>${cat===`bun`?`${bunSesameHtml()}${bunCompareHtml()}`:cat===`pane`?breadCompareHtml():``}`;
+  const pick=[[`pizza`,`Pizza`],[`pane`,`Pane`],[`bun`,`Burger bun`]].map(([k,label])=>
+    opt(`cat`,k,cat===k,``,`<b>${label}</b>`)).join(``);
+  const list=Object.entries(STYLES).filter(([k])=>catOf(k)===cat).map(([k,s])=>
+    opt(`style`,k,k===state.style,ART.style(k,null,k===state.style&&cat===`bun`?params(state).sesame:null),
+      `<b>${s.name}</b><span class="od">${styleHint[k]||s.desc}</span>`)).join(``);
+  const info=INFO.style[state.style];
+  return `<div class="opts two cat-pick">${pick}</div>
+    <div class="opts styles ${cat}">${list}</div>${bunSesameHtml()}
+    <details class="fold"><summary>${STYLES[state.style].name} · pro e contro ${lvl(info.lvl)}</summary><p>${STYLES[state.style].desc}</p>${pc(info)}</details>
+    ${cat===`bun`?bunCompareHtml():cat===`pane`?breadCompareHtml():``}`;
 }
 /* orari delle scorciatoie: la pizza alle 20; pane e bun a pranzo (12:30) e a cena (19:00), già pronti */
 function dinnerAt(add,h=20,m=0){ const d=new Date(); d.setDate(d.getDate()+add); d.setHours(h,m,0,0); return d; }
@@ -4703,7 +4915,7 @@ function dinnerChips(){
     const day=add===0?`alle ${hh}`:`${wd.slice(0,3)} ${d.getDate()}/${d.getMonth()+1}, alle ${hh}`;
     const what=!pk?`non c'è tempo`:pk===`giornata`?`in giornata`:`lievitazione fino a ${PLANS[pk].h} ore`;
     const on=sel===t;
-    items.push(`<button type="button" class="dchip${on?` on`:``}" data-dinner-at="${t}" aria-pressed="${on}"><b>${name}</b><span>${day}</span><span>${what}</span></button>`);
+    items.push(`<button type="button" class="dchip${on?` on`:``}" data-dinner-at="${t}" aria-pressed="${on}"><b>${name}</b><span>${day}</span><span class="sr">${what}</span></button>`);
   }
   return `<div class="dchips">${items.join(``)}</div>`;
 }
@@ -4723,7 +4935,7 @@ function timeBlock(mode){
 }
 function dinnerToday(){ return new Date(state.dinner).toDateString()===new Date(Date.now()).toDateString(); }
 function pgWhen(){
-  return `${qtyHtml()}<div id="when-avail">${whenAvail()}</div>`;
+  return `<div id="when-avail">${whenAvail()}</div>`;
 }
 /* Scelta cottura insieme o a turni (per più pani, più teglie o più teglie di bun), in base al forno scelto. */
 function bakeTogetherHtml(){
@@ -4765,7 +4977,7 @@ function qtyHtml(){
     const P=params(state), fl=P.ball/(1+(P.hyd+P.salt+P.oil+P.sugar+P.egg+P.potato)/100);
     return `<div class="card"><div class="count-big"><span class="lbl">Quanti panini?</span><div class="stepper"><button type="button" data-step="-1" aria-label="Un panino in meno">−</button><output id="n-out">${state.n}</output><button type="button" data-step="1" aria-label="Un panino in più">+</button></div></div><div class="pizzas" id="pizzas">${ART.miniBun().repeat(Math.min(state.n,16))}</div>
       <div class="row"><label class="fld" for="bw">Peso di ogni panino, da crudo<input id="bw" type="number" inputmode="numeric" min="50" max="200" step="5" value="${P.ball}"><i>g</i></label></div>
-      <p class="hint">Ogni panino da ${g(P.ball)} richiede circa ${g(fl)} di farina e in forno diventa di circa ${S.diam}. ${S.flat?`Per lo smash burger bastano 70–90 g.`:`Per un burger da 150–180 g vanno bene 100–120 g; per lo smash 70–90 g.`}</p><div id="bake-tog">${bakeTogetherHtml()}</div>${byFlourBox()}</div>`;
+      <p class="hint">Ogni panino da ${g(P.ball)} richiede circa ${g(fl)} di farina e in forno diventa di circa ${P.ball<=85?`9–10 cm`:S.diam}. Per un burger da 150–180 g vanno bene 95–120 g; per lo smash burger 75–85 g.</p><div id="bake-tog">${bakeTogetherHtml()}</div>${byFlourBox()}</div>`;
   }
   if(S.bread){
     const P=params(state), fl=P.ball/(1+(P.hyd+P.salt+P.oil+P.sugar)/100);
@@ -4798,28 +5010,25 @@ const ORG_ICO={
   start:`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z"/></svg>`,
   midway:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16l-1.5 7.5a2 2 0 0 1-2 1.5h-9a2 2 0 0 1-2-1.5z"/><path d="M8 11c0-3 2-5 4-5s4 2 4 5"/></svg>`};
 function choiceBtn(set,val,on,label){ return `<button type="button" class="choice-b${on?` on`:``}" data-set="${set}" data-val="${val}" aria-pressed="${on}">${label}</button>`; }
-function dinnerFldHtml(){ const w=whenWords(); return `<h4 class="card-t">${w.ready}</h4><label class="fld" for="dinner">Giorno e ora<input id="dinner" type="datetime-local" value="${toLocalInput(state.dinner)}"></label>
-    <div id="dinner-chips">${dinnerChips()}</div><p class="hint">${w.readyHint}</p>`; }
+function dinnerFldHtml(){ const w=whenWords(); return `<label class="fld" for="dinner">${w.ready}<input id="dinner" type="datetime-local" value="${toLocalInput(state.dinner)}"></label>
+    <div id="dinner-chips">${dinnerChips()}</div>`; }
 function whenAvail(){
   const mode=state.prepMode||`plan`, org=orgOf(mode), bread=isBread(), w=whenWords();
-  const tabs=[[`dinner`,bread?`So per quando mi serve`:`So a che ora si mangia`,`Ti dico io quando iniziare.`],
-    [`start`,`So da quando posso iniziare`,`Ti dico quando ${w.canShort}.`],
+  const tabs=[[`dinner`,bread?`Ora desiderata`:`Ora del pasto`,`Ti dico io quando iniziare.`],
+    [`start`,`Ora di inizio`,`Ti dico quando ${w.canShort}.`],
     [`midway`,`Ho già iniziato`,`Riparto da dove sei.`]];
-  const seg=`<h3 class="sect">Come ti organizzi?</h3><div class="seg three">${tabs.map(([k,b,sub])=>`<button type="button" class="seg-b${org===k?` on`:``}" data-org="${k}" aria-pressed="${org===k}"><span class="seg-ico">${ORG_ICO[k]}</span><span><b>${b}</b><small>${sub}</small></span></button>`).join(``)}</div>`;
+  const seg=`<div class="seg three">${tabs.map(([k,b,sub])=>`<button type="button" class="seg-b${org===k?` on`:``}" data-org="${k}" aria-pressed="${org===k}"><span class="seg-ico">${ORG_ICO[k]}</span><span><b>${b}</b><small>${sub}</small></span></button>`).join(``)}</div>`;
   let body;
   if(org===`start`) body=`<h4 class="card-t">Da quando puoi iniziare?</h4>
     <div class="choice">${choiceBtn(`prepMode`,`now`,mode===`now`,`Da adesso`)}${choiceBtn(`prepMode`,`from`,mode===`from`,`Da un’ora precisa`)}</div>
     ${mode===`from`?`<label class="fld fld-inline" for="prep-from">Posso iniziare<input id="prep-from" type="datetime-local" value="${toLocalInput(new Date(readyStart()))}"></label><p class="hint">Anche oggi per domani: nessun passaggio verrà prima di quest’ora.</p>`:``}
     <div class="wsub" id="ready-opts">${soonHtml()}</div>`;
   else if(org===`midway`) body=midBodyHtml();
-  else body=`${dinnerFldHtml()}<div class="wsub" id="when-sub">${whenSubHtml()}</div>`;
-  return `${seg}<div id="when-warn">${warnHtml()}</div><div class="card when-card">${body}<div class="wsub" id="when-checks">${checksHtml()}</div></div>${org===`dinner`?planPickHtml():``}`;
+  else body=`${dinnerFldHtml()}${planPickHtml()}<details class="hours" ${mode!==`plan`||state.dayFrom?`open`:``}><summary>Disponibilità · ${mode===`plan`&&!state.dayFrom?`appena possibile`:`personalizzata`}</summary><div class="wsub" id="when-sub">${whenSubHtml()}</div></details>`;
+  return `${seg}<div id="when-warn">${warnHtml()}</div><div class="card when-card">${body}<details class="hours" ${state.nightOk||warmShown(timeBlock())?`open`:``}><summary>Orari notturni${isBread()?` e altre opzioni`:``}</summary><div id="when-checks">${checksHtml()}</div></details></div>`;
 }
-/* "Quanta lievitazione?": nella pagina Quando, sotto l'ora, perché tempo e lievitazione sono la stessa domanda.
-   Per la pizza ci sono anche biga e poolish (i dettagli nella pagina Dettagli). */
 function planPickHtml(){
-  const bun=isBun(), bread=isBread();
-  return `<h3 class="sect">Quanta lievitazione?</h3><p class="hint sect-hint">${bun?`In giornata sono pronti in 3–4 ore. Con una notte in frigo serve meno lievito e si formano freddi, più facili.`:bread?`In giornata è più semplice. Con una notte in frigo il pane ha più profumo e si conserva meglio.`:`Più ore vuol dire più sapore e una pizza più leggera, ma si parte prima e serve una farina che regga.`} Per ogni percorso vedi quando inizi.</p><div class="opts" id="plans">${plansHtml()}</div>`;
+  return `<section class="question" id="duration"><h3>Quanta lievitazione?</h3><div id="plans">${plansHtml()}</div></section>`;
 }
 /* ---------- "Ho già iniziato": a che punto è l'impasto, da quando, com'è (vedi buildMidPlan) ---------- */
 function midWords(){
@@ -4860,7 +5069,7 @@ function midBodyHtml(){
   const S=STYLES[state.style], W=midWords(), w=whenWords(), cur=state.prepMode===`existing`?`pref`:(midPhaseKeys(state.style).includes(state.startedPhase)?state.startedPhase:`impasto`);
   const keys=[...midPhaseKeys(state.style),...(S.bread?[]:[`pref`])];
   const pick=`<h4 class="card-t">A che punto sei?</h4><div class="ck-opts mid-ph" role="group" aria-label="A che punto sei">${keys.map(k=>{ const [l,sub]=midPhaseInfo(k); return `<button type="button" class="ck-opt${k===cur?` on`:``}" data-mid-phase="${k}" aria-pressed="${k===cur}"><span><b>${l}</b><small>${sub}</small></span></button>`; }).join(``)}</div>`;
-  if(cur===`pref`) return `${pick}<div class="wsub">${dinnerFldHtml()}<p class="hint">Nella pagina Dettagli scegli biga o poolish e registra le quantità che hai già mescolato. Non le ridimensioniamo.</p></div>`;
+  if(cur===`pref`) return `${pick}<div class="wsub">${dinnerFldHtml()}<p class="hint">Nella pagina Riepilogo scegli biga o poolish e registra le quantità che hai già mescolato. Non le ridimensioniamo.</p></div>`;
   const since=`<label class="fld fld-inline" for="prep-from">${midPhaseInfo(cur)[2]}<input id="prep-from" type="datetime-local" max="${toLocalInput(new Date())}" value="${toLocalInput(new Date(readyStart()))}"></label>`;
   if(cur===`impasto`) return `${pick}<div class="wsub">${since}<p class="hint">L’ora in cui hai messo insieme gli ingredienti. Il piano parte da lì: in modalità cucina i passaggi già passati risultano fatti e riprendi da quello a cui sei arrivato. Scegli qui sotto quando ${w.canShort}, oppure scrivi l’ora più in basso. Vale per l’impasto diretto.</p>${startedYeastFld()}</div>
     <div class="wsub" id="ready-opts">${soonHtml()}</div><div class="wsub"><label class="fld" for="dinner">${w.ready}<input id="dinner" type="datetime-local" value="${toLocalInput(state.dinner)}"></label></div>`;
@@ -5005,14 +5214,14 @@ function pgRoom(){
     <p class="temp-say" id="room-say">${tempSay(state.room)}</p>
     <div class="row"><label class="fld" for="fridge">Temperatura del frigo<input id="fridge" type="number" inputmode="numeric" min="1" max="10" value="${state.fridge}"><i>°C</i></label></div>
     <p class="hint">Non lo sai? La maggior parte dei frigoriferi sta tra 4 e 6 °C nel ripiano centrale.</p>
-    <div class="row"><label class="fld" for="flour-t">Temperatura della farina, se è diversa dalla casa<input id="flour-t" type="number" inputmode="numeric" min="0" max="35" placeholder="come la casa" value="${state.flourT??``}"><i>°C</i></label></div>
-    <p class="hint">Serve solo se la farina sta in un posto più freddo o più caldo della casa, come una cantina o un mobile vicino al forno: cambia la temperatura dell'acqua. Con il caldo, se l'acqua di frigo non basta, ti dico quanta sostituirne con ghiaccio tritato.</p>
+    <details class="hours" ${state.flourT!=null?`open`:``}><summary>Farina più fredda o più calda della casa?</summary><div class="row"><label class="fld" for="flour-t">Temperatura della farina, se è diversa dalla casa<input id="flour-t" type="number" inputmode="numeric" min="0" max="35" placeholder="come la casa" value="${state.flourT??``}"><i>°C</i></label></div>
+    <p class="hint">Serve solo se la farina sta in un posto più freddo o più caldo della casa, come una cantina o un mobile vicino al forno: cambia la temperatura dell'acqua. Con il caldo, se l'acqua di frigo non basta, ti dico quanta sostituirne con ghiaccio tritato.</p></details>
   </div>`;
 }
 function pgOven(){
   return `  ${isBun()?`<p class="hint">I bun si cuociono su una teglia nel forno di casa, senza vapore: pietra e acciaio non servono.</p>`:isBread()?`<p class="hint">Per il pane serve vapore nei primi minuti di cottura: ti spiego come farlo con una teglia d'acqua sul fondo. Con la pentola di ghisa il vapore lo fa il pane da solo.</p>`:``}
   ${STYLES[state.style].ovens?`<p class="hint">Per ${STYLES[state.style].name.toLowerCase()} mostro solo i forni adatti: la forma non entra nella pentola di ghisa${state.style===`pugliese`?`, e il forno a legna è quello tradizionale`:``}.</p>`:``}
-  ${ovenModelHtml()}<div class="opts small">${Object.entries(OVENS).filter(([k,o])=>o.cats.includes(catOf(state.style))&&(!STYLES[state.style].ovens||STYLES[state.style].ovens.includes(k))).map(([k,o])=>opt(`oven`,k,k===state.oven,ART.oven(k),`<b>${o.name}</b>${o.sub?`<span class="ox">${o.sub}</span>`:``}<span class="ox">fino a ${o.maxT} °C</span>`)).join(``)}</div><div id="oven-tog">${ovenTogHtml()}</div>`;
+  ${isBread()?``:`<details class="fold" ${modelOf(state)?`open`:``}><summary>Seleziona marca e modello</summary>${ovenModelHtml()}</details>`}<div class="opts small">${Object.entries(OVENS).filter(([k,o])=>o.cats.includes(catOf(state.style))&&(!STYLES[state.style].ovens||STYLES[state.style].ovens.includes(k))).map(([k,o])=>opt(`oven`,k,k===state.oven,ART.oven(k),`<b>${o.name}</b>${o.sub?`<span class="ox">${o.sub}</span>`:``}<span class="ox">fino a ${o.maxT} °C</span>`)).join(``)}</div><div id="oven-tog">${ovenTogHtml()}</div>`;
 }
 function pgMixer(){
   return `<div class="opts two">${opt(`mixer`,`false`,!state.mixer,ART.mixer(false),`<b>A mano</b><span class="od">Bastano una ciotola e 10 minuti di pazienza.</span>`)}${opt(`mixer`,`true`,state.mixer,ART.mixer(true),`<b>Con l'impastatrice</b><span class="od">Più comodo con gli impasti molto idratati.</span>`)}</div>`;
@@ -5187,11 +5396,11 @@ function hydSteps(x,P){
 function hydBoxHtml(){
   const C=hydChoices(state); if(!C) return ``;
   const P=params(state), S=P.S, cat=catOf(state.style), rec=hydRec(state);
-  const cards=C.map(x=>`<button type="button" class="opt noart hydopt${x.cur?` on`:``}" data-hyd="${x.h}" aria-pressed="${x.cur}"><span class="ob"><span class="ot"><b>${x.h}%</b>${x.rec?`<em class="tag">consigliata</em>`:`<span>${HYD_NAME[x.rel]}</span>`}${x.over?`<em class="tag warn">oltre la farina</em>`:``}</span>${hydLvl(x.lvl)}<span class="od">${hydResult(x,S,cat)}</span><ul class="hsteps">${hydSteps(x,P).map(t=>`<li>${t}</li>`).join(``)}</ul></span></button>`).join(``);
+  const cards=C.map(x=>`<button type="button" class="hydopt" data-hyd="${x.h}" aria-pressed="${x.cur}"><span class="ot"><b>${x.h}%</b>${x.rec?`<em class="tag">consigliata</em>`:`<span>${HYD_NAME[x.rel]}</span>`}${x.over?`<em class="tag warn">oltre la farina</em>`:``}</span>${hydLvl(x.lvl)}</button>`).join(``);
   return `<h3 class="sect">Quanta acqua?</h3>
-    <p class="hint">È l'idratazione: l'acqua in rapporto alla farina. Il ${rec}% vuol dire ${rec*10} g d'acqua per ogni kg di farina. Più acqua dà ${cat===`pizza`?(S===STYLES.romana?`una pizza più morbida e meno croccante`:S.teglia?`un interno più leggero e con più bolle`:`un cornicione più leggero`):`una mollica più aperta e umida`}, se la farina la regge${cat===`pizza`&&!S.teglia&&S!==STYLES.romana?` e il forno è abbastanza caldo da asciugarla`:``}: l'impasto si attacca di più e servono gesti diversi.${cat===`pizza`&&!S.teglia&&S!==STYLES.romana&&/^casa/.test(state.oven)?` Nel forno di casa la pizza tonda cuoce più piano: oltre il 70% il cornicione rischia di restare umido o di seccarsi prima di colorire.`:``}${!state.mixer&&rec>=70?` A mano, oltre il 70% l'impasto è appiccicoso: se è la prima volta parti dalla scelta più facile.`:``} La consigliata dipende dallo stile e dalla farina che hai scelto${hydShift(S,P.F)?`: con questa farina ${hydShift(S,P.F)>0?`sale`:`scende`} di ${Math.abs(hydShift(S,P.F))} punti`:``}.</p>
-    <div class="opts" id="hydopts">${cards}</div>
-    <details class="custom"><summary>Come si lavora un impasto con tanta acqua</summary>
+    <div class="picks" id="hydopts">${cards}</div><details class="hours"><summary>Come cambia l’impasto con più acqua?</summary><p class="hint">È l'idratazione: l'acqua in rapporto alla farina. Il ${rec}% vuol dire ${rec*10} g d'acqua per ogni kg di farina. Più acqua dà ${cat===`pizza`?(S===STYLES.romana?`una pizza più morbida e meno croccante`:S.teglia?`un interno più leggero e con più bolle`:`un cornicione più leggero`):`una mollica più aperta e umida`}, se la farina la regge${cat===`pizza`&&!S.teglia&&S!==STYLES.romana?` e il forno è abbastanza caldo da asciugarla`:``}: l'impasto si attacca di più e servono gesti diversi.${cat===`pizza`&&!S.teglia&&S!==STYLES.romana&&/^casa/.test(state.oven)?` Nel forno di casa la pizza tonda cuoce più piano: oltre il 70% il cornicione rischia di restare umido o di seccarsi prima di colorire.`:``}${!state.mixer&&rec>=70?` A mano, oltre il 70% l'impasto è appiccicoso: se è la prima volta parti dalla scelta più facile.`:``} La consigliata dipende dallo stile e dalla farina che hai scelto${hydShift(S,P.F)?`: con questa farina ${hydShift(S,P.F)>0?`sale`:`scende`} di ${Math.abs(hydShift(S,P.F))} punti`:``}.</p>
+    ${C.map(x=>`<p><b>${x.h}%</b> · ${hydResult(x,S,cat)}</p><ul class="hsteps">${hydSteps(x,P).map(t=>`<li>${t}</li>`).join(``)}</ul>`).join(``)}</details>
+    <details class="hours"><summary>Come si lavora un impasto con tanta acqua</summary>
       <ul class="gsay"><li><b>Mani bagnate, non farina:</b> la farina in più cambia le dosi e indurisce l'impasto. Bagnati le mani e usa un tarocco (raschietto) per staccarlo.</li>
       <li><b>Pieghe invece di impastare a lungo:</b> la forza arriva con il tempo e con le pieghe, non con la fatica. L'app le mette nel piano da sola, dal ${HYD_FOLD}%.</li>
       ${cat===`pane`?`<li><b>Laminazione:</b> dal ${HYD_LAM}% l'impasto si allarga sul piano bagnato in un velo sottile e si ripiega: dà forza senza strapparlo. Poi le pieghe a bobina, sollevandolo dal centro.</li><li><b>Formatura decisa:</b> tendi bene la superficie e metti il pane nel cestino infarinato con la semola, così tiene la forma.</li>`:`<li><b>Stesura delicata:</b> premi con i polpastrelli dal centro verso il bordo senza schiacciarlo, e usa semola sotto la pizza perché non si attacchi alla pala.</li>`}
@@ -5248,8 +5457,8 @@ function protSay(v){
 }
 function flourPickHtml(){
   const cat=catOf(state.style), pv=state.flourProt;
-  return `<div class="card fpick"><h4 class="card-t">Cerca la tua farina</h4>
-    <label class="fld" for="fsearch">Marca o nome<input id="fsearch" type="search" autocomplete="off" placeholder="Es. Caputo, Manitoba, Petra" value="${esc(ui.fq||``)}"></label>
+  return `<div class="card fpick"><h4 class="sr">Cerca la tua farina</h4>
+    <label class="fld" for="fsearch">Cerca la tua farina per marca o nome<input id="fsearch" type="search" autocomplete="off" placeholder="Es. Caputo, Manitoba, Petra" value="${esc(ui.fq||``)}"></label>
     <div id="fresults">${prodListHtml()}</div>
     <div id="fsel">${prodCardHtml()}</div>
     <details class="fprot"${pv!=null?` open`:``}><summary>Non la trovi? Usa le proteine scritte sul pacco</summary>
@@ -5257,7 +5466,7 @@ function flourPickHtml(){
       <div class="row prot-row"><label class="fld" for="fprot">Proteine per 100 g<input id="fprot" type="number" inputmode="decimal" min="${PROT_MIN}" max="${PROT_MAX}" step="0.1" placeholder="Es. 12,5" value="${pv??``}"><i>g</i></label><button type="button" class="btn" id="fprot-ok">Usa questo valore</button></div>
       <p class="hint" id="fprot-say">${pv!=null?esc(protSay(pv)):`Più proteine di solito vuol dire una farina più forte, ma non sempre: è una stima.`}</p>
     </details>
-    <p class="hint">Mancano marche importanti? Per ora ci sono solo farine con W o proteine dichiarate dal mulino; le altre arriveranno.</p></div>`;
+    </div>`;
 }
 /* ---------- forno per marca e modello (pagina Forno) ---------- */
 function ovenModelHtml(){
@@ -5303,41 +5512,44 @@ function bunLiqBoxHtml(opts){
   const cards=Object.entries(BUN_LIQS).map(([k,L])=>{
     const on=k===cur, h=state.over.hyd!=null?state.over.hyd:bunLiqHyd(S,k);
     const hEff=P.potKind===`fiocchi`&&P.potato>0?h+P.potato*POT_FLAKES.water:h;
-    const tags=`${k===def?`<em class="tag">consigliato</em>`:``}${k===`acqua`||k===`vegetale`?(vegOk?`<em class="tag">100% vegetale</em>`:`<em class="tag">senza lattosio</em>`):``}`;
-    const sub=k===`misto`?`${num(hEff,1)}% liquidi (metà latte, metà acqua${P.potato>0&&P.potKind!==`fiocchi`?` di patate`:``})`:k===`acqua`&&P.potato>0&&P.potKind!==`fiocchi`?`${num(hEff,1)}% acqua di cottura delle patate`:`${num(hEff,1)}% ${L.short.toLowerCase()}`;
-    return `<button type="button" class="opt noart${on?` on`:``}" data-bun-liq="${k}" aria-pressed="${on}"><span class="ob"><span class="ot"><b>${L.name}</b>${tags}</span><span class="ox">${sub}</span><span class="od">${L.desc}</span>${pc(L)}</span></button>`;
+    const tags=k===def?`<small>Consigliato</small>`:vegOk&&(k===`acqua`||k===`vegetale`)?`<small>100% vegetale</small>`:``;
+    return `<button type="button" data-bun-liq="${k}" aria-pressed="${on}"><b>${L.name}</b>${tags||`<small>${num(hEff,1)}% liquidi</small>`}</button>`;
   }).join(``);
   let potHtml=``;
   if(P.potato>0&&!(opts&&opts.noPot)){
     const pk=P.potKind||`lesse`;
-    const pCards=Object.entries(BUN_POTS).map(([k,K])=>{
+    const pCards=Object.keys(BUN_POTS).map(k=>{
       const on=k===pk;
-      const sub=k===`fiocchi`?`${num(P.potato*POT_FLAKES.solid,1)}% fiocchi + ${num(P.potato*POT_FLAKES.water,1)}% liquidi · niente bollitura`:`${num(P.potato)}% patate lesse · si inizia 1 ora e mezza prima`;
-      return `<button type="button" class="opt noart${on?` on`:``}" data-bun-pot="${k}" aria-pressed="${on}"><span class="ob"><span class="ot"><b>${K.name}</b>${k===`lesse`?`<em class="tag">tradizionale</em>`:`<em class="tag">più rapido</em>`}</span><span class="ox">${sub}</span><span class="od">${K.desc}</span>${pc(K)}</span></button>`;
+      return `<button type="button" data-bun-pot="${k}" aria-pressed="${on}"><b>${k===`lesse`?`Patate lesse`:`Fiocchi di patate`}</b></button>`;
     }).join(``);
     potHtml=`<h3 class="sect">Patate fresche o fiocchi di patate?</h3>
-      <p class="hint">Sia le patate lesse sia i fiocchi secchi del purè (100% patate, senza sale né latte) tengono la mollica umida per giorni. Con i fiocchi non devi bollire nulla e l'app ricalcola da sola il liquido in più.</p>
-      <div class="opts two" id="bunpotopts">${pCards}</div>`;
+      <div class="picks" id="bunpotopts">${pCards}</div><p class="hint">${pk===`fiocchi`?`Usa fiocchi di sole patate, senza sale né latte. Calcolo io i liquidi in più.`:`Inizi 90 minuti prima per lessarle e farle raffreddare.`}</p>`;
   }
   return `<h3 class="sect">Che liquido usi?</h3>
-    <p class="hint">Non serve per forza il 100% di latte: puoi usare metà latte e metà acqua, solo acqua o una bevanda vegetale. Il latte intero è acqua solo all'88% (il resto sono grassi, proteine e lattosio), quindi cambiando liquido l'app adegua automaticamente la percentuale per tenere la stessa consistenza dell'impasto.</p>
-    <div class="opts two" id="bunliqopts">${cards}</div>
-    <details class="custom"><summary>Latte, metà acqua, sola acqua o bevanda vegetale: le differenze a confronto</summary>
+    <div class="picks" id="bunliqopts">${cards}</div>${potHtml}
+    <details class="hours"><summary>Come cambia il panino?</summary><p class="hint">Non serve per forza il 100% di latte: puoi usare metà latte e metà acqua, solo acqua o una bevanda vegetale. Il latte intero è acqua solo all'88% (il resto sono grassi, proteine e lattosio), quindi cambiando liquido l'app adegua automaticamente la percentuale per tenere la stessa consistenza dell'impasto.</p>
+    ${Object.values(BUN_LIQS).map(L=>`<h4>${L.name}</h4>${pc(L)}`).join(``)}
       ${bunLiqTableHtml()}
       <ul class="gsay"><li><b>Metà latte e metà acqua:</b> è il compromesso usato in molti burger bun e potato roll: l'acqua aiuta il volume, il latte ammorbidisce la mollica.</li>
       <li><b>Solo acqua:</b> comoda e leggera; se usi patate lesse, la loro acqua di cottura (piena di amido) sostituisce benissimo il latte per la morbidezza.</li>
-      <li><b>Bevanda vegetale:</b> la <b>soia</b> senza zucchero ha proteine e lecitina naturale (regge bene burger succosi e fa un tangzhong liscio); l'<b>avena</b> (meglio tipo barista) è più dolce e colora prima, ma nel tangzhong addensa in fretta.</li></ul></details>${potHtml}`;
+      <li><b>Bevanda vegetale:</b> la <b>soia</b> senza zucchero ha proteine e lecitina naturale (regge bene burger succosi e fa un tangzhong liscio); l'<b>avena</b> (meglio tipo barista) è più dolce e colora prima, ma nel tangzhong addensa in fretta.</li></ul></details>`;
 }
 function pgIngr(){
   const cat=catOf(state.style), info=cat===`bun`?INFO.bunFlour:cat===`pane`?INFO.breadFlour:INFO.flour;
   const named=prodOf(state);
-  return `<div id="goalbox">${goalBoxHtml()}</div>${flourPickHtml()}<h3 class="sect">${named?`Il tipo di farina`:`Oppure scegli il tipo di farina`}</h3><div class="opts">${Object.keys(FLOURS).filter(k=>FLOURS[k].cats.includes(cat)).map(k=>{
+  return `<div class="flour-choice">${ART.flour(state.flour,cat,flourOf(state).level)}<div><small>Farina selezionata${state.flourProt!=null?` · ${num(state.flourProt,1)}% proteine`:``}</small><b>${esc(flourLabel(state))}</b></div></div>
+  ${flourPickHtml()}
+  <details name="flour-path" class="fold" id="goal-path"><summary>Consigliami in base al risultato</summary><div id="goalbox">${goalBoxHtml()}</div></details>
+  <details name="flour-path" class="fold" id="type-path"><summary>Scegli per tipo o crea un mix</summary><div class="opts">${Object.keys(FLOURS).filter(k=>FLOURS[k].cats.includes(cat)).map(k=>{
     if(k===`mix`){ const M=mixFlour(state.flourMix,cat); return opt(`flour`,k,k===state.flour,ART.flour(k,cat,M.level),`<span class="ot"><b>Mix di farine</b><em class="tag">lo componi tu</em></span><span class="ox" id="mix-label">${M.label}</span><span class="od">${cat===`pizza`?`Due farine insieme`:`Due o tre farine insieme`}: unisci forza, sapore e colore. Ci sono anche mix consigliati.</span>${pc(info[k])}`); }
     const f=flourInfo(k,cat); return opt(`flour`,k,k===state.flour&&!named,ART.flour(k,cat),`<span class="ot"><b>${f.name}</b>${cat!==`pizza`&&STYLES[state.style].flour===k?`<em class="tag">consigliata</em>`:``}</span><span class="ox">${f.sub}</span><span class="od">${f.ex}</span>${pc(info[k])}`);}).join(``)}</div>
-  ${state.flour===`mix`?`<div class="card mixbox" id="mixbox">${mixEditorHtml()}</div>`:`<div class="card flournow" id="flournow">${flourNowHtml()}</div>`}
-  <p class="hint">Sul pacco trovi la “W” o le ore di lievitazione consigliate: scegli la categoria più vicina.${named?` Scegliendo un tipo, il nome della farina si toglie.`:``}</p>
-  <div id="hydbox">${hydBoxHtml()}</div>
-  <div id="bunliqbox">${bunLiqBoxHtml()}</div>
+  </details>
+  ${state.flour===`mix`?`<div class="card mixbox" id="mixbox">${mixEditorHtml()}</div>`:`<details class="fold" id="effect-path"><summary>Cosa ottieni con questa farina</summary><div class="flournow" id="flournow">${flourNowHtml()}</div></details>`}`;
+}
+function pgLiquids(){
+  return `<section id="liquid-path">
+    ${isBun()?`<div id="bunliqbox">${bunLiqBoxHtml()}</div>`:`<div id="hydbox">${hydBoxHtml()}</div>`}
+  </section>
   <h3 class="sect">Che lievito hai?</h3>
   <div class="opts two">${opt(`yeast`,`fresco`,state.yeast===`fresco`,ART.yeast(`fresco`),`<b>Lievito di birra fresco</b><span class="od">Il cubetto da 25 g del banco frigo.</span>`)}${opt(`yeast`,`secco`,state.yeast===`secco`,ART.yeast(`secco`),`<b>Lievito secco</b><span class="od">La bustina da 7 g. Ne serve circa un terzo del fresco.</span>`)}</div>`;
 }
@@ -5348,16 +5560,26 @@ const METHOD_PC={biga:{pro:[`Profumo intenso e pizza leggera`,`Alveolatura ampia
 function plansHtml(){
   const bread=isBread(), dir=state.method===`diretto`||bread, now=planNow(), P=params(state);
   const alt=dir?null:{...state,method:`diretto`,plan:null};
-  const cards=(bread?BREAD_PLANS:[`giornata`,`h24`,`h48`,`h72`]).map(k=>{
-    const pl=alt?buildPlan(k,P,alt,now):R.plans[k], p=PLANS[k], on=dir&&!R.none&&k===R.pk;
-    const tags=`${dir&&k===R.rec?`<em class="tag">consigliata</em>`:``}${pl.ok&&!pl.flourOk?`<em class="tag warn">farina debole</em>`:``}`;
-    return opt(`plan`,k,on,ART.plan(k),`<span class="ot"><b>${p.name}</b>${tags}</span><span class="od">${isBun()&&k===`giornata`?`Da 3 a 4 ore, senza frigo`:p.short}</span>${pc((isBun()?INFO.bunPlan:bread?INFO.breadPlan:INFO.plan)[k])}<span class="when">${pl.ok?`Inizi ${when(pl.begin??pl.mixStart)}`:pl.reason}</span>`,!pl.ok);
-  });
+  const unavailable=[], options=[];
+  const keys=bread?BREAD_PLANS:[`giornata`,`h24`,`h48`,`h72`];
+  for(const k of keys){
+    const pl=alt?buildPlan(k,P,alt,now):R.plans[k], on=dir&&!R.none&&k===R.pk;
+    const label=k===`giornata`?`In giornata`:PLANS[k].short;
+    if(!pl.ok) unavailable.push(`<li><b>${label}</b> · ${pl.reason}</li>`);
+    const sub=!pl.ok?`Non disponibile`:k===`giornata`?`Senza frigo`:pl.fridgeH?`Frigo · ${fmtDur(pl.fridgeH)}`:PLANS[k].name;
+    options.push(`<button type="button" data-set="plan" data-val="${k}" aria-pressed="${on}" ${pl.ok?``:`disabled`}>
+      <b>${label}</b><small>${sub}</small>${pl.ok&&!pl.flourOk?`<small class="weak">Farina debole</small>`:``}</button>`);
+  }
   if(!bread) for(const m of [`biga`,`poolish`]){
     const cur=state.method===m, cfg=cur?state:{...state,...methodReset(m),method:m}, pl=cur?R.plans.prefermento:buildPlan(`prefermento`,P,cfg,now);
-    cards.push(opt(`method`,m,cur,ART.mixer(false),`<span class="ot"><b>Con ${m===`biga`?`la biga`:`il poolish`}</b><em class="tag">più lavoro</em></span><span class="od">${m===`biga`?`Prefermento asciutto il giorno prima, poi l’impasto finale. I dettagli nella pagina Dettagli.`:`Prefermento cremoso il giorno prima, poi l’impasto finale. I dettagli nella pagina Dettagli.`}</span>${pc(METHOD_PC[m])}<span class="when">${pl.ok?`Inizi ${when(pl.begin??pl.mixStart)}`:pl.reason}</span>`));
+    options.push(`<button type="button" data-set="method" data-val="${m}" aria-pressed="${cur}"><b>${m===`biga`?`Biga`:`Poolish`}</b><small>${pl.ok?`Due impasti`:`Da configurare`}</small></button>`);
   }
-  return cards.join(``);
+  const info=dir?(isBun()?INFO.bunPlan:bread?INFO.breadPlan:INFO.plan)[R.pk]:METHOD_PC[state.method];
+  const start=!R.none?`<p class="plan-start">Inizi <b>${when(R.pl.begin??R.pl.mixStart)}</b></p>`:`<p role="alert">${esc(R.reason||`Scegli un altro orario o una lievitazione disponibile.`)}</p>`;
+  return `<div class="picks">${options.join(``)}</div>${start}
+    <details class="hours"><summary>${unavailable.length?`Perché alcune opzioni non sono disponibili?`:`Come cambia l’impasto?`}</summary>
+    ${unavailable.length?`<ul>${unavailable.join(``)}</ul>`:``}
+    ${info&&!R.none?`<b>${dir?PLANS[R.pk].name:METHODS[state.method]}</b>${pc(info)}`:``}</details>`;
 }
 
 function prefermentAdvice(){
@@ -5470,12 +5692,12 @@ function openPrefermentSuggestion(index){
     closeModal(); renderAll();
   };
 }
-/* metodo nella pagina Dettagli: biga e poolish si scelgono nella pagina Quando, insieme alla lievitazione;
+/* metodo nella pagina Riepilogo: biga e poolish si scelgono nella pagina Quando, insieme alla lievitazione;
    con un prefermento già fatto qui si dice quale */
 const METHOD_SUB={diretto:`Tutti gli ingredienti insieme: il percorso più semplice.`,biga:`Prefermento asciutto al 45% d’acqua. Serve un posto fresco e una farina forte.`,poolish:`Prefermento con pari peso di acqua e farina. Va usato al punto giusto di maturazione.`};
 function methodHead(){
   if(state.prepMode===`existing`) return `<h3 class="sect">Che prefermento hai preparato?</h3><div class="opts two">${[`biga`,`poolish`].map(k=>opt(`method`,k,k===state.method,``,`<b>${METHODS[k]}</b><span class="od">${METHOD_SUB[k]}</span>`)).join(``)}</div>`;
-  if(state.method===`diretto`) return `<h3 class="sect">Impasto diretto</h3><p class="hint">${METHOD_SUB.diretto} Biga e poolish si scelgono nella pagina Quando, insieme alla lievitazione: <button type="button" class="linkbtn" data-page="${PG.quando}">guarda i percorsi</button>.</p>`;
+  if(state.method===`diretto`) return `<h3 class="sect">Impasto diretto</h3><p class="hint">${METHOD_SUB.diretto} Biga e poolish si scelgono nella pagina Quando, insieme alla lievitazione: <button type="button" class="linkbtn" data-page="${PG.quando}" data-panel="duration">guarda i percorsi</button>.</p>`;
   return `<h3 class="sect">${METHODS[state.method]}</h3><p class="hint">${METHOD_SUB[state.method]} Per tornare all’impasto diretto o cambiare percorso <button type="button" class="linkbtn" data-page="${PG.quando}">vai alla pagina Quando</button>.</p>`;
 }
 function prefermentForm(){
@@ -5495,11 +5717,19 @@ function pgPlan(){
   const S=STYLES[state.style], P=params(state), bread=!!S.bread, bun=!!S.bun, lw=bun?bunLiqWords(P):null;
   const tzName=bun?(P.liq===`acqua`?`water roux (tangzhong)`:P.liq===`latte`?`tangzhong (milk roux)`:`tangzhong (water roux)`):`tangzhong (water roux)`;
   const tzLeadHint=bun?(P.potato>0?`Con le patate l'impasto è già molto morbido; il tangzhong (o water roux) è facoltativo e aggiunge ancora più sofficità.`:P.liq===`acqua`||S.fat===`olio`?`Negli impasti più leggeri (con sola acqua o senza burro e uova) il water roux fa la differenza più grande: regala morbidezza senza aggiungere grassi.`:`Per i bun lo consiglio: la mollica viene più soffice e resta morbida più a lungo.`):`Nel pan bauletto rende la mollica più soffice e la fa durare di più.`;
-  const tz=tzAllowed(S)?`<h3 class="sect">Tangzhong (water roux)</h3><div class="card"><p class="hint" style="margin-top:0">${tzLeadHint} Costa 10 minuti e un pentolino.</p><div class="opts two">${opt(`tz`,`true`,P.tz,``,`<b>Con il ${tzName}</b><span class="od">L'${TZ.pct}% della farina cotto con ${bun?lw.art:`il liquido`}, un'ora prima di impastare.</span>${pc(TZ_INFO)}`)}${opt(`tz`,`false`,!P.tz,``,`<b>Senza tangzhong / water roux</b><span class="od">Tutti gli ingredienti insieme. Più semplice, mollica un po' meno soffice.</span>`)}</div><details class="custom"><summary>Water roux, milk roux, tangzhong e yudane: cos'è e come cambia</summary>${tzExplainHtml()}</details></div>`:``;
+  const tz=tzAllowed(S)?`<section class="question"><h3>Tangzhong (water roux)</h3>
+    <p class="hint">${tzLeadHint}</p>
+    <div class="picks"><button type="button" data-set="tz" data-val="true" aria-pressed="${P.tz}"><b>Con tangzhong</b><small>Un’ora prima dell’impasto</small></button>
+    <button type="button" data-set="tz" data-val="false" aria-pressed="${!P.tz}"><b>Senza tangzhong</b><small>Tutto insieme</small></button></div>
+    <details class="hours"><summary>Come funziona il ${tzName}?</summary>${pc(TZ_INFO)}${tzExplainHtml()}</details></section>`:``;
   const midNote=midPhase(state)?`<p class="hint">L’impasto ce l’hai già: qui sotto cambia solo quello che vale per la prossima volta, oppure vai dritto al piano.</p>`:``;
-  return `${midNote}${bread?`<h3 class="sect">Impasto diretto</h3><p class="hint">Per ora ${bun?`i bun si preparano`:`il pane si prepara`} con impasto diretto: tutti gli ingredienti insieme. Biga e poolish arriveranno più avanti. La lievitazione si sceglie nella pagina Quando.</p>${tz}`:prefermentForm()}
+  const review=[[PG.cosa,S.name+(bun?(P.sesame?` · con sesamo`:` · senza sesamo`):``)],
+    [PG.quantita,S.teglia?`${state.tn} teglie · ${state.tw} × ${state.th} cm`:`${state.n} × ${P.ball} g`],
+    [PG.quando,R.none?`Rivedi l’orario`:`${planName()} · ${when(R.pl.tFirst)}`],
+    [PG.ingr,flourLabel(state)],[PG.liquidi,`${bun?BUN_LIQS[P.liq].name:P.hyd+`% acqua`}${bun&&P.potato?` · `+BUN_POTS[P.potKind].short:``} · lievito ${state.yeast}`]];
+  return `<div class="review-list">${review.map(([i,v])=>`<button type="button" data-page="${i}"><span>${PAGES[i][0]}</span><b>${esc(v)}</b><span aria-hidden="true">›</span></button>`).join(``)}</div>${midNote}${bread?tz||`<h3 class="sect">Impasto diretto</h3><p class="hint">Unisci tutti gli ingredienti in un solo impasto.</p>`:prefermentForm()}
   <details class="custom" id="custom" ${state.customOpen?`open`:``}><summary>Personalizza la ricetta</summary>
-    <p class="hint">Cambia le percentuali (sul peso della farina). Prima di applicare ogni modifica ti spiego cosa cambia ${bun?`nei panini`:bread?`nel pane`:`nella pizza`} e nei numeri.${bun?` Qui la percentuale di liquidi conta solo ${lw.art}: anche uova (circa tre quarti acqua) e patate portano umidità. Vuoi cambiare tipo di liquido${P.potato>0?` o usare i fiocchi di patate`:``}? <button type="button" class="linkbtn" data-page="${PG.ingr}">Nella pagina Ingredienti</button> trovi le varianti spiegate.`:` Non sai quanta acqua mettere? <button type="button" class="linkbtn" data-page="${PG.ingr}">Nella pagina Ingredienti</button> trovi le scelte spiegate una per una.`}</p>
+    <p class="hint">Cambia le percentuali (sul peso della farina). Prima di applicare ogni modifica ti spiego cosa cambia ${bun?`nei panini`:bread?`nel pane`:`nella pizza`} e nei numeri.${bun?` Qui la percentuale di liquidi conta solo ${lw.art}: anche uova (circa tre quarti acqua) e patate portano umidità. Vuoi cambiare tipo di liquido${P.potato>0?` o usare i fiocchi di patate`:``}? <button type="button" class="linkbtn" data-page="${PG.liquidi}" data-panel="liquid-path">Nella pagina Ingredienti</button> trovi le varianti spiegate.`:` Non sai quanta acqua mettere? <button type="button" class="linkbtn" data-page="${PG.liquidi}" data-panel="liquid-path">Nella pagina Ingredienti</button> trovi le scelte spiegate una per una.`}</p>
     <div class="row">
       ${bun?`<label class="fld" for="c-hyd">${overLbl(`hyd`,S,P)[1]}<input id="c-hyd" data-over="hyd" type="number" step="1" min="20" max="80" value="${P.hyd}"><i>%</i></label>
       <label class="fld" for="c-egg">Uova<input id="c-egg" data-over="egg" type="number" step="1" min="0" max="40" value="${P.egg}"><i>%</i></label>
@@ -5514,24 +5744,33 @@ function pgPlan(){
     ${Object.keys(state.over).some(k=>![`tz`,`liq`,`potKind`,`sesame`].includes(k))?`<div style="margin-top:12px"><button type="button" class="linkbtn" id="c-reset">Torna ai valori dello stile</button></div>`:``}
   </details>`;
 }
-const PAGE_FN=[pgStyle,pgWhen,pgRoom,pgOven,pgMixer,pgIngr,pgPlan];
+const PAGE_FN=[pgStyle,qtyHtml,pgWhen,pgRoom,pgOven,pgMixer,pgIngr,pgLiquids,pgPlan];
 
+function planName(){
+  if(R.pl.pref) return METHODS[state.method];
+  return R.pl.fridgeH&&PLANS[R.pk].h>=24?PLANS[R.pk].short:PLANS[R.pk].name;
+}
 function renderSteps(){
+  const S=STYLES[state.style], P=params(state);
+  const values=[S.name,S.teglia?`${state.tn} × ${state.tw} × ${state.th} cm`:`${state.n} × ${P.ball} g`,
+    R.none?`Orario da rivedere`:`${planName()} · ${hm(R.pl.tFirst)}`,
+    `${state.room} °C · frigo ${state.fridge} °C`,ovenOf(state).name,state.mixer?`Impastatrice`:`A mano`,
+    flourLabel(state),`${S.bun?BUN_LIQS[P.liq].short:P.hyd+`% acqua`} · ${state.yeast}`];
   $(`#steps`).innerHTML=PAGES.map((x,i)=>{
-    const cur=i===ui.page, ok=i<=ui.reached&&!cur;
-    return `<li class="${ok?`ok`:``} ${cur?`cur`:``}"><button type="button" data-page="${i}" ${i>ui.reached?`disabled`:``} ${cur?`aria-current="step"`:``}><span class="dot">${ok?`✓`:i+1}</span><span class="lbl">${x[0]}</span></button></li>`;
+    const cur=i===ui.page, ok=i<ui.page;
+    return `<li class="${ok?`ok`:``} ${cur?`cur`:``}"><button type="button" aria-label="${i+1} di ${PAGES.length} · ${x[0]}" data-page="${i}" ${i>ui.reached?`disabled`:``} ${cur?`aria-current="step"`:``}><span class="dot">${ok?`✓`:i+1}</span><span class="lbl">${x[0]}${values[i]&&i<=ui.reached?`<small>${esc(values[i])}</small>`:``}</span></button></li>`;
   }).join(``);
 }
 function renderNav(){
   const p=ui.page;
   const back=p>0?`<button type="button" class="btn" id="pg-back">Indietro</button>`:`<span></span>`;
   let next=``;
-  if(p===PG.quando&&timeBlock()) next=`<button type="button" class="btn primary" id="pg-next" disabled title="Sposta la cena più avanti">Avanti</button>`;
-  else if(p<LAST-1) next=`<button type="button" class="btn primary" id="pg-next">Avanti</button>`;
+  if(p===PG.quando&&timeBlock()) next=`<button type="button" class="btn primary" id="pg-next" disabled title="Sposta la cena più avanti">Cambia orario</button>`;
+  else if(p<LAST-1) next=`<button type="button" class="btn primary" id="pg-next">${PAGES[p+1][0]} →</button>`;
   else if(p===LAST-1) next=`<button type="button" class="btn primary" id="pg-next">${midPhase(state)?`Come continuare`:`Vedi il mio piano`}</button>`;
   else next=`<button type="button" class="btn primary" ${R.none?`disabled`:``} id="go-cook">${cookBtnLabel()}</button>`;
   // piano già visto, o impasto ripreso a metà (le altre pagine hanno già i valori giusti): si va dritti al piano
-  const jump=p>=PG.quando&&p<LAST-1&&(ui.reached===LAST||midPhase(state))&&!(p===PG.quando&&timeBlock())?`<button type="button" class="btn ghost" data-page="${LAST}">${midPhase(state)?`Come continuare`:ui.reached===LAST?`Torna al piano`:`Vai al piano`}</button>`:``;
+  const jump=p<LAST-1&&(ui.reached>=PG.lievit||p>=PG.quando&&midPhase(state))&&!(p===PG.quando&&timeBlock())?`<button type="button" class="btn ghost" data-page="${ui.reached===PG.lievit?PG.lievit:LAST}">${ui.reached===PG.lievit?`Riepilogo`:midPhase(state)?`Come continuare`:ui.reached===LAST?`Torna al piano`:`Vai al piano`}</button>`:``;
   $(`#pnav`).innerHTML=`<div class="pnav-in">${back}<span class="spacer"></span>${jump}${next}</div>`;
 }
 function cookBtnLabel(){ const r=cookRun(); return r?(r.here?`Riprendi la modalità cucina`:`Avvia questo piano`):`Avvia la modalità cucina`; }
@@ -5544,14 +5783,15 @@ function runBanner(){
 }
 function renderLive(){
   const el=$(`#live`);
-  if(ui.page===LAST||ui.page===PG.cosa||(ui.page===PG.quando&&timeBlock())){ el.innerHTML=``; return; }
+  if(ui.page===LAST||ui.page<=PG.quantita||(ui.page===PG.quando&&timeBlock())){ el.innerHTML=``; return; }
   if(R.none&&R.reason){ el.innerHTML=esc(R.reason); return; }
   if(R.none){ el.innerHTML=`Con l'orario scelto <b>non c'è tempo</b> per nessuna lievitazione: sposta la cena più avanti.`; return; }
   if(R.pl.mid){ el.innerHTML=`Riparti da <b>${midPhaseInfo(R.pl.mid.phase)[0].toLowerCase()}</b>, ${R.pl.bun?`panini pronti`:R.pl.bread?`pane pronto`:`prima pizza`} <b>${when(R.pl.tFirst)}</b>.`; return; }
-  el.innerHTML=`Con le scelte di ora: <b>${PLANS[R.pk].name}</b>, inizi <b>${when(R.pl.begin??R.pl.mixStart)}</b>, ${R.pl.bun?`panini pronti`:R.pl.bread?`pane pronto`:`prima pizza`} <b>${when(R.pl.tFirst)}</b>.`;
+  el.innerHTML=ui.page===PG.quando&&orgOf(state.prepMode)===`dinner`?``:`<span>Inizio <b>${when(R.pl.begin??R.pl.mixStart)}</b></span><span>${R.pl.bun?`Panini pronti`:R.pl.bread?`Pane pronto`:`Prima pizza`} <b>${when(R.pl.tFirst)}</b></span>`;
 }
 function renderAll(){
   if(state.flour!==`mix`) ui.mixDraft=null;
+  if(ui.page===PG.ingr&&prodOf(state)) ui.fq=``;
   R=compute();
   renderSteps();
   const pg=$(`#page`);
@@ -5559,7 +5799,7 @@ function renderAll(){
   if(ui.page===LAST){ pg.innerHTML=`<section id="out" aria-live="polite"></section>`; renderOut(); }
   else {
     const [,t,s]=pageInfo(ui.page);
-    pg.innerHTML=`<div class="lead"><h2>${t}</h2>${s?`<p>${s}</p>`:``}</div>${PAGE_FN[ui.page]()}`;
+    pg.innerHTML=`<div class="lead"><div class="step-name">Passo ${ui.page+1} di ${PAGES.length}</div><h2 tabindex="-1">${t}</h2>${s?`<p>${s}</p>`:``}</div>${PAGE_FN[ui.page]()}`;
     const c=$(`#custom`); if(c) c.addEventListener(`toggle`,e=>{state.customOpen=e.target.open;});
   }
   renderLive(); renderNav(); rememberForm();
@@ -5569,9 +5809,11 @@ function renderResults(){
   R=compute();
   if($(`#view-new`).hidden) return;
   if(ui.page===LAST){ renderOut(); return; }
+  renderSteps();
   const pl=$(`#plans`); if(pl) pl.innerHTML=plansHtml();
   // pagina Quando e Forno: si ridisegnano solo le parti calcolate, non i campi in cui si sta scrivendo
   for(const [id,fn] of [[`when-warn`,warnHtml],[`dinner-chips`,dinnerChips],[`when-sub`,whenSubHtml],[`ready-opts`,readyOptsHtml],[`when-checks`,checksHtml],[`bake-tog`,bakeTogetherHtml],[`oven-tog`,ovenTogHtml]]){ const el=$(`#`+id); if(el) el.innerHTML=fn(); }
+  const warm=$(`#warm-ok`)?.closest?.(`details`); if(warm) warm.open=true;
   renderLive(); renderNav();
 }
 function go(i){
@@ -5581,7 +5823,8 @@ function go(i){
   ui.page=i; ui.reached=Math.max(ui.reached,ui.page);
   if(ui.page===LAST) ui.reviewed=true;
   renderAll();
-  const top=$(`.steps`); if(top) top.scrollIntoView({block:`start`,behavior:`smooth`});
+  $(`#page h2`)?.focus?.({preventScroll:true});
+  window.scrollTo(0,0);
 }
 
 /* ---------- il piano ---------- */
@@ -5630,7 +5873,7 @@ function renderOut(){
     tl+=`<li class="step ${s.end<now?`past`:``}"><div class="time">${hm(s.start)}</div><div><h4>${s.title}<span class="badge ${s.hands?``:`wait`}">${s.hands?`da fare`:`attesa`} · ${fmtDur(dur)}</span></h4><div class="body">${s.body}</div>${howDetails(s.key)}${noteHtml}${state.editing===s.key?``:`<div class="step-actions"><button type="button" class="linkbtn" data-note="${s.key}">${note?`Modifica nota`:`+ Aggiungi una nota`}</button></div>`}</div></li>`;
   }
   const qty=bread?`${I.n} ${breadUnit(S,I.n)} da ${g(I.piece)}${I.tz?`, con tangzhong`:``}`:teglia?`${I.n} ${I.n>1?`teglie`:`teglia`} ${state.tw}×${state.th} cm`:`${I.n} ${I.n>1?`pizze`:`pizza`} da ${g(I.piece)}`;
-  const choice=(lbl,val,p)=>`<li><span>${lbl}</span><b>${val} <button type="button" class="linkbtn" data-page="${p}">cambia</button></b></li>`;
+  const choice=(lbl,val,p,panel)=>`<li><span>${lbl}</span><b>${val} <button type="button" class="linkbtn" data-page="${p}"${panel?` data-panel="${panel}"`:``}>cambia</button></b></li>`;
   const pi=mid?{pro:[`Riparti dall’impasto che hai, senza buttarlo`],con:[`Tempi stimati da com’è adesso: controlla l’impasto`]}:(bun?INFO.bunPlan:bread?INFO.breadPlan:INFO.plan)[R.pk]||{pro:[`Prefermento e impasto finale separati`],con:[`Percorso da provare in cucina: controlla l’impasto`]};
   const exp={pro:[...INFO.style[state.style].pro.slice(0,1),...pi.pro.slice(0,1)],con:[...INFO.style[state.style].con.slice(0,1),...pi.con.slice(0,1)]};
   out.innerHTML=`
@@ -5660,7 +5903,7 @@ function renderOut(){
       <div class="panel"><h3>Cosa aspettarti</h3><p class="why" style="margin-top:0">${outlook()}</p>${pc(exp)}</div>
       ${W.length?`<ul class="alerts">${W.map(w=>`<li class="${w.w?`warn`:``}">${w.t}</li>`).join(``)}</ul>`:``}
       <div class="panel"><h3>Le tue scelte</h3><ul class="choices">
-        ${choice(bun?`Bun`:bread?`Pane`:`Pizza`,S.name,PG.cosa)}${choice(`Quantità`,qty,PG.quando)}${choice(`In casa`,state.room+` °C`,PG.casa)}${choice(`Forno`,ovenOf(state).name,PG.forno)}${choice(`Impasto`,state.mixer?`con l'impastatrice`:`a mano`,PG.impasto)}${choice(`Farina`,flourLabel(state),PG.ingr)}${bun?choice(`Liquidi`,BUN_LIQS[P.liq].name+(P.potato>0?` · ${BUN_POTS[P.potKind].short}`:``),PG.ingr)+choice(`Sesamo`,P.sesame?`con semi di sesamo`:`lisci, senza sesamo`,PG.cosa):``}${mid?choice(`A che punto sei`,midInfo[0],PG.quando):choice(`Lievitazione`,PLANS[R.pk].name,PG.quando)}${bread||mid?``:choice(`Metodo`,METHODS[state.method]+(pl.pref?` · ${num(pl.pref.pct)}% della farina`:``),PG.lievit)}
+        ${choice(bun?`Bun`:bread?`Pane`:`Pizza`,S.name,PG.cosa)}${choice(`Quantità`,qty,PG.quantita)}${choice(`In casa`,state.room+` °C`,PG.casa)}${choice(`Forno`,ovenOf(state).name,PG.forno)}${choice(`Impasto`,state.mixer?`con l'impastatrice`:`a mano`,PG.impasto)}${choice(`Farina`,flourLabel(state),PG.ingr)}${bun?choice(`Liquidi`,BUN_LIQS[P.liq].name+(P.potato>0?` · ${BUN_POTS[P.potKind].short}`:``),PG.liquidi,`liquid-path`)+choice(`Sesamo`,P.sesame?`con semi di sesamo`:`lisci, senza sesamo`,PG.cosa,`sesame-path`):``}${mid?choice(`A che punto sei`,midInfo[0],PG.quando):choice(`Lievitazione`,PLANS[R.pk].name,PG.quando,`duration`)}${bread||mid?``:choice(`Metodo`,METHODS[state.method]+(pl.pref?` · ${num(pl.pref.pct)}% della farina`:``),PG.lievit)}
       </ul></div>
     </div>
     <div class="col"><div class="panel"><h3>Passaggi</h3><ol class="timeline">${tl}</ol></div>${bun?bunSecretsHtml(S,P):bread?breadSecretsHtml(S):``}</div>
@@ -5745,8 +5988,8 @@ function explain(c,P0,P1,keep){
   if([`method`,`prefPct`,`prefTemp`,`prefHours`].includes(c.k)){ t.push(`Cambiano le dosi delle due fasi e l’ora di inizio. La percentuale indica quanta farina totale entra nel prefermento. I percorsi con biga e poolish sono calcolati e ancora da provare in cucina; la maturazione va controllata prima di impastare.`); return {t}; }
   if(c.k===`style`){ t.push(STYLES[b].desc);
     const B=STYLES[b], cross=catOf(a)!==catOf(b), reset=Object.keys(keep.over).length?`: le tue personalizzazioni vengono azzerate`:``;
-    if(B.bun) t.push(`${cross?`Passi ai panini per burger. `:``}Latte, uova, grassi, zucchero e peso passano ai valori consigliati per “${B.name}”${reset}. Uso la farina consigliata, ${flourInfo(B.flour,`bun`).name.toLowerCase()}.${B.tz?` Il tangzhong è attivo: puoi toglierlo nella pagina Dettagli.`:``}${cross?` I bun si fanno con impasto diretto, in giornata (circa 3 ore) o con una notte in frigo.`:``}`);
-    else if(B.bread) t.push(`${cross?`Passi dalla pizza al pane. `:``}Idratazione, sale, grassi e peso passano ai valori consigliati per “${B.name}”${reset}. Uso la farina consigliata, ${flourInfo(B.flour,`pane`).name.toLowerCase()}: puoi cambiarla nella pagina Ingredienti.${cross?` Per ora il pane si fa con impasto diretto, in giornata o con una notte in frigo.`:``}`);
+    if(B.bun) t.push(`${cross?`Passi ai panini per burger. `:``}Latte, uova, grassi, zucchero e peso passano ai valori consigliati per “${B.name}”${reset}. Uso la farina consigliata, ${flourInfo(B.flour,`bun`).name.toLowerCase()}.${B.tz?` Il tangzhong è attivo: puoi toglierlo nella pagina Riepilogo.`:``}${cross?` I bun si fanno con impasto diretto, in giornata (circa 3 ore) o con una notte in frigo.`:``}`);
+    else if(B.bread) t.push(`${cross?`Passi dalla pizza al pane. `:``}Idratazione, sale, grassi e peso passano ai valori consigliati per “${B.name}”${reset}. Uso la farina consigliata, ${flourInfo(B.flour,`pane`).name.toLowerCase()}: puoi cambiarla nella pagina Farina.${cross?` Per ora il pane si fa con impasto diretto, in giornata o con una notte in frigo.`:``}`);
     else t.push(`${cross?`Torni alla pizza. `:``}Idratazione, sale, olio e peso dei panetti passano ai valori consigliati per la ${B.name.toLowerCase()}${reset}.`);
     return {t,pc:INFO.style[b]}; }
   const cat=catOf(state.style);
@@ -5871,7 +6114,15 @@ document.addEventListener(`click`,e=>{
   const prefChoice=e.target.closest(`[data-pref-choice]`);
   if(prefChoice){ openPrefermentSuggestion(Number(prefChoice.dataset.prefChoice)); return; }
   const pgb=e.target.closest(`[data-page]`);
-  if(pgb&&!pgb.disabled&&pgb.closest(`#view-new`)){ go(Number(pgb.dataset.page)); return; }
+  if(pgb&&!pgb.disabled&&pgb.closest(`#view-new`)){
+    const target=Number(pgb.dataset.page), id=pgb.dataset.panel;
+    go(target);
+    if(ui.page===target&&id){
+      const panel=$(`#`+id);
+      if(panel){ panel.querySelector(`button[aria-pressed="true"],button:not(:disabled)`)?.focus({preventScroll:true}); panel.scrollIntoView({block:`start`}); }
+    }
+    return;
+  }
   const og=e.target.closest(`[data-org]`);
   if(og&&og.closest(`#page`)){ const o=og.dataset.org; if(orgOf(state.prepMode)!==o) requestChange({k:`prepMode`,v:o===`start`?`now`:o===`midway`?`started`:`plan`}); return; }
   // ho già iniziato: fase, forma in frigo, crescita e consistenza descrivono l'impasto vero, quindi valgono subito
@@ -6130,7 +6381,7 @@ function saveView(){
     if(typeof sessionStorage===`undefined`) return;
     sessionStorage.setItem(VIEW_KEY,JSON.stringify({
       cfg:cookCfg(),notes:state.notes,link:state.link,
-      page:ui.page,reached:ui.reached,reviewed:ui.reviewed,
+      setupVersion:2,page:ui.page,reached:ui.reached,reviewed:ui.reviewed,
       how:[...howOpen],cook:!$(`#cook`).hidden,cookI:cook.i
     }));
   }catch(e){}
@@ -6146,6 +6397,7 @@ function restoreView(){
   if(state.prepMode===`started`){ if(Number.isFinite(prepFrom)&&prepFrom>Date.now()-midMaxH(midPhase(state))*H) state.prepFrom=prepFrom; else state.prepMode=`plan`; }
   if(v.notes&&typeof v.notes===`object`) state.notes=clone(v.notes);
   if(v.link) state.link=clone(v.link);
+  if(!v.setupVersion){ const old=[PG.cosa,PG.quando,PG.casa,PG.forno,PG.impasto,PG.ingr,PG.lievit,LAST]; v.page=old[v.page]; v.reached=old[v.reached]; }
   if(Number.isInteger(v.page)){ ui.page=Math.max(0,Math.min(LAST,v.page)); ui.reached=Math.max(ui.page,v.reached||0); ui.reviewed=!!v.reviewed; }
   if(Array.isArray(v.how)) v.how.forEach(k=>howOpen.add(k));
   return v;
@@ -6154,7 +6406,7 @@ document.addEventListener(`click`,e=>{ if(e.target&&e.target.closest&&e.target.c
 window.addEventListener(`pagehide`,saveView);
 document.addEventListener(`visibilitychange`,()=>{
   if(document.visibilityState===`hidden`){ saveView(); return; }
-  if(!$(`#cook`).hidden&&document.visibilityState===`visible`){ requestWake(); renderCookLive(); if(cook.timer&&cook.timer.i===cook.i) runStepTimer(); }
+  if(!$(`#cook`).hidden&&document.visibilityState===`visible`){ requestWake(); renderCookLive(); if(cook.timer&&cook.timer.i===cook.i&&$(`#timer`)) runStepTimer(); }
 });
 /* Ritardi: ogni passaggio ha uno spostamento di inizio (os) e di fine (oe) in ms rispetto al piano.
    Un ritardo si propaga ai passaggi successivi; il frigo lungo ne assorbe una parte (fino al 25%,
@@ -6273,10 +6525,31 @@ function jumpTo(m){
 }
 document.addEventListener(`click`,e=>{
   if(!e.target.closest(`#cook`)) return;
-  const j=e.target.closest(`[data-jump]`); if(j){ cook.jump=Number(j.dataset.jump); renderCook(); return; }
+  const tab=e.target.closest(`[data-cook-panel]`);
+  if(tab){
+    const id=tab.dataset.cookPanel, main=$(`.ck-main`);
+    if(tab.getAttribute(`aria-pressed`)===`true`) return;
+    const prev=$(`.ck-tabs [aria-pressed="true"]`);
+    prev.dataset.scroll=main.scrollTop;
+    if(id!==`ck-demo`) closeAllPlayers();
+    for(const button of document.querySelectorAll(`[data-cook-panel]`)){
+      const selected=button===tab;
+      button.setAttribute(`aria-pressed`,String(selected));
+      $(`#`+button.dataset.cookPanel).hidden=!selected;
+    }
+    main.scrollTop=Number(tab.dataset.scroll)||0;
+    if(id===`ck-plan`&&tab.dataset.scroll==null) $(`#ck-plan li.cur`)?.scrollIntoView({block:`center`});
+    return;
+  }
+  const j=e.target.closest(`[data-jump]`); if(j){ cook.jump=Number(j.dataset.jump); refreshCookJump(); return; }
   const ok=e.target.closest(`[data-jump-ok]`); if(ok){ jumpTo(Number(ok.dataset.jumpOk)); return; }
-  if(e.target.closest(`[data-jump-no]`)){ cook.jump=null; renderCook(); }
+  if(e.target.closest(`[data-jump-no]`)){ cook.jump=null; refreshCookJump(); }
 });
+function refreshCookJump(){
+  const now=Date.now();
+  $(`#ck-plan`).innerHTML=cookPlanHtml(cookProjection(now),now);
+  $(`#ck-plan [data-jump-ok]`)?.scrollIntoView({block:`nearest`});
+}
 function closeCook(){ closeAllPlayers(); if(cook.i>=cook.steps.length) endCookRun(); stopTimer(); $(`#cook`).hidden=true; document.body.classList.remove(`noscroll`); try{ cook.wake&&cook.wake.release(); }catch(e){} cook.wake=null; renderResults(); }
 function shortTime(t){ return dayLabel(t)===`oggi`?hm(t):dayLabel(t)+` `+hm(t); }
 const ICO={
@@ -6325,14 +6598,14 @@ function cookPlanHtml(P,now){
   return `<h3>Tabella di marcia</h3><p class="hint">Sei già più avanti? Tocca “Sono già qui” sul passaggio a cui sei arrivato.</p><ol class="ck-tl">${items}</ol>`;
 }
 function renderCookLive(){
-  if($(`#cook`).hidden||cook.i>=cook.steps.length) return;
+  if($(`#cook`).hidden||cook.ready||cook.i>=cook.steps.length) return;
   const now=Date.now();
   // un controllo in attesa diventa domanda quando arriva l'ora: si ridisegna tutto e suona
   const pm=ckPending(cook.i), view=pm?`${cook.i}:${pm}:${ckView(cook.i,pm,now)}`:``;
   if(view!==cook.view){ if(/:(wait|later)$/.test(cook.view)&&/:ask$/.test(view)) beep(); renderCook(); return; }
   const P=cookProjection(now);
   const w=$(`#ck-when`), l=$(`#ck-late`), p=$(`#ck-plan`), g=$(`#ck-seg`);
-  if(w) w.innerHTML=cookWhenHtml(P,now); if(l) l.innerHTML=cookLateHtml(P,now); if(p) p.innerHTML=cookPlanHtml(P,now); if(g) g.innerHTML=cookSegHtml(P);
+  if(w) w.innerHTML=cookWhenHtml(P,now); if(l) l.innerHTML=cookLateHtml(P,now); if(p&&cook.jump==null) p.innerHTML=cookPlanHtml(P,now); if(g) g.innerHTML=cookSegHtml(P);
 }
 function cookSegHtml(P){
   return cook.steps.map((s,m)=>`<i class="${cook.done[m]?`done`:m===cook.i?`cur`:m<cook.i?`skip`:P.os[m]>=LATE_GRACE?`late`:``}"></i>`).join(``);
@@ -6659,6 +6932,10 @@ function ckView(i,mode,now){
   if(mode===`before`&&rec.st===`idle`&&tlS(cookT(),i)-now>15*MIN) return `later`;
   return `ask`;
 }
+function cookPanels(demo=false){
+  const button=(id,label)=>`<button type="button" aria-controls="${id}" aria-pressed="${id===`ck-task`}" data-cook-panel="${id}">${label}</button>`;
+  return `<nav class="ck-tabs" aria-label="Passaggio in cucina">${button(`ck-task`,demo?`Istruzioni`:`Controllo`)}${demo?button(`ck-demo`,`Come si fa`):``}${button(`ck-plan`,`Orari`)}</nav>`;
+}
 function renderGate(i,mode){
   stopTimer();
   const c=$(`#cook`), n=cook.steps.length, now=Date.now(), P=cookProjection(now), rec=ckRec(i,mode,true);
@@ -6666,8 +6943,7 @@ function renderGate(i,mode){
   const ctx=ckCtx(i,mode), C=CHECKS[ctx.def.id];
   cook.view=`${i}:${mode}:${view}`;
   let body;
-  if(view===`wait`) body=`<div class="ck-res warn"><b class="ck-rh">${rec.res.head}</b>${rec.res.html}${ckChangesHtml(rec.res.changes)}</div>
-      <div class="ck-wait" role="timer"><span>Ricontrolliamo alle <b>${hm(rec.until)}</b></span><span class="clock" id="ck-wclock">${fmtLeft(rec.until-now)}</span></div>`;
+  if(view===`wait`) body=`<div class="ck-res warn"><b class="ck-rh">${rec.res.head}</b>${rec.res.html}${ckChangesHtml(rec.res.changes)}</div>`;
   else if(view===`later`) body=`<div class="ck-q"><p>Questo controllo è previsto alle <b>${hm(tlS(cookT(),i))}</b>. Se vuoi, puoi farlo già adesso.</p></div>`;
   else {
     const why=C.why?C.why(ctx):null;
@@ -6679,14 +6955,18 @@ function renderGate(i,mode){
   c.innerHTML=`
     <div class="ck-top"><b>Passaggio ${i+1} di ${n}</b><button type="button" class="btn small" id="ck-close">Esci</button></div>
     <div class="ck-seg" id="ck-seg">${cookSegHtml(P)}</div>
+    ${cookPanels()}
     <div class="ck-main"><div class="ck-inner">
+      <div id="ck-task" class="ck-pane">
       <div class="ck-pills" id="ck-when">${cookWhenHtml(P,now)}</div>
       <div id="ck-late">${cookLateHtml(P,now)}</div>
       <span class="ck-kick">${ICO.ask}Controllo${rec.n&&view===`ask`?` · ${rec.n+1}ª volta`:``}</span>
       <h2>${C.title(ctx)}</h2>
       ${body}
-      <div class="ck-plan" id="ck-plan">${cookPlanHtml(P,now)}</div>
+      </div>
+      <div class="ck-plan" id="ck-plan" hidden>${cookPlanHtml(P,now)}</div>
     </div></div>
+    ${view===`wait`?`<div class="ck-wait" role="timer"><span>Ricontrolliamo alle <b>${hm(rec.until)}</b></span><span class="clock" id="ck-wclock">${fmtLeft(rec.until-now)}</span></div>`:``}
     <div class="ck-nav"><button type="button" class="btn" id="ck-prev" ${i===0&&mode===`before`?`disabled`:``}>${mode===`after`?`Torna al passaggio`:`Indietro`}</button><button type="button" class="btn${view===`ask`?``:` primary`}" id="ck-skip">${view===`ask`?`Salta il controllo`:`Controlla adesso`}</button></div>`;
   $(`#ck-close`).onclick=closeCook;
   $(`#ck-prev`).onclick=()=>{ if(mode===`after`) rec.st=`idle`; else { ckSeal(i); cook.i--; } saveCook(); renderCook(); };
@@ -6715,7 +6995,7 @@ document.addEventListener(`click`,e=>{
 function cookNext(){ stopTimer(); cook.timer=null; ckSeal(cook.i); commitStep(); cook.i++; arrive(); renderCook(); const m=$(`.ck-main`); if(m) m.scrollTop=0; }
 // ferma solo il conteggio sullo schermo: il timer del passaggio (cook.timer) resta salvato finché non lo fermi
 function stopTimer(){ clearInterval(cook.timerId); cook.timerId=null; }
-function fmtClock(ms){ const s=Math.max(0,Math.round(ms/1000)); return pad(Math.floor(s/60))+`:`+pad(s%60); }
+function fmtClock(ms){ const s=Math.max(0,Math.ceil(ms/1000)); return pad(Math.floor(s/60))+`:`+pad(s%60); }
 let actx=null;
 function beep(){ try{ actx=actx||new (window.AudioContext||window.webkitAudioContext)(); [0,.45,.9].forEach(dt=>{ const o=actx.createOscillator(),gn=actx.createGain(); o.frequency.value=880; o.connect(gn); gn.connect(actx.destination); const t0=actx.currentTime+dt; gn.gain.setValueAtTime(.001,t0); gn.gain.exponentialRampToValueAtTime(.3,t0+.02); gn.gain.exponentialRampToValueAtTime(.001,t0+.35); o.start(t0); o.stop(t0+.4); }); }catch(e){} try{ navigator.vibrate&&navigator.vibrate([300,150,300,150,300]); }catch(e){} }
 function readyGoLabel(){ return readyCountText(R)===`tutto pronto`?`Tutto pronto, iniziamo`:`Inizia lo stesso`; }
@@ -6732,6 +7012,7 @@ function renderReady(){
   $(`#rd-go`).onclick=()=>{ const st=readyGet(); st.go=true; readySet(st); cook.ready=false; markStarted(); saveCook(); renderCook(); const m=$(`.ck-main`); if(m) m.scrollTop=0; };
 }
 function renderCook(){
+  cook.jump=null;
   const c=$(`#cook`), n=cook.steps.length;
   if(cook.ready){ renderReady(); return; }
   if(cook.i>=n){ cook.view=``; renderRate(); return; }
@@ -6743,46 +7024,84 @@ function renderCook(){
   c.innerHTML=`
     <div class="ck-top"><b>Passaggio ${cook.i+1} di ${n}</b><button type="button" class="btn small" id="ck-close">Esci</button></div>
     <div class="ck-seg" id="ck-seg">${cookSegHtml(P)}</div>
+    ${cookPanels(true)}
     <div class="ck-main"><div class="ck-inner">
+      <div id="ck-task" class="ck-pane">
       <div class="ck-pills" id="ck-when">${cookWhenHtml(P,now)}</div>
       <div id="ck-late">${cookLateHtml(P,now)}</div>
       ${ckResultHtml(cook.i)}
       <h2>${s.title}</h2>
       ${ckAdjHtml(cook.i)}
-      ${howHtml(s.key)}
       ${note?`<div class="note"><b>La tua nota</b>${esc(note)}</div>`:``}
       <div class="ck-body">${liveTimes(s.body,P)}</div>
-      ${s.timer?`<div class="timer" id="timer"><span class="clock" id="clock">${fmtClock(s.timer*60e3)}</span><button type="button" class="btn primary" id="t-start">Avvia timer ${s.timer<1?``:``}${num(s.timer)} min</button><button type="button" class="btn ghost" id="t-stop" hidden>Ferma</button></div>`:``}
       ${s.key===`cottura`||s.key===`raffreddamento`?outlookHtml():``}
-      <div class="ck-plan" id="ck-plan">${cookPlanHtml(P,now)}</div>
+      </div>
+      <div id="ck-demo" class="ck-pane" hidden><h2>${s.title}</h2>${howHtml(s.key)}</div>
+      <div class="ck-plan" id="ck-plan" hidden>${cookPlanHtml(P,now)}</div>
     </div></div>
+    ${s.timer?stepTimerHtml(s):``}
     <div class="ck-nav"><button type="button" class="btn" id="ck-prev" ${cook.i===0?`disabled`:``}>Indietro</button><button type="button" class="btn primary" id="ck-next">${cook.i===n-1?`Ho finito`:answered?`Avanti`:`Fatto, avanti`}</button></div>`;
   $(`#ck-close`).onclick=closeCook;
   $(`#ck-prev`).onclick=()=>{ stopTimer(); cook.timer=null; ckSeal(cook.i); cook.i--; saveCook(); renderCook(); };
   $(`#ck-next`).onclick=()=>{
     // passaggio con un controllo alla fine: prima la domanda, poi si va avanti
-    if(G&&G.after&&(!ra||ra.st!==`ok`)){ stopTimer(); ckRec(cook.i,`after`,true).st=`ask`; saveCook(); renderCook(); const m=$(`.ck-main`); if(m) m.scrollTop=0; return; }
+    if(G&&G.after&&(!ra||ra.st!==`ok`)){ stopTimer(); cook.timer=null; ckRec(cook.i,`after`,true).st=`ask`; saveCook(); renderCook(); const m=$(`.ck-main`); if(m) m.scrollTop=0; return; }
     cookNext();
   };
-  if(s.timer){
-    $(`#t-start`).onclick=()=>{
-      try{ actx=actx||new (window.AudioContext||window.webkitAudioContext)(); actx.resume&&actx.resume(); }catch(e){}
-      markStarted(); cook.timer={i:cook.i,end:Date.now()+s.timer*60e3}; saveCook(); runStepTimer();
-    };
-    $(`#t-stop`).onclick=()=>{ stopTimer(); cook.timer=null; saveCook(); $(`#clock`).textContent=fmtClock(s.timer*60e3); $(`#t-start`).hidden=false; $(`#t-stop`).hidden=true; };
-    // timer avviato prima di uscire o di ricaricare la pagina: riprende da dove era
-    if(cook.timer&&cook.timer.i===cook.i) runStepTimer();
-  }
+  if(s.timer) bindStepTimer(s);
+}
+function stepTimerHtml(s){
+  const label=s.key===`autolisi`||s.key.startsWith(`pieghe`)?`Riposo`:s.key===`cottura`?`Cottura`:`Timer`;
+  return `<div class="timer" id="timer">
+    <div class="timer-time"><small id="t-label" role="status">${label}</small><span class="clock" id="clock" role="timer">${fmtClock(s.timer*MIN)}</span></div>
+    <button type="button" class="btn" id="t-stop" hidden>Azzera</button>
+    <button type="button" class="btn primary" id="t-start">Avvia timer</button>
+    <button type="button" class="btn" id="t-pause" hidden>Pausa</button>
+  </div>`;
+}
+function bindStepTimer(s){
+  const start=$(`#t-start`), pause=$(`#t-pause`), reset=$(`#t-stop`), label=$(`#t-label`), initial=label.textContent;
+  start.onclick=()=>{
+    try{ actx=actx||new (window.AudioContext||window.webkitAudioContext)(); actx.resume&&actx.resume(); }catch(e){}
+    const left=cook.timer?.i===cook.i?cook.timer.paused:null;
+    markStarted(); cook.timer={i:cook.i,end:Date.now()+(left||s.timer*MIN)}; saveCook(); runStepTimer();
+  };
+  pause.onclick=()=>{
+    const t=cook.timer; if(!t||t.paused) return;
+    const left=t.end-Date.now();
+    if(left<=0){ runStepTimer(); return; }
+    t.paused=left; saveCook(); runStepTimer();
+  };
+  reset.onclick=()=>{
+    stopTimer(); cook.timer=null; saveCook();
+    $(`#timer`).classList.remove(`done`);
+    $(`#clock`).textContent=fmtClock(s.timer*MIN);
+    label.textContent=initial; start.textContent=`Avvia timer`;
+    start.hidden=false; pause.hidden=reset.hidden=true;
+  };
+  if(cook.timer&&cook.timer.i===cook.i) runStepTimer();
 }
 function runStepTimer(){
+  stopTimer();
+  const t=cook.timer, clock=$(`#clock`), label=$(`#t-label`), start=$(`#t-start`), pause=$(`#t-pause`), reset=$(`#t-stop`);
+  if(!clock||!t||t.i!==cook.i) return;
+  $(`#timer`).classList.remove(`done`);
+  reset.hidden=false;
+  start.hidden=!t.paused; pause.hidden=!!t.paused;
+  if(t.paused){
+    clock.textContent=fmtClock(t.paused); label.textContent=`In pausa`; start.textContent=`Riprendi`;
+    return;
+  }
+  label.textContent=`Fine alle ${hm(t.end)}`;
   const tick=()=>{
-    const cl=$(`#clock`), t=cook.timer; if(!cl||!t){ stopTimer(); return; }
-    const left=t.end-Date.now(); if(left>0){ cl.textContent=fmtClock(left); return; }
-    stopTimer(); cl.textContent=`Tempo!`; $(`#timer`).classList.add(`done`); $(`#t-start`).hidden=false; $(`#t-start`).textContent=`Riavvia`; $(`#t-stop`).hidden=true;
+    const left=t.end-Date.now();
+    clock.textContent=fmtClock(left);
+    if(left>0) return;
+    stopTimer(); $(`#timer`).classList.add(`done`);
+    label.textContent=`Tempo scaduto`; start.hidden=false; start.textContent=`Riavvia`; pause.hidden=reset.hidden=true;
     if(!t.rang){ t.rang=true; saveCook(); beep(); }
   };
-  $(`#t-start`).hidden=true; $(`#t-stop`).hidden=false; $(`#timer`).classList.remove(`done`);
-  clearInterval(cook.timerId); cook.timerId=setInterval(tick,250); tick();
+  cook.timerId=setInterval(tick,250); tick();
 }
 function renderRate(){
   const c=$(`#cook`);
@@ -6880,7 +7199,7 @@ function renderRecipes(){
     const avg=all.length?Math.round(all.reduce((s,b)=>s+b.rating,0)/all.length):0;
     const c0=r.versions[r.versions.length-1].cfg;
     return `<article class="rec"><h3>${esc(r.name)}</h3>
-      <div class="meta">${STYLES[c0.style].name}${(c0.method||`diretto`)!==`diretto`?` · ${METHODS[c0.method]||`Metodo sconosciuto`} (${num(c0.prefPct)}% della farina)`:``} · ${r.versions.length} ${r.versions.length>1?`versioni`:`versione`} · ${all.length} ${all.length===1?`cottura`:`cotture`}${avg?` · ${stars(avg)}`:``}</div>
+      <div class="meta">${(STYLES[c0.style]||{name:c0.style}).name}${(c0.method||`diretto`)!==`diretto`?` · ${METHODS[c0.method]||`Metodo sconosciuto`} (${num(c0.prefPct)}% della farina)`:``} · ${r.versions.length} ${r.versions.length>1?`versioni`:`versione`} · ${all.length} ${all.length===1?`cottura`:`cotture`}${avg?` · ${stars(avg)}`:``}</div>
       <ol class="versions" reversed>${r.versions.map((x,i)=>({x,i})).reverse().map(({x,i})=>`<li>
         <div class="vhead"><span>Versione ${i+1} · ${dShort(x.date)}</span><button type="button" class="btn small ${i===r.versions.length-1?`primary`:``}" data-use="${r.id}" data-v="${i}">Usa</button></div>
         ${x.note?`<div>${esc(x.note)}</div>`:``}
@@ -6909,7 +7228,7 @@ document.addEventListener(`click`,e=>{
   if(e.target.id===`imp`){
     modal(`<h3>Importa le ricette</h3><p class="hint">Incolla il testo esportato oppure scegli il file. Le ricette già presenti con lo stesso codice vengono aggiornate.</p><textarea id="imp-txt" style="min-height:160px;font-family:ui-monospace,monospace;font-size:.8rem" placeholder="Incolla qui"></textarea><input type="file" id="imp-file" accept=".json,application/json"><p class="hint" id="imp-msg" role="status"></p><div class="actions"><button type="button" class="btn ghost" data-close>Annulla</button><button type="button" class="btn primary" id="imp-go">Importa</button></div>`);
     $(`#imp-file`).onchange=ev=>{ const f=ev.target.files[0]; if(!f) return; f.text().then(t=>{ $(`#imp-txt`).value=t; }); };
-    $(`#imp-go`).onclick=()=>{ try{ const data=JSON.parse($(`#imp-txt`).value); const rs=Array.isArray(data)?data:data.recipes; if(!Array.isArray(rs)) throw 0; let n=0; rs.forEach(r=>{ if(!r.id||!Array.isArray(r.versions)) return; mem.recipes=mem.recipes.filter(x=>x.id!==r.id); mem.recipes.push(r); n++; }); persist(); renderRecCount(); renderRecipes(); closeModal(); }catch(err){ $(`#imp-msg`).textContent=`Il testo non sembra un'esportazione di Lievita. Controlla di averlo incollato tutto.`; } };
+    $(`#imp-go`).onclick=()=>{ try{ const data=JSON.parse($(`#imp-txt`).value); const rs=Array.isArray(data)?data:data.recipes; if(!Array.isArray(rs)) throw 0; let n=0; rs.forEach(r=>{ if(!r.id||!Array.isArray(r.versions)) return; for(const v of r.versions) migrateCfg(v.cfg,true); mem.recipes=mem.recipes.filter(x=>x.id!==r.id); mem.recipes.push(r); n++; }); persist(); renderRecCount(); renderRecipes(); closeModal(); }catch(err){ $(`#imp-msg`).textContent=`Il testo non sembra un'esportazione di Lievita. Controlla di averlo incollato tutto.`; } };
     return; }
 });
 /* ---------- schede ---------- */

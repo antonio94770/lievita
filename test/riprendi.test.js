@@ -59,7 +59,7 @@ const soonest = a => { const m = mid(a); assert.ok(m.range, m.reason); return a.
 const CASES = [
   [`contemporanea`, `casa_acciaio`], [`classica`, `portatile`], [`teglia`, `casa_teglia`],
   [`pagnotta`, `pentola`], [`semola`, `casa_pietra`], [`filoni`, `casa_pietra`], [`ciabatta`, `casa_pietra`], [`siciliano`, `casa_teglia`],
-  [`cassetta`, `casa_teglia`], [`bun`, `casa_teglia`], [`smash`, `casa_teglia`], [`brioche`, `legna`]
+  [`cassetta`, `casa_teglia`], [`bun`, `casa_teglia`], [`potato_roll`, `casa_teglia`], [`brioche`, `legna`]
 ];
 
 test(`ogni stile, fase e temperatura: un piano da adesso fino all'ora scelta, più vicina e più lontana`, () => {

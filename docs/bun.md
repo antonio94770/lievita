@@ -15,24 +15,23 @@ Dal 25 novembre 2026 Lievita prepara anche i panini per burger e smash burger, c
 | Chiave | Bun | Farina | Liquidi (base) | Uova | Grassi | Zucchero | Patate | Peso | Forno | `yeastK` |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `bun` | Burger bun al latte | forte | 60% latte | 14% | burro 10% | 10% | — | 110 g | 190 °C | 3,5 |
-| `potato_roll` | Potato roll (stile americano) | forte | 40% latte e acqua (50/50) | 12% | burro 10% | 9% | 30% (lesse o 10,5% fiocchi) | 95 g | 180 °C | 3,5 |
-| `smash` | Bun per smash burger | forte | 45% latte | 10% | burro 8% | 8% | 20% (lesse o 7% fiocchi) | 80 g | 190 °C | 3,5 |
+| `potato_roll` | Potato roll (burger e smash) | forte | 40% latte e acqua (50/50) | 12% | burro 10% | 9% | 30% (lesse o 10,5% fiocchi) | 95 g | 180 °C | 3,5 |
+
 | `brioche` | Brioche bun | forte (almeno il mix) | 40% latte | 25% | burro 20% | 10% | — | 100 g | 180 °C | 4,5 |
 | `bun_olio` | Bun all'olio | per pizza | 62% latte (100% veg con acqua/vegetale) | — | olio 7% | 4% | — | 100 g | 200 °C | 2,5 |
 
 Sale sempre al 2%. Il bun al latte è la ricetta di Malati di Pizza: 500 g di farina forte, 300 g di latte, 1 uovo e 1 tuorlo, 50 g di zucchero, 10 g di sale, 50 g di burro, 20 g di lievito fresco.
 
-Il **Potato roll** (dal 15 dicembre 2026, ricerca in `docs/ricerca/potato-roll-2026-12-15.md`) è il classico panino americano alle patate stile Martin's: 30% di patate lesse schiacciate, metà latte intero e metà acqua di cottura delle patate (che il passaggio `patate` fa tenere da parte prima di scolarle), cottura dolce a 180 °C, tangzhong spento di base (le patate forniscono già amido gelatinizzato, ma resta attivabile in Dettagli). Nella pagina Ingredienti, per tutti i bun con patate (`potato_roll` e `smash`), si può passare ai **fiocchi di patate** (purè secco 100% patate, `over.potKind:'fiocchi'`): 35% del peso in fiocchi + 65% in liquidi extra (`POT_FLAKES`), lasciando invariata la farina e saltando il passaggio di bollitura (si parte un'ora e mezza più tardi).
+Il **Potato roll (burger e smash)** (aggiunto il 15 dicembre 2026, ricerca in `docs/ricerca/potato-roll-2026-12-15.md`; dal 16 dicembre 2026 accorpa il vecchio stile `smash`, che aveva dosi quasi sovrapponibili e duplicava la scelta alle patate) è il classico panino americano alle patate stile Martin's: 30% di patate lesse schiacciate, metà latte intero e metà acqua di cottura delle patate (che il passaggio `patate` fa tenere da parte prima di scolarle), cottura dolce a 180 °C, tangzhong spento di base (le patate forniscono già amido gelatinizzato, ma resta attivabile in Dettagli). Nella pagina Ingredienti si può passare ai **fiocchi di patate** (purè secco 100% patate, `over.potKind:'fiocchi'`): 35% del peso in fiocchi + 65% in liquidi extra (`POT_FLAKES`), lasciando invariata la farina e saltando il passaggio di bollitura (si parte un'ora e mezza più tardi). Per lo **smash burger** basta scendere a 75–85 g nella pagina Quando: sotto gli 85 g la formatura indica automaticamente di schiacciare le palline fino a circa 8 cm. Eventuali ricette salvate, importazioni o preparazioni in corso con il vecchio stile `smash` vengono migrate automaticamente a `potato_roll` (conservando gli 80 g) tramite `migrateCfg`.
 
-Lo **smash burger** vuole un panino più piccolo e basso (circa 10 cm), morbido, che si comprime al morso: nelle ricette straniere è quasi sempre il *potato bun*. Le patate delle fonti vanno dal 5% (Fulvio Marino) a circa il 50% (Claire Saffitz, Billy Parisi): il 20% è una via di mezzo, con il latte ridotto di conseguenza. La formatura schiaccia le palline a 8 cm.
 
 Dal 28 novembre 2026 le patate hanno un passaggio loro, “Lessa le patate”, un'ora e mezza prima di impastare (`POTATO` in `index.html`): a pezzi in acqua fredda, 15–20 minuti dal bollore, schiacciate calde e lasciate raffreddare su un piatto largo almeno 45 minuti. L'inizio del piano si sposta di conseguenza; pesata e tangzhong stanno dentro quest'attesa. Tempi di cottura e raffreddamento sono stime da provare in cucina.
 
 ## Tangzhong
 
-Si attiva nella pagina Lievitazione (scelta con pregi e difetti e una spiegazione) per i bun e per il pan bauletto (`tzAllowed`). È salvato come `over.tz` e resta quando si torna ai valori dello stile. Di base è attivo per bun al latte, smash e brioche, spento per il bun all'olio e il pan bauletto.
+Si attiva nella pagina Dettagli (scelta con pregi e difetti e una spiegazione) per i bun e per il pan bauletto (`tzAllowed`). È salvato come `over.tz` e resta quando si torna ai valori dello stile. Di base è attivo per bun al latte e brioche, spento per il potato roll, il bun all'olio e il pan bauletto.
 
-- **Dose:** l'8% della farina con 5 volte il suo peso di liquido (`TZ`), presi dal totale. Le fonti vanno dal 3% al 10% (Malati di Pizza e “Ti racconto la mia cucina” 10%, ChainBaker 9%, Weissman 6%, Adlard e smashgiulio 5%), quasi tutte con il rapporto 1:5. Almeno un quarto del latte resta fuori dal tangzhong, per sciogliere il lievito e regolare la temperatura (`TZ.free`, `tzPct(hyd)`): la farina del tangzhong scende al 6% nel brioche bun (40% di latte) e al 6,75% nello smash (45%), dentro l'intervallo delle fonti. Prima del 25 novembre 2026 il brioche bun metteva tutto il latte nel tangzhong e il passaggio chiedeva “0 g di latte con il lievito sciolto”.
+- **Dose:** l'8% della farina con 5 volte il suo peso di liquido (`TZ`), presi dal totale. Le fonti vanno dal 3% al 10% (Malati di Pizza e “Ti racconto la mia cucina” 10%, ChainBaker 9%, Weissman 6%, Adlard e smashgiulio 5%), quasi tutte con il rapporto 1:5. Almeno un quarto del latte resta fuori dal tangzhong, per sciogliere il lievito e regolare la temperatura (`TZ.free`, `tzPct(hyd)`): la farina del tangzhong scende al 6% nel brioche bun e nel potato roll (40% di liquidi), dentro l'intervallo delle fonti. Prima del 25 novembre 2026 il brioche bun metteva tutto il latte nel tangzhong e il passaggio chiedeva “0 g di latte con il lievito sciolto”.
 - **Lievito difficile da pesare** (meno di 2 g fresco o 0,7 g secco): come per pizza e pane, 1 g sciolto nel latte libero e se ne usa una parte (`yeastSol`). 1 g si scioglie in 99 g, oppure in 49, 19 o 9 g se il latte libero è poco: così la soluzione pesa 100, 50, 20 o 10 g e la parte da usare contiene esattamente la dose. Non prende mai più del 90% del latte libero; con un solo panino può non starci, e il consiglio non compare.
 - **Non cambia** le dosi totali né il lievito. Non è un prefermento.
 - **Orari:** un passaggio `tangzhong` un'ora prima dell'impasto (10 minuti al fuoco, poi a raffreddare). Il piano inizia da lì (`pl.begin`), e il tempo minimo in giornata conta quest'ora. Il testo dice che si può preparare la sera prima e tenere in frigo.
@@ -76,6 +75,6 @@ La taratura usa 24 ricette di bun raccolte il 25 novembre 2026 (`docs/ricerca/ri
 
 ## Da fare
 
-1. Provare in cucina smash bun con patate e brioche bun. Per la notte in frigo del bun al latte: rifare la prova dell'utente con circa 0,6% (3 g su 500 g) e gli stessi orari a 22 °C, oppure seguire il piano dell'app, e annotare quanto crescono i panini.
+1. Provare in cucina potato roll e brioche bun. Per la notte in frigo del bun al latte: rifare la prova dell'utente con circa 0,6% (3 g su 500 g) e gli stessi orari a 22 °C, oppure seguire il piano dell'app, e annotare quanto crescono i panini.
 2. Valutare un bun con biga (Bakery Explorer, GialloZafferano) quando pane e bun avranno i prefermenti.
 3. Altri formati: panini per hot dog e mini bun (slider da 30–40 g).

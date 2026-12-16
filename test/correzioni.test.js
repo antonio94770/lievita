@@ -163,11 +163,11 @@ test(`bun: per dosi piccole di uova si usa 1 tuorlo invece di pesare un uovo sba
   assert.match(t, /<b>1 tuorlo<\/b>/);
 });
 
-test(`smash: i panini per teglia stanno nella teglia con la distanza indicata`, () => {
+test(`potato roll da 80 g: i panini per teglia stanno nella teglia con la distanza indicata`, () => {
   const a = app();
-  const r = setup(a, `smash`, `state.n=13`);
+  const r = setup(a, `potato_roll`, `state.n=13; state.over={ball:80}`);
   const cap = r.pl.bk.cap, f = r.steps.find(s => s.key === `formatura`).body;
-  const gap = +f.match(/distanziate di almeno (\d+) cm/)[1];
+  const gap = +f.match(/distanziate di (?:almeno )?(\d+)/)[1];
   // 3 × 3 dischi da 8 cm con quella distanza in una teglia da circa 42 × 34 cm
   const cols = Math.floor((42 + gap) / (8 + gap)), rows = Math.floor((34 + gap) / (8 + gap));
   assert.ok(cap <= cols * rows, `${cap} > ${cols}×${rows}`);

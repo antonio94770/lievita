@@ -35,7 +35,7 @@ function app() {
   const run = code => vm.runInContext(code, ctx);
   return { run, element };
 }
-const BUNS = [`bun`, `potato_roll`, `smash`, `brioche`, `bun_olio`];
+const BUNS = [`bun`, `potato_roll`, `brioche`, `bun_olio`];
 // panini pronti a 5 giorni da adesso alle 13: lontano dalla notte e sempre raggiungibile
 function bun(a, style, extra = ``) {
   a.run(`state.style='contemporanea'; state.flour='media'; state.oven='casa_acciaio'; state.over={}; state.plan=null; state.prepMode='plan'; state.n=4;
@@ -184,9 +184,9 @@ test(`bun: al fresco il tetto del 4% non promette gli stessi tempi; la notte chi
   assert.ok(bun(a, `bun`, `state.fridge=5; state.plan='h24';`).plans.h24.ok);
 });
 
-test(`bun: smash con patate, più piccolo e basso; infornate per teglia`, () => {
+test(`bun: potato roll a 80 g per smash burger, più piccolo e basso; infornate per teglia`, () => {
   const a = app();
-  const s = bun(a, `smash`, `state.room=20; state.n=14;`);
+  const s = bun(a, `potato_roll`, `state.room=20; state.n=14; state.over.ball=80;`);
   assert.ok(s.I.potato > 0);
   assert.ok(s.W.some(w => /patate lesse e schiacciate/.test(w.t)));
   assert.equal(s.I.piece, 80);
@@ -299,8 +299,8 @@ test(`bun: con il tangzhong resta sempre del latte per sciogliere il lievito, an
   const milk = I.water - I.tz.liquid;
   assert.ok(milk > 20, `latte libero ${milk}`);
   assert.doesNotMatch(steps.find(s => s.key === `impasto`).body, /<b>0 g<\/b> di latte/);
-  // smash al 45%: 6,75%
-  ({ I } = bun(a, `smash`, `state.room=20; state.plan='giornata'; state.over.tz=true;`));
+  // potato roll personalizzato al 45%: 6,75%
+  ({ I } = bun(a, `potato_roll`, `state.room=20; state.plan='giornata'; state.over={hyd:45,tz:true};`));
   assert.ok(I.tz.flour <= I.flour * .0675 && I.tz.flour > I.flour * .0675 - 1);
   // la tabella degli ingredienti dice la percentuale vera
   bun(a, `brioche`, `state.room=20; state.plan='giornata'; state.over.tz=true;`);
@@ -373,13 +373,13 @@ test(`bun: con una notte in frigo anche il tangzhong non si prepara di notte`, (
 
 test(`bun: la finestra di conferma parla di latte e burro e mostra uova, patate, zucchero e tangzhong`, () => {
   const a = app();
-  bun(a, `smash`, `state.room=20; state.plan='giornata'; state.dinner.setHours(18,0,0,0);`);
+  bun(a, `potato_roll`, `state.room=20; state.plan='giornata'; state.over={liq:'latte'}; state.dinner.setHours(18,0,0,0);`);
   a.run(`requestChange({k:'over',o:'egg',v:20})`);
   const m = a.element(`#modal`).innerHTML;
   assert.match(m, /<td>Uova<\/td>/);
   assert.match(m, /<td>Latte<\/td>|Vuoi cambiare le uova/);
   assert.doesNotMatch(m, /<td>Acqua<\/td>|<td>Olio<\/td>/);
-  a.run(`requestChange({k:'over',o:'potato',v:30})`);
+  a.run(`requestChange({k:'over',o:'potato',v:20})`);
   assert.match(a.element(`#modal`).innerHTML, /<td>Patate lesse<\/td>/);
   a.run(`requestChange({k:'over',o:'oil',v:12})`);
   const o = a.element(`#modal`).innerHTML;
@@ -489,13 +489,14 @@ test(`bun: scelta e confronto varianti nella pagina Ingredienti (senza duplicati
   assert.doesNotMatch(p0, /Che liquido usi\?/);
   assert.doesNotMatch(p0, /data-bun-liq=/);
   assert.match(p0, /Vuoi i semi di sesamo sopra\?/);
+  assert.match(p0, /<section id="sesame-path"/);
   assert.match(p0, /data-bun-sesame="true"/);
   assert.match(p0, /data-bun-sesame="false"/);
   assert.match(p0, /Non vuoi usare il latte al 100%/);
   assert.match(p0, /Bevanda vegetale/);
-  // nel piano, "Le tue scelte -> Liquidi" porta alla pagina Ingredienti (PG.ingr)
+  // nel piano, "Le tue scelte -> Liquidi" porta alla pagina Ingredienti (PG.liquidi)
   a.run(`ui.page=LAST; renderAll();`);
-  assert.match(a.element(`#out`).innerHTML, new RegExp(`<span>Liquidi<\\/span><b>[^<]+<button[^>]*data-page="${a.run(`PG.ingr`)}"`));
+  assert.match(a.element(`#out`).innerHTML, new RegExp(`<span>Liquidi<\\/span><b>[^<]+<button[^>]*data-page="${a.run(`PG.liquidi`)}"`));
   // sesamo: potato_roll parte liscio (niente sesamo nella spesa né nei passaggi); attivandolo compare ovunque
   assert.equal(a.run(`R.P.sesame`), false);
   assert.ok(!a.run(`readyList(R).buy`).some(x => x.id === `sesamo`));
@@ -507,7 +508,7 @@ test(`bun: scelta e confronto varianti nella pagina Ingredienti (senza duplicati
   assert.ok(a.run(`ART.bun('potato_roll',true)`).includes(`<ellipse`));
   assert.ok(!a.run(`ART.bun('potato_roll',false)`).includes(`<ellipse`));
   // pagina Ingredienti: selettore liquidi + selettore patate (lesse vs fiocchi) per potato_roll
-  a.run(`ui.page=PG.ingr; renderAll();`);
+  a.run(`ui.page=PG.liquidi; renderAll();`);
   const p5 = a.element(`#page`).innerHTML;
   assert.match(p5, /Che liquido usi\?/);
   for (const k of [`latte`, `misto`, `acqua`, `vegetale`]) assert.match(p5, new RegExp(`data-bun-liq="${k}"`));
@@ -516,13 +517,13 @@ test(`bun: scelta e confronto varianti nella pagina Ingredienti (senza duplicati
   assert.ok(!/undefined|NaN/.test(p5.replace(/data-[a-z-]+="[^"]*"/g, ``)));
   // su bun senza patate il selettore patate non compare, ma i liquidi sì
   bun(a, `bun`, `state.room=20;`);
-  a.run(`ui.page=PG.ingr; renderAll();`);
+  a.run(`ui.page=PG.liquidi; renderAll();`);
   const p5b = a.element(`#page`).innerHTML;
   assert.match(p5b, /Che liquido usi\?/);
   assert.doesNotMatch(p5b, /data-bun-pot=/);
   // su bun_olio i liquidi senza lattosio mostrano il tag 100% vegetale
   bun(a, `bun_olio`, `state.room=20;`);
-  a.run(`ui.page=PG.ingr; renderAll();`);
+  a.run(`ui.page=PG.liquidi; renderAll();`);
   assert.match(a.element(`#page`).innerHTML, /100% vegetale/);
   // prima di vedere il piano, cambiare liquido con soft:true applica subito; dopo il piano apre la conferma con spiegazione
   bun(a, `bun`, `state.room=20;`);
@@ -595,8 +596,8 @@ test(`uova nei bun: a pezzi (uova intere e tuorli), mai a grammi da pesare`, () 
   assert.equal(a.run(`eggWords(eggPlan(48)).label`), `1 uovo intero`);
   assert.equal(a.run(`eggWords(eggPlan(73)).label`), `1 uovo intero + 1 tuorlo`);
   assert.equal(a.run(`eggWords(eggPlan(105)).label`), `2 uova intere`);
-  // 6 smash (26 g teorici) -> 1 tuorlo, senza chiedere di pesare uova sbattute
-  const sm = bun(a, `smash`, `state.n=6; state.room=20;`);
+  // 5 potato roll da 80 g (~24 g teorici) -> 1 tuorlo, senza chiedere di pesare uova sbattute
+  const sm = bun(a, `potato_roll`, `state.n=5; state.over.ball=80; state.room=20;`);
   assert.equal(sm.I.eggParts.whole, 0);
   assert.equal(sm.I.eggParts.yolks, 1);
   a.run(`ui.page=LAST; renderAll();`);
@@ -617,4 +618,35 @@ test(`uova nei bun: a pezzi (uova intere e tuorli), mai a grammi da pesare`, () 
   assert.equal(br.I.eggParts.whole, 2);
   assert.equal(br.I.eggParts.yolks, 0);
   assert.match(br.steps.find(s => s.key === `pesata`).body, /<b>2 uova intere<\/b>/);
+});
+
+test(`accorpamento smash -> potato_roll: 4 bun in catalogo e migrazione trasparente di ricette e cottura`, () => {
+  const a = app();
+  const styles = a.run(`Object.keys(STYLES).filter(k=>catOf(k)==='bun')`);
+  assert.deepEqual(Array.from(styles), [`bun`, `potato_roll`, `brioche`, `bun_olio`]);
+  assert.equal(a.run(`STYLES.smash`), undefined);
+  // load() migra mem.last e le ricette salvate con vecchio style:'smash' -> potato_roll (conservando ball:80 nelle ricette)
+  const stored = {
+    last: { style: `smash`, flour: `forte`, oven: `casa_teglia`, n: 6, room: 20, fridge: 4 },
+    recipes: [{
+      id: `r_old`, name: `Mio smash`, created: 1,
+      versions: [{ date: 1, note: ``, diff: [], cfg: { style: `smash`, flour: `forte`, oven: `casa_teglia`, plan: `giornata`, yeast: `fresco`, mixer: false, over: {} }, bakes: [] }]
+    }]
+  };
+  a.run(`localStorage.setItem('lievita.v1', ${JSON.stringify(JSON.stringify(stored))}); load(); restoreForm(mem.last);`);
+  assert.equal(a.run(`state.style`), `potato_roll`);
+  assert.equal(a.run(`mem.recipes[0].versions[0].cfg.style`), `potato_roll`);
+  assert.equal(a.run(`mem.recipes[0].versions[0].cfg.over.ball`), 80);
+  // renderRecipes non va in errore sulla ricetta migrata
+  a.run(`renderRecipes();`);
+  assert.match(a.element(`#view-rec`).innerHTML, /Potato roll \(burger e smash\)/);
+  // savedCook() migra una preparazione in corso con vecchio style:'smash'
+  const t0 = Date.now();
+  const cookSaved = { t0, started: t0, done: [true], cfg: { style: `smash`, flour: `forte`, oven: `casa_teglia`, plan: `giornata`, yeast: `fresco`, mixer: false, n: 6, room: 20, fridge: 4, over: {}, dinner: t0 + 5 * 3600e3 } };
+  a.run(`localStorage.setItem('lievita.cook', ${JSON.stringify(JSON.stringify(cookSaved))});`);
+  assert.equal(a.run(`savedCook().cfg.style`), `potato_roll`);
+  assert.equal(a.run(`savedCook().cfg.over.ball`), 80);
+  assert.equal(a.run(`resumeCook()`), true);
+  assert.equal(a.run(`state.style`), `potato_roll`);
+  assert.equal(a.run(`state.over.ball`), 80);
 });

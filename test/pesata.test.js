@@ -146,10 +146,10 @@ test(`la pesata ha l'animazione, il nome per le note e un promemoria nel calenda
 });
 
 /* ---------- patate lesse dei bun e condimento della pizza ---------- */
-test(`smash con patate: le patate si lessano un'ora e mezza prima di impastare, e il piano parte da lì`, () => {
+test(`potato roll con patate: le patate si lessano un'ora e mezza prima di impastare, e il piano parte da lì`, () => {
   const a = app();
   for (const pk of [`giornata`, `h24`]) for (const room of [16, 20, 26]) {
-    const R = plan(a, `smash`, pk, `state.room=${room};`);
+    const R = plan(a, `potato_roll`, pk, `state.room=${room};`);
     const tag = `${pk} ${room} °C`;
     if (!R) continue;
     const pt = R.steps.find(s => s.key === `patate`), im = R.steps.find(s => s.key === `impasto`), ps = R.steps.find(s => s.key === `pesata`);
@@ -196,6 +196,6 @@ test(`patate e condimento nella lista Prima di partire, con gli orari del piano`
   const c = a.run(`JSON.stringify(readyList(R).checks)`);
   assert.match(c, /Spazio in frigo per la mozzarella/);
   assert.match(c, new RegExp(a.run(`hm(R.steps.find(s=>s.key==='condimento').start)`)));
-  plan(a, `smash`, `giornata`);
+  plan(a, `potato_roll`, `giornata`);
   assert.match(a.run(`JSON.stringify(readyList(R).checks)`), /un'ora e mezza prima di impastare/);
 });

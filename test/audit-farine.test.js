@@ -120,7 +120,7 @@ test(`con biga e poolish i consigli rispettano la forza che chiede il metodo`, (
 
 test(`bun e pan bauletto: niente tipo 1 pura nei bun, niente semola pura nel bauletto`, () => {
   const a = app();
-  for (const s of [`bun`, `potato_roll`, `smash`, `brioche`, `bun_olio`]) {
+  for (const s of [`bun`, `potato_roll`, `brioche`, `bun_olio`]) {
     setup(a, s);
     for (const g of J(a.run(`goalsFor(state.style).map(x=>x.k)`))) for (const parts of J(a.run(`flourAdvice(state,'${g}').map(c=>c.parts)`)))
       assert.ok((parts.find(p => p.k === `tipo1`) || { pct: 0 }).pct <= 30, `${s} ${g}`);

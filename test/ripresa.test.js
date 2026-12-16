@@ -147,3 +147,38 @@ test(`cambiando impostazioni durante la preparazione non si perde: si chiede pri
   a.run(`closeCook(); state.room=state.room+3; R=compute(); goCook(); document.querySelector('#run-new').onclick();`);
   assert.notEqual(JSON.parse(a.data.get(`lievita.cook`)).sig, sig);
 });
+
+test('Cucina, timer sempre accessibile e pausa conservata anche dopo la riapertura', () => {
+  const a = app();
+  const r = setup(a);
+  const i = r.steps.findIndex(s => s.timer);
+  a.clock.v = r.steps[i].start - Date.now();
+  a.run(`R=compute(); openCook(); cook.i=${i}; renderCook();`);
+  const page = a.element('#cook').innerHTML;
+  assert.match(page, /data-cook-panel="ck-task"/);
+  assert.match(page, /data-cook-panel="ck-demo"/);
+  assert.match(page, /data-cook-panel="ck-plan"/);
+  assert.match(page, /id="ck-plan" hidden[\s\S]*<\/div><\/div>\s*<div class="timer"[\s\S]*class="ck-nav"/);
+  a.element('#t-start').onclick();
+  a.clock.v += MIN;
+  a.element('#t-pause').onclick();
+  const left = a.run('cook.timer.paused');
+  assert.ok(Math.abs(left - (r.steps[i].timer - 1) * MIN) < 1000);
+  a.clock.v += 60 * MIN;
+  const b = reopen(a);
+  assert.equal(b.run('cook.timer.paused'), left);
+  assert.equal(b.element('#t-start').textContent, 'Riprendi');
+  assert.equal(b.run('cook.timerId'), null);
+  b.element('#t-start').onclick();
+  assert.ok(Math.abs(b.run('cook.timer.end-Date.now()') - left) < 1000);
+  b.clock.v += left + 1000;
+  b.run('runStepTimer()');
+  assert.equal(b.element('#clock').textContent, '00:00');
+  assert.equal(b.element('#t-start').textContent, 'Riavvia');
+  assert.equal(b.run('cook.timer.rang'), true);
+  b.element('#t-start').onclick();
+  assert.ok(Math.abs(b.run('cook.timer.end-Date.now()') - r.steps[i].timer * MIN) < 1000);
+  b.element('#t-stop').onclick();
+  assert.equal(b.run('cook.timer'), null);
+  assert.equal(b.element('#t-start').textContent, 'Avvia timer');
+});

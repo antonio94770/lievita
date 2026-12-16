@@ -435,7 +435,7 @@ test(`pane molto bagnato: impasto in ciotola e laminazione come prima serie di p
 
 test(`setup: temperature, forno e impasto stanno in tre pagine separate`, () => {
   const a = app();
-  for (const style of [`contemporanea`, `pagnotta`, `smash`]) {
+  for (const style of [`contemporanea`, `pagnotta`, `potato_roll`]) {
     bread(a, style, `state.room=20;`);
     a.run(`ui.page=PG.casa; renderAll();`);
     let p = a.element(`#page`).innerHTML;
