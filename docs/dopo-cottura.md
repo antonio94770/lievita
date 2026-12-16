@@ -13,11 +13,11 @@ La prima pizza di un principiante quasi mai viene bene, e chi sbaglia di solito 
    - pane: piatto, mollica fitta, crepato, crosta pallida, mollica umida, crosta dura, sa di lievito;
    - bun: bassi, allargati, troppo scuri, secchi, sgonfi con le rughe, sanno di lievito.
 2. **Contesto** (`faultCtx()`): forno, stile e forma, idratazione e limite della farina, olio, tangzhong, ore di frigo, impasto diretto o con prefermento, correzione del lievito già presente. Contano soprattutto le **ultime risposte ai controlli** della modalità cucina (`cookChecks()`).
-3. **Lievito troppo o troppo poco?** `proofSignal()` lo deduce dai controlli:
+3. **Lievito troppo o troppo poco?** `proofSignal(ch, x)` lo deduce dai controlli:
    - andato oltre: prova del dito “l'impronta resta”, frigo “enorme o afflosciato”, puntata “più del doppio”;
-   - indietro: prova del dito “sodo”, puntata “uguale a prima”.
+   - indietro: prova del dito “sodo”, “più gonfio ma sodo” solo se era davvero indietro (non quando era lo stato atteso al preriscaldo), puntata “uguale a prima” solo senza frigo dopo, oppure almeno due attese per impasto lento (`slowWaits`). Se la prova del dito finale è “pronto”, “uguale” prima del frigo non genera mai un falso “indietro”.
 
-   Senza segnali l'app non tocca il lievito. Dà invece la nota sulla prova del dito, perché lo stesso difetto (cornicione basso, pane piatto) può venire da entrambe le cause.
+   Senza segnali l'app non tocca il lievito. Dà invece la nota sulla prova del dito, perché lo stesso difetto (cornicione basso, pane piatto) può venire da entrambe le cause. I segnali di maglia debole (`impasto`, `pieghe`) e prefermento oltre (`pref`) aggiungono consigli mirati.
 4. **Consigli** (`diagnose`): titolo e mezza frase di spiegazione, un consiglio per titolo (vale il primo).
 5. **Modifiche** (`fixChanges`):
    - **lievito** (`over.yk`): moltiplica il lievito calcolato, tra 0,5 e 2. Con più difetti vale la correzione più forte, non il prodotto. Segnali opposti si annullano. Si accumula sulle versioni precedenti (0,8 poi 0,75 dà 0,6);

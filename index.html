@@ -1976,7 +1976,7 @@ function midDur(P){
 function midRem(planned,e,p){
   if(p==null) return Math.max(0,planned-e);
   if(p>=1) return 0;
-  const tt=timeToTarget(Math.max(e,.25),Math.max(p,.05)), w=clamp(e/Math.max(planned,.25),0,1);
+  const tt=Math.min(timeToTarget(Math.max(e,.25),Math.max(p,.05)),Math.max(planned*1.5,4)), w=clamp(e/Math.max(planned,.25),0,1);
   return Math.max(0,q(w*tt+(1-w)*Math.max(0,planned-e)));
 }
 function buildMidPlan(P,cfg,now){
@@ -1998,7 +1998,7 @@ function buildMidPlan(P,cfg,now){
   // le fasi prima di X (già fatte) e la fase in corso; cands: i modi di finire, ciascuno con le fasi che restano,
   // il frigo flessibile (fi: indice in post, fmin/fmax in ore) oppure l'allungamento possibile dell'ultima fase (slack)
   if(X===`puntata`){
-    const g=rise?RISE_G[rise]:null, tgtG=tonda?MID_TARGET.pizza:MID_TARGET.other;
+    const g=rise?RISE_G[rise]:null, tgtG=!bread?MID_TARGET.pizza:MID_TARGET.other;
     const remG=midRem(D.Bg,e,g==null?null:g/tgtG), remF=midRem(D.Bf,e,g==null?null:g/MID_TARGET.fridge);
     const vG=g==null?{kf:1}:riseVerdict(g,tgtG,false,Math.max(e,.25)), vF=g==null?{kf:1}:riseVerdict(g,MID_TARGET.fridge,true,Math.max(e,.25));
     over=g!=null&&g>=RISE_G.doppio;
@@ -2006,7 +2006,7 @@ function buildMidPlan(P,cfg,now){
     const kG=vG.v===`fast`?vG.kf:1, kF=vF.kf||1;
     const Ag=q(D.Ag/kG);
     cands.push({rem:remG,kf:kG,post:[sh,[`appretto`,Ag,room]],slack:clamp(.25*Ag,.25,1)});
-    if(fridgeOk) cands.push({rem:remF,kf:kF,hold:true,post:balls?[sh,[`frigo`,0,fr],[`appretto`,q(D.Af/kF),room]]:[[`frigo`,0,fr],sh,[`appretto`,q(bulkA/kF),room]],fi:balls?1:0,fmin:MID_HOLD_MIN});
+    if(fridgeOk) cands.push({rem:remF,kf:kF,hold:true,post:balls?[sh,[`frigo`,0,fr],[`appretto`,q(D.Af/kF),room]]:[[`frigo`,0,fr],sh,[`appretto`,q(bulkA/kF),room]],fi:balls?1:0,fmin:MID_HOLD_MIN,fmax:over?(bun?12:18):Infinity});
   } else if(X===`frigo`||X===`frigobreve`){
     const g=rise?FRIDGE_G[rise]:null, v=g==null?{v:`ok`,kf:1}:fridgeVerdict(g);
     kf=v.kf; over=v.v===`over`;
@@ -2023,9 +2023,10 @@ function buildMidPlan(P,cfg,now){
     pre=[[`impasto`,D.M,room],[`puntata`,D.Bg,room],sh];
     cands.push({rem,post:[],slack:p!=null&&p>=1?.25:clamp(.25*A0,.25,1)});
     // ora lontana: la pizza aspetta in frigo e finisce di lievitare dopo (un'ora in più: esce fredda);
-    // il pane tondo nel cestino passa in frigo e va in forno freddo, come la notte del pane formato
-    if(!bread) cands.push({rem:0,hold:true,splitCur:true,post:[[`frigo`,0,fr],[`appretto`,clamp(q(rem+1),1,D.Af),room]],fi:0,fmin:MID_HOLD_MIN});
-    else if(!bun&&S.shape===`boule`) cands.push({rem:0,hold:true,splitCur:true,post:[[`frigobreve`,0,fr]],fi:0,fmin:MID_HOLD_MIN,fmax:16});
+    // il pane tondo nel cestino passa in frigo e va in forno freddo, come la notte del pane formato.
+    // Se è già andato oltre, il frigo serve solo per frenare al massimo un paio d'ore prima di cuocere.
+    if(!bread) cands.push({rem:0,hold:true,splitCur:true,post:[[`frigo`,0,fr],[`appretto`,over?.5:clamp(q(rem+1),1,D.Af),room]],fi:0,fmin:MID_HOLD_MIN,fmax:over?2:Infinity});
+    else if(!bun&&S.shape===`boule`) cands.push({rem:0,hold:true,splitCur:true,post:[[`frigobreve`,0,fr]],fi:0,fmin:MID_HOLD_MIN,fmax:over?2:16});
   }
   const preH=pre.reduce((s,x)=>s+x[1],0);
   // per ogni modo: da adesso alla stesura senza il frigo flessibile, e quanto può durare il frigo
@@ -2225,29 +2226,38 @@ function lateStart(mix,pre,Fh,Fh0,now,lead=0,fromMode=false,o={}){
     shiftNote:`${why}: ${fr}.${p<pre-1e-9?` La lievitazione prima del frigo dura ${fmtDur(p-(pre-(o.bulk??pre)))} invece di ${fmtDur(o.bulk??pre)}, ${before23?`così finisci entro le 23`:`così finisci prima (alle ${hm(endAt)})`}.`:``}`};
 }
 /* ---------- pane: cottura e percorso (vedi docs/pane.md) ---------- */
-/* Bun: teglia sulla griglia centrale, forno statico 180–200 °C, niente vapore. Tempo dal peso: 9 + 0,09 × g
-   (110 g → 19 minuti, 80 g → 16), come le ricette raccolte (15–25 minuti a 180–190 °C per 70–120 g). */
+/* Bun: teglia sulla griglia centrale, forno statico 180–200 °C (ventilato −20 °C), niente vapore.
+   Tempo dal peso e dalla temperatura (riferimento 190 °C, ±9% ogni 10 °C: 200 °C più rapido, 180 °C più dolce;
+   −1 min per i potato roll ≤ 85 g schiacciati bassi da smash; +2 min con due teglie insieme nel forno di casa). */
 function bunBakeInfo(ok,S,piece,n,bakeTogether,P){
   const warn=[];
   let oven=OVENS[ok]&&OVENS[ok].cats.includes(`bun`)?ok:`casa_teglia`;
   if(oven!==ok) warn.push(`Questo forno non è adatto ai panini: uso le indicazioni del forno di casa con la teglia.`);
-  const legna=oven===`legna`, T=S.bakeT, per=Math.round(clamp(9+0.09*piece,10,26));
+  const legna=oven===`legna`, T=S.bakeT;
   // per teglia: in una teglia da forno di casa (circa 42 × 34 cm) entrano 3 × 3 dischi da 8–9 cm a 4–5 cm di distanza
   const baseCap=piece>130?6:S.cap||9, bt=bakeTogether===undefined?state.bakeTogether:bakeTogether;
   const together=n>baseCap&&(bt==null?legna:!!bt);
+  const tFactor=1+(190-T)*0.009, flatSmash=!!S.potato&&piece<=85, extraT=together&&!legna?2:0;
+  const per=Math.round(clamp((8.2+0.095*piece)*tFactor-(flatSmash?1:0),10,26))+extraT;
   const cap=together?baseCap*2:baseCap, batches=Math.ceil(n/cap), trays=Math.ceil(n/baseCap), gap=3, total=batches*per+(batches-1)*gap;
-  const preheat=legna?120:25, oil=S.fat===`olio`, liq=P&&P.liq||S.liq||`latte`, hasEgg=P?P.egg>0:!!S.egg;
-  const brown=[liq===`latte`||liq===`misto`?`latte`:liq===`vegetale`?`bevanda vegetale`:null,hasEgg?`uova`:null,`zucchero`].filter(Boolean);
+  const preheat=legna?120:25, oil=S.fat===`olio`, liq=P&&P.liq||S.liq||`latte`, hasEgg=P?P.egg>0:!!S.egg, hasSugar=P?P.sugar>0:!!S.sugar;
+  const brown=[liq===`latte`||liq===`misto`?`latte`:liq===`vegetale`?`bevanda vegetale`:null,hasEgg?`uova`:null,hasSugar?`zucchero`:null].filter(Boolean);
   const brownTxt=brown.length>1?brown.slice(0,-1).join(`, `)+` e `+brown[brown.length-1]:brown[0];
   const afterBrush=oil?(liq===`acqua`?`olio`:liq===`vegetale`?`olio o di bevanda vegetale`:`olio o di latte`):`burro fuso`;
+  const Tuse=together&&!legna?T-20:T, checkAt=clamp(Math.round(per*.55),8,12), swapAt=Math.round(per/2);
   const pre=legna?`Il forno a legna va usato quando cala, anche dopo le pizze: togli la brace, passa uno straccio umido sulla platea e aspetta che scenda a circa ${T}–${T+20} °C.`
     :together?`Accendi il forno ventilato a ${T-20} °C per cuocere due teglie insieme (ripiano medio-basso e medio-alto).${oven!==`casa_teglia`?` Togli la pietra o l'acciaio: i panini si cuociono sulle teglie.`:``}`
     :`Accendi il forno statico a ${T} °C con la griglia al centro.${oven!==`casa_teglia`?` Togli la pietra o l'acciaio, o lasciali sul ripiano più basso: i panini si cuociono sulla teglia, e sopra una piastra rovente il fondo zuccherato brucerebbe.`:``} Se il tuo forno cuoce bene solo ventilato, usa ${T-20} °C.`;
-  let how=OL([`${legna?`Metti la teglia sulla platea, lontano dalla bocca, e chiudi.`:together?`Inforna le due teglie su due ripiani, scambiandole a metà cottura.`:`Inforna la teglia sulla griglia centrale.`} Cuoci circa <b>${per} minuti</b>, senza vapore.`,`Dopo 10 minuti controlla: con ${brownTxt} colorano in fretta. Se scuriscono troppo, copri con l'alluminio o abbassa di 10 °C.`,`Appena sfornati spennellali con un velo di ${afterBrush}: la crosta resta morbida.`]);
+  const bakeLine=legna?`Metti ${together?`le due teglie`:`la teglia`} sulla platea (a circa ${T}–${T+20} °C), lontano dalla bocca, e chiudi. Cuoci circa <b>${per} minuti</b>, senza vapore${together?`, ruotando le teglie a metà cottura se il lato verso il fondo colora di più`:``}.`
+    :together?`Inforna le due teglie su due ripiani e cuoci a <b>${T-20} °C ventilato</b> per circa <b>${per} minuti</b>, senza vapore, scambiandole di ripiano dopo circa ${swapAt} minuti.`
+    :`Inforna la teglia sulla griglia centrale e cuoci a <b>${T} °C statico</b> (o ${T-20} °C ventilato) per circa <b>${per} minuti</b>, senza vapore.`;
+  let how=OL([bakeLine+(S.potato&&!flatSmash?` Se li hai messi vicini (stile Martin's), calcola 2–3 minuti in più.`:``),
+    `${brown.length?`Dopo ${checkAt} minuti controlla: con ${brownTxt} colorano in fretta.`:`Dopo ${checkAt} minuti controlla il colore.`} Se scuriscono troppo, copri con l'alluminio o abbassa di 10 °C.`,
+    `Appena sfornati spennellali con un velo di ${afterBrush}: la crosta resta morbida.`]);
   how+=`<p><b>Sono cotti</b> quando sono dorati sopra e sotto e, battuti sul fondo, suonano un po' vuoti (al centro 90–93 °C). Meglio un minuto in più: crudi dentro si afflosciano.</p>`;
 
   if(batches>1) how+=`<p>${together?`Due teglie per volta (${cap} panini, ${batches} infornate)`:`Una teglia per volta (${cap} panini, ${batches} infornate)`}. Le altre aspettano in frigo, coperte: toglile 10 minuti prima e spennellale solo allora.</p>`;
-  return {per,batches,gap,total,cool:.5,T1:T,T2:T,steamMin:null,dry:0,timer:per,preheat,pre,how,warn:warn.join(` `)||null,oven,cap,perTray:baseCap,trays,together};
+  return {per,batches,gap,total,cool:.5,T1:Tuse,T2:Tuse,fan:together&&!legna,steamMin:null,dry:0,timer:per,preheat,pre,how,warn:warn.join(` `)||null,oven,cap,perTray:baseCap,trays,together};
 }
 function breadBakeInfo(ok,S,piece,n,bakeTogether,P){
   if(S.bun) return bunBakeInfo(ok,S,piece,n,bakeTogether,P);
@@ -3046,24 +3056,48 @@ function tlStartNow(T,i,m,now){
    Restituisce {fridge,late,slow,early}: late è lo slittamento della cena; slow è l'anticipo che nessun frigo
    ha potuto assorbire (da recuperare rallentando l'impasto); early è l'anticipo della cena, solo con toEnd. */
 function tlResize(T,m,delta,i,now,toEnd){
-  const res={fridge:0,late:0,slow:0,early:0};
+  const res={fridge:0,late:0,slow:0,early:0,moved:0};
   if(!delta||m<0||m>=T.steps.length) return res;
+  const dur0=tlE(T,m)-tlS(T,m);
   // le pieghe restano legate all'inizio della puntata: si sposta solo quello che viene dopo
   let j=m+1; while(j<T.steps.length&&/^pieghe/.test(T.steps[j].key)&&T.steps[j].start<T.steps[m].end) j++;
   let f=-1; for(let x=m-1;x>=0;x--) if(T.steps[x].key===`frigo`){ f=x; break; }
+  // condimento e preriscaldo che cadono dentro questo riposo (appretto): vanno tenuti in ordine
+  const cond=T.steps.findIndex((s,x)=>x>m&&s.key===`condimento`&&s.start<T.steps[m].end);
+  const pre=T.steps.findIndex((s,x)=>x>m&&s.key===`preriscaldo`&&s.start>=T.steps[m].start&&s.start<T.steps[m].end);
   let r=Math.abs(delta);
   // se ci sono pieghe dentro questo riposo, la fine del riposo non scende mai prima della fine dell'ultima piega
   if(delta<0&&j>m+1){ const minEnd=tlE(T,j-1)+10*MIN; r=Math.min(r,Math.max(0,tlE(T,m)-minEnd)); }
   if(r<=0) return res;
-  if(f>=0&&f+1>=i){
-    const room=delta>0?Math.min(tlRoom(T,f,-1),Math.max(0,tlE(T,f)-now)):tlRoom(T,f,1);
+  if(f>=0&&f+1>=i&&!(delta<0&&toEnd)){
+    let room=delta>0?Math.min(tlRoom(T,f,-1),Math.max(0,tlE(T,f)-now)):tlRoom(T,f,1);
+    if(delta<0){
+      // l'impasto freddo uscito dal frigo ha comunque bisogno di almeno 1,5 h per scaldarsi, e non può uscire dopo il preriscaldo
+      const minA=Math.min(dur0,1.5*H);
+      room=Math.min(room,Math.max(0,dur0-minA));
+      if(pre>=0) room=Math.min(room,Math.max(0,tlS(T,pre)-tlS(T,m)));
+    }
     const a=Math.min(r,room), s=delta>0?-a:a;
     if(a>0){ T.oe[f]+=s; for(let x=f+1;x<m;x++){ T.os[x]+=s; T.oe[x]+=s; } T.os[m]+=s; }
     r-=a; res.fridge=s;
   }
-  if(r<=0) return res;
-  if(delta>0){ T.oe[m]+=r; res.late=tlPush(T,j,r); }
-  else { const a=tlPull(T,j,r,!!toEnd); T.oe[m]-=a; res.slow=r-a; if(toEnd) res.early=a; }
+  if(r>0){
+    if(delta>0){ T.oe[m]+=r; res.late=tlPush(T,j,r); }
+    else {
+      // non tirare il preriscaldo prima dell'inizio dell'appretto
+      const pullCap=pre>=j?Math.min(r,Math.max(0,tlS(T,pre)-tlS(T,m))):r;
+      const a=tlPull(T,j,pullCap,!!toEnd);
+      T.oe[m]-=a; res.slow=r-a; if(toEnd) res.early=a;
+    }
+  }
+  // mantieni il condimento dentro l'appretto (mai prima dell'inizio, e mai dopo il preriscaldo se lo precede nell'elenco)
+  if(cond>=0){
+    let hiC=tlE(T,m)-30*MIN;
+    if(pre>cond) hiC=Math.min(hiC,tlS(T,pre));
+    const targetC=Math.max(tlS(T,m),Math.min(hiC,tlS(T,m)+15*MIN));
+    if(tlS(T,cond)<targetC){ const sh=targetC-tlS(T,cond); T.os[cond]+=sh; T.oe[cond]+=sh; }
+  }
+  res.moved=Math.abs((tlE(T,m)-tlS(T,m))-dur0);
   return res;
 }
 /* l'ora che conta per l'utente: la prima pizza sfornata (first, la fine della sua cottura), o il pane già raffreddato */
@@ -3091,7 +3125,9 @@ function riseVerdict(g,target,fridgeAfter,elapsedH,shaped){
   if(shaped&&g<.35) return {v:`slow`,f,wait:clamp(q(timeToTarget(elapsedH,Math.max(g/.5,.3))),.25,1),kf:1};
   if(fridgeAfter) return g>=.8?{v:`fast`,f,kf:g>=1.2?1.5:1.25}:{v:`ok`,f,kf:1};
   if(f<.6) return {v:`slow`,f,wait:clamp(q(timeToTarget(elapsedH,Math.max(f,.3))),.25,1),kf:1};
-  if(f>1.35) return {v:`fast`,f,kf:clamp(Math.pow(f,.4),1.1,1.6)};
+  // per la pizza in giornata (target 0,3) anche +50% ("cresciuto di metà") è fisiologico, non un allarme
+  const fastLim=target<=.35?1.7:1.35;
+  if(f>fastLim) return {v:`fast`,f,kf:clamp(Math.pow(f,.4),1.1,1.6)};
   return {v:`ok`,f,kf:1};
 }
 /* dopo un'attesa l'impasto è arrivato al punto giusto: la velocità reale viene dal rapporto tra le durate.
@@ -3102,11 +3138,19 @@ const FRIDGE_G={uguale:.05,poco:.3,molto:.85,ceduto:1.3};
 /* all'uscita dal frigo: se è cresciuto molto, fuori gli servirà meno tempo */
 function fridgeVerdict(g){ return g>=1.2?{v:`over`,kf:1.7}:g>=.8?{v:`fast`,kf:1.35}:{v:`ok`,kf:1}; }
 const PROOF_P={fermo:.3,meta:.65,pronto:1,oltre:1.35};               // a che punto è la seconda lievitazione (1 = pronto)
-/* elapsedH: ore di appretto passate; remainH: ore che il piano concede ancora prima di stendere o infornare.
-   La crescita si stima proporzionale a t^1,5; un impasto pronto regge ancora circa il 15% del suo tempo. */
-function proofVerdict(p,elapsedH,remainH){
+/* elapsedH: ore di appretto passate; remainH: ore che il piano concede ancora prima di stendere o infornare;
+   fromFridge: se l'impasto è uscito freddo dal frigo (le prime ore servono a scaldarsi, quindi le ore utili sono meno).
+   La crescita si stima proporzionale a t^1,5; ogni risposta copre una fascia (fermo ≤0,48, metà 0,48–0,85, pronto >0,85),
+   così lo stato atteso al preriscaldo risulta sempre "ok". */
+function proofVerdict(p,elapsedH,remainH,fromFridge){
   if(p>=1.3) return {v:`over`,ahead:Math.max(0,remainH)};
-  const need=p>=1?0:timeToTarget(elapsedH,p), tol=Math.max(.25,.15*elapsedH);
+  const eff=fromFridge?Math.max(.25,elapsedH-Math.min(elapsedH*.4,1.25)):elapsedH;
+  if(remainH>0){
+    const pExp=Math.pow(eff/Math.max(eff+remainH,.1),GROW_K);
+    const [lo,hi]=p<=.35?[0,.48]:p<=.8?[.48,.85]:[.85,1.15];
+    if(pExp>=lo&&pExp<=hi) return {v:`ok`,need:remainH};
+  }
+  const need=p>=1?0:timeToTarget(eff,p), tol=Math.max(.25,.15*eff);
   if(need-remainH>.25) return {v:`slow`,need,wait:clamp(q(need-remainH),.25,1.5)};
   if(remainH-need>tol) return {v:`fast`,need,ahead:remainH-need-tol/2};
   return {v:`ok`,need};
@@ -3136,13 +3180,19 @@ function nextWaterT(waterT,Td,ddt){ return Math.round(clamp(waterT-3*(Td-ddt),2,
 const YK_MIN=.5, YK_MAX=2;
 /* correzione del lievito a parole: 0,8 → −20% */
 function ykLbl(k){ k=k??1; return Math.abs(k-1)<.005?`come da calcolo`:(k>1?`+`:`−`)+Math.round(Math.abs(k-1)*100)+`%`; }
-/* segnali dai controlli in cucina: l'impasto è andato oltre (over), era indietro (under) o non sappiamo */
-function proofSignal(ch){
+/* segnali dai controlli in cucina: l'impasto è andato oltre (over), era indietro (under) o non sappiamo.
+   x (opzionale): contesto della cottura (es. fridgeH > 0, dove "uguale" prima del frigo è normale). */
+function proofSignal(ch,x){
   ch=ch||{};
   if(ch.proof===`oltre`||ch.frigo===`ceduto`||ch.rise===`doppio`) return `over`;
-  if(ch.proof===`fermo`||ch.proof===`meta`||ch.rise===`uguale`) return `under`;
+  if(ch.proof===`pronto`) return ch.slowWaits>=2?`under`:null;
+  if(ch.proof===`fermo`) return `under`;
+  if(ch.proof===`meta`&&ch.proofV!==`ok`) return `under`;
+  if(ch.rise===`uguale`&&!(x&&x.fridgeH>0)&&ch.riseV!==`ok`) return `under`;
+  if(ch.slowWaits>=2) return `under`;
   return null;
 }
+function weakGlutenSignal(ch){ return !!(ch&&(ch.impasto===`strappa`||ch.impasto===`appiccica`||ch.pieghe===`molle`)); }
 /* forni con il programma del produttore (Necchi Pizza Genio): consigli con le sue temperature e i suoi tempi */
 const setCook=x=>`Usa il programma del produttore (sopra ${x.set.top} °C, sotto ${x.set.bot} °C)${x.real?` e inforna solo quando la temperatura reale è arrivata a quella impostata`:``}: ${x.teglia?`la teglia`:`la pizza`} deve cuocere in circa ${x.set.min} minuti.`;
 const FAULT_OVEN={
@@ -3151,8 +3201,11 @@ const FAULT_OVEN={
 const FAULTS={
   pizza:[
     {id:`basso`,label:`Cornicione basso`,sub:`Poco gonfio, pizza piatta`,fix:x=>{
-      const s=proofSignal(x.checks), a=[];
-      if(s===`over`) a.push({t:`Meno lievito`,p:`Dalla prova del dito era andata oltre: la maglia si è stancata e il gas è scappato. Con un po' meno lievito arriva al punto giusto all'ora giusta.`,ch:x.direct?{k:`yk`,f:.8}:null});
+      const s=proofSignal(x.checks,x), a=[];
+      if(s===`over`){
+        const why=x.checks&&x.checks.proof===`oltre`?`Dalla prova del dito era andata oltre`:x.checks&&x.checks.frigo===`ceduto`?`In frigo era cresciuto troppo`:`In prima lievitazione era corso troppo`;
+        a.push({t:`Meno lievito`,p:`${why}: la maglia si è stancata e il gas è scappato. Con un po' meno lievito arriva al punto giusto all'ora giusta.`,ch:x.direct?{k:`yk`,f:.8}:null});
+      }
       else if(s===`under`) a.push({t:`Più lievito`,p:`I panetti erano ancora giovani: senza abbastanza gas ${x.teglia?`l'impasto non cresce`:`il cornicione non si gonfia`}.`,ch:x.direct?{k:`yk`,f:1.2}:null});
       else a.push({t:`Prova del dito prima di stendere`,p:`${x.teglia?`Una teglia bassa`:`Il cornicione basso`} viene quasi sempre da un impasto troppo giovane o andato oltre. La prova del dito te lo dice prima.`,ch:{k:`note`,step:`appretto`,txt:`Prima di stendere fai la prova del dito: l'impronta deve risalire piano e restare appena visibile.`}});
       if(x.teglia) a.push({t:`Stendi delicato e aspetta in teglia`,p:`Schiacciare troppo l'impasto o infornare subito senza riposo in teglia lo fa restare basso.`,ch:{k:`note`,step:`stesura`,txt:`Allarga l'impasto con i polpastrelli senza schiacciarlo e lascialo riposare 20–30 minuti in teglia prima di infornare.`}});
@@ -3163,22 +3216,24 @@ const FAULTS={
     {id:`gommosa`,label:`Gommosa o dura`,sub:`Si mastica a fatica, come pane`,fix:x=>{
       const a=[];
       if(x.home) a.push(FAULT_OVEN.casa(x),{t:`Calore anche da sopra`,p:`Nel forno di casa la pizza resta troppo a lungo dentro e si asciuga: con il grill la parte di sopra cuoce più in fretta.`,ch:{k:`note`,step:`cottura`,txt:x.teglia?`Cuoci prima sul ripiano più basso (10–12 minuti), poi sposta al centro con la mozzarella per 5–8 minuti.`:x.oven===`casa_teglia`?`Accendi il grill per gli ultimi 3 minuti, con la pizza in alto.`:`Accendi il grill a metà cottura, con ${x.oven===`casa_acciaio`?`l'acciaio`:`la pietra`} a 10 cm dalla resistenza.`}});
-      if(proofSignal(x.checks)===`under`) a.push({t:`Più lievito`,p:`Un impasto ancora giovane in forno resta compatto e gommoso.`,ch:x.direct?{k:`yk`,f:1.15}:null});
+      if(proofSignal(x.checks,x)===`under`) a.push({t:`Più lievito`,p:`Un impasto ancora giovane in forno resta compatto e gommoso.`,ch:x.direct?{k:`yk`,f:1.15}:null});
       if(x.hyd+2<=x.maxHyd&&x.hyd<70) a.push({t:`Un po' più d'acqua`,p:`Con più acqua l'impasto si gonfia meglio in forno e viene più leggero.`,ch:{k:`hyd`,d:2}});
       if(!x.home) a.push({t:`Cottura breve e calda`,p:`La pizza diventa gommosa se resta in forno troppo a lungo a calore basso.`,ch:{k:`note`,step:`cottura`,txt:x.set?setCook(x):x.teglia?`Tieni il forno sui 280–300 °C e controlla che il fondo dori in 8–10 minuti.`:x.romana?`Porta la pietra a 330–380 °C: la romana deve cuocere in 2–3 minuti (4–6 nel fornetto), così diventa croccante senza seccare.`:x.oven===`fornetto`?`Inforna solo con la pietra ben calda: la pizza deve cuocere in 3–4 minuti, non di più.`:`Inforna con la platea a circa 430 °C: la pizza deve cuocere in 60–90 secondi. Se ci mette di più, aspetta che la pietra si scaldi.`}});
       if(x.level>=3&&x.pk===`giornata`) a.push({t:`Farina meno forte, o più ore`,p:`Una farina forte con poche ore di lievitazione dà una pizza tenace. Prova la farina per pizza, oppure una lievitazione di 24 ore.`,ch:null});
       return a; }},
     {id:`acida`,label:`Sa di lievito o di alcol`,sub:`Odore forte, pizza pesante`,fix:x=>[
       {t:`Meno lievito`,p:`Il sapore di lievito o di alcol vuol dire che ha fermentato troppo. Meno lievito, stessi orari.`,ch:x.direct?{k:`yk`,f:.75}:null},
+      ...(x.checks&&x.checks.pref===`oltre`?[{t:`Prefermento più giovane`,p:`Biga o poolish erano andati oltre e hanno portato acidità nell'impasto finale.`,ch:{k:`note`,step:`maturazione`,txt:`Accorcia la maturazione di 1–2 ore o scegli un posto 1–2 °C più fresco.`}}]:[]),
       ...(x.checks&&x.checks.frigo===`molto`||x.checks&&x.checks.frigo===`ceduto`?[{t:`Controlla il frigo`,p:`In frigo era cresciuto molto: forse il ripiano è più caldo di ${x.fridge} °C.`,ch:{k:`note`,step:`frigo`,txt:`Metti un termometro sul ripiano: deve segnare circa 4 °C. Tieni l'impasto in fondo, non sulla porta.`}}]:[])]},
     {id:`ritira`,label:`Si ritira mentre la stendi`,sub:`Torna indietro come un elastico`,fix:x=>{
       const a=[{t:`Riposo prima di stendere`,p:`Un impasto freddo o appena formato è teso. Dieci minuti di riposo lo rilassano.`,ch:{k:`note`,step:`stesura`,txt:`Se l'impasto torna indietro, coprilo e lascialo riposare 10 minuti, poi riprendi.`}}];
       if(x.fridgeH>0) a.push({t:`Fuori dal frigo per tempo`,p:`L'impasto freddo è rigido: deve arrivare a temperatura di casa.`,ch:{k:`note`,step:`appretto`,txt:`Prima di stendere tocca l'impasto: non deve essere freddo al centro.`}});
-      if(proofSignal(x.checks)===`under`) a.push({t:`Più lievito`,p:`Era ancora giovane: la maglia era troppo tesa.`,ch:x.direct?{k:`yk`,f:1.15}:null});
+      if(proofSignal(x.checks,x)===`under`) a.push({t:`Più lievito`,p:`Era ancora giovane: la maglia era troppo tesa.`,ch:x.direct?{k:`yk`,f:1.15}:null});
       return a; }},
     {id:`strappa`,label:`Si buca mentre la stendi`,sub:`Si strappa al centro`,fix:x=>{
       const a=[];
-      if(proofSignal(x.checks)===`over`) a.push({t:`Meno lievito`,p:`Un impasto andato oltre ha la maglia stanca e si buca.`,ch:x.direct?{k:`yk`,f:.85}:null});
+      if(proofSignal(x.checks,x)===`over`) a.push({t:`Meno lievito`,p:`Un impasto andato oltre ha la maglia stanca e si buca.`,ch:x.direct?{k:`yk`,f:.85}:null});
+      if(weakGlutenSignal(x.checks)) a.push({t:`Maglia glutinica più forte`,p:`Già a fine impasto o dopo le pieghe la maglia era debole: senza una rete elastica il disco si buca.`,ch:{k:`note`,step:`impasto`,txt:`Fai un riposo di 10 minuti a metà impasto e lavora finché è liscio e fa il velo (senza superare 26 °C).`}});
       if(x.level<2) a.push({t:`Farina più forte`,p:`La 00 debole regge poco: prova una farina per pizza (es. Caputo Pizzeria).`,ch:null});
       a.push(x.romana?{t:`Stendi col mattarello con calma`,p:`Spingi piano dal centro verso fuori senza forzare: se resiste, lascia riposare 5 minuti.`,ch:{k:`note`,step:`stesura`,txt:`Infarina bene piano e mattarello e stendi a passate leggere fino a 2–3 mm senza strappare il centro.`}}:x.teglia?{t:`Allarga a più riprese`,p:`Tirare l'impasto freddo o teso in un colpo solo lo strappa.`,ch:{k:`note`,step:`stesura`,txt:`Allarga con i polpastrelli senza tirare: se fa resistenza, aspetta 10 minuti in teglia e riprendi.`}}:{t:`Stendi con calma`,p:`Al centro l'impasto è più sottile: allarga girando il disco, senza tirare.`,ch:{k:`note`,step:`stesura`,txt:`Allarga a mano piatta girando il disco, non tirare. Il centro deve restare spesso come un dito.`}});
       return a; }},
@@ -3195,7 +3250,7 @@ const FAULTS={
       const a=[];
       if(x.home) a.push(FAULT_OVEN.casa(x),{t:`Grill alla fine`,p:`Il colore viene dal calore di sopra.`,ch:{k:`note`,step:`cottura`,txt:`Accendi il grill per gli ultimi 2 minuti, controllando che ${x.teglia?`la superficie`:`il cornicione`} non bruci.`}});
       if(x.home&&x.oil<3) a.push({t:`Un po' d'olio in più`,p:`L'olio aiuta la pizza a colorire nel forno di casa.`,ch:{k:`oil`,d:1}});
-      if(proofSignal(x.checks)===`over`) a.push({t:`Meno lievito`,p:`Un impasto andato oltre ha consumato gli zuccheri che danno colore.`,ch:x.direct?{k:`yk`,f:.85}:null});
+      if(proofSignal(x.checks,x)===`over`) a.push({t:`Meno lievito`,p:`Un impasto andato oltre ha consumato gli zuccheri che danno colore.`,ch:x.direct?{k:`yk`,f:.85}:null});
       if(!a.length&&x.set) a.push({t:`Forno più caldo`,p:`${x.real?`Inforna solo quando la temperatura reale è arrivata a quella impostata (sopra ${x.set.top} °C, sotto ${x.set.bot} °C)`:`Controlla di avere sopra ${x.set.top} °C e sotto ${x.set.bot} °C`}. Se resta pallida, ${x.set.top<(x.maxT||0)?`alza di 20–30 °C la resistenza superiore`:`lasciala in forno 20–30 secondi in più`}.`,ch:null});
       if(!a.length) a.push({t:`Forno più caldo`,p:`Misura la pietra: serve circa ${x.romana?`350–380`:x.teglia?`280–300`:x.oven===`fornetto`?`380–400`:`430`} °C.`,ch:null});
       return a; }},
@@ -3207,15 +3262,16 @@ const FAULTS={
   ],
   pane:[
     {id:`piatto`,label:`Si è allargato, è piatto`,sub:`Poco alto, forma persa`,fix:x=>{
-      const s=proofSignal(x.checks), a=[];
+      const s=proofSignal(x.checks,x), a=[];
       if(s===`over`) a.push({t:`Meno lievito`,p:`Era andato oltre: la maglia non regge più il peso e il pane si siede.`,ch:x.direct?{k:`yk`,f:.8}:null});
+      if(weakGlutenSignal(x.checks)) a.push({t:`Maglia glutinica più forte`,p:`Dai controlli l'impasto era debole o molle: senza struttura il pane si allarga invece di salire.`,ch:{k:`note`,step:`puntata`,txt:`Fai tutte le serie di pieghe finché l'impasto si regge in ciotola senza allargarsi.`}});
       if(x.shape===`ciabatta`) a.push({t:`Pieghe più decise in puntata`,p:`La ciabatta non si forma: tutta la struttura viene dalle pieghe iniziali e dalla farina forte.`,ch:{k:`note`,step:`puntata`,txt:`Fai tutte e 3 le serie di pieghe con decisione: l'impasto deve reggersi senza allargarsi come una pozza.`}});
       else if(x.shape===`stampo`) a.push({t:`Arrotola stretto nello stampo`,p:`Nello stampo il pane sale dritto se è arrotolato stretto e della misura giusta per lo stampo.`,ch:{k:`note`,step:`formatura`,txt:`Arrotola l'impasto ben stretto sigillando la chiusura sotto, e controlla che lo stampo sia da 25–30 cm.`}});
       else a.push({t:`Più tensione in formatura`,p:`Il pane tiene la forma se la pelle in superficie è tesa.`,ch:{k:`note`,step:`formatura`,txt:`Dopo la forma, trascina il pane verso di te sul piano senza farina: la superficie deve tirarsi liscia.`}});
       if(x.hyd>=68&&x.shape!==`ciabatta`&&x.shape!==`stampo`) a.push({t:`Un po' meno acqua`,p:`Con meno acqua l'impasto è più facile da formare e sta su.`,ch:{k:`hyd`,d:-2}});
       return a; }},
     {id:`fitta`,label:`Mollica fitta, pochi buchi`,sub:`Pesante, compatta`,fix:x=>{
-      const s=proofSignal(x.checks), a=[];
+      const s=proofSignal(x.checks,x), a=[];
       if(s===`over`) a.push({t:`Meno lievito`,p:`Era andato oltre: in forno si è sgonfiato e la mollica si è chiusa.`,ch:x.direct?{k:`yk`,f:.85}:{k:`note`,step:`appretto`,txt:`Fai la prova del dito già a metà della seconda lievitazione: se l'impronta risale piano, inforna.`}});
       else a.push({t:s===`under`?`Più lievito`:`Seconda lievitazione più lunga`,p:`Una mollica fitta viene quasi sempre da un pane infornato troppo presto.`,ch:s===`under`&&x.direct?{k:`yk`,f:1.2}:{k:`note`,step:`appretto`,txt:`Inforna solo quando l'impronta del dito risale piano: se risale subito, aspetta altri 20–30 minuti.`}});
       if(x.hyd+2<=x.maxHyd&&x.shape!==`stampo`) a.push({t:`Un po' più d'acqua`,p:`Più acqua dà buchi più grandi.`,ch:{k:`hyd`,d:2}});
@@ -3224,12 +3280,12 @@ const FAULTS={
       ...([`ciabatta`,`mafalda`,`accavallato`].includes(x.shape)||x.soft
         ?[{t:x.soft?`Lievitazione completa prima del forno`:`Più vapore nei primi minuti`,p:x.soft?`Il pan bauletto non si incide: si crepa di lato se entra in forno ancora giovane o se la chiusura non è ben sigillata sotto.`:`Questo pane non si incide: si crepa di lato se la crosta si indurisce troppo presto per poco vapore, o se era ancora giovane.`,ch:{k:`note`,step:x.soft?`appretto`:`cottura`,txt:x.soft?`Inforna solo quando la cupola supera il bordo di 1–2 cm e la prova del dito risale piano.`:`Versa subito un bicchiere d'acqua bollente nella teglia rovente sul fondo e chiudi in fretta.`}}]
         :[{t:`Incisione più decisa`,p:`Il pane si apre nel punto più debole: l'incisione gli dice dove.`,ch:{k:`note`,step:`incisione`,txt:`Incidi con una lama inclinata, profonda circa 1 cm, con un gesto unico e veloce.`}}]),
-      ...(proofSignal(x.checks)===`under`?[{t:`Più lievito`,p:`Un pane giovane si gonfia troppo in forno e si spacca.`,ch:x.direct?{k:`yk`,f:1.15}:null}]:[])]},
+      ...(proofSignal(x.checks,x)===`under`?[{t:`Più lievito`,p:`Un pane giovane si gonfia troppo in forno e si spacca.`,ch:x.direct?{k:`yk`,f:1.15}:null}]:[])]},
     {id:`pallido`,label:`Crosta pallida`,sub:``,fix:x=>[
       x.steam
         ?{t:`Più tempo senza vapore`,p:`Il colore arriva dopo aver tolto il vapore.`,ch:{k:`note`,step:`cottura`,txt:x.oven===`pentola`?`Togli il coperchio e lascia in forno altri 10 minuti, finché la crosta è bruno dorata.`:`Togli la teglia d'acqua a metà cottura e prolunga di 5–10 minuti, finché la crosta è bruno dorata.`}}
         :{t:`Qualche minuto in più o spennella`,p:`Senza vapore il colore viene dalla temperatura e dal tempo: ogni forno scalda un po' diversamente.`,ch:{k:`note`,step:`cottura`,txt:`Spennella la superficie con latte prima di infornare e prolunga la cottura di 5 minuti (o alza il forno di 10 °C).`}},
-      ...(proofSignal(x.checks)===`over`?[{t:`Meno lievito`,p:`Un pane andato oltre ha consumato gli zuccheri che danno colore.`,ch:x.direct?{k:`yk`,f:.85}:null}]:[])]},
+      ...(proofSignal(x.checks,x)===`over`?[{t:`Meno lievito`,p:`Un pane andato oltre ha consumato gli zuccheri che danno colore.`,ch:x.direct?{k:`yk`,f:.85}:null}]:[])]},
     {id:`umido`,label:`Mollica umida o collosa`,sub:`Sembra cruda dentro`,fix:x=>[
       {t:`Cottura più lunga`,p:`Il pane è cotto quando, bussando sotto, suona vuoto.`,ch:{k:`note`,step:`cottura`,txt:`Prolunga di 5–10 minuti e bussa sotto: deve suonare vuoto.`}},
       {t:`Aspetta che si raffreddi`,p:`Tagliato caldo, il pane è ancora umido dentro: finisce di asciugarsi raffreddando.`,ch:{k:`note`,step:`raffreddamento`,txt:`Non tagliarlo prima che sia freddo del tutto, su una griglia.`}}]},
@@ -3241,14 +3297,17 @@ const FAULTS={
   ],
   bun:[
     {id:`bassi`,label:`Bassi e densi`,sub:`Poco cresciuti`,fix:x=>{
-      const s=proofSignal(x.checks);
+      const s=proofSignal(x.checks,x);
       return [s===`over`?{t:`Meno lievito`,p:`Erano andati oltre e si sono sgonfiati in forno.`,ch:x.direct?{k:`yk`,f:.85}:null}
         :{t:s===`under`?`Più lievito`:`Seconda lievitazione più lunga`,p:`Con burro e uova i bun crescono piano: vanno infornati quando sono raddoppiati.`,ch:s===`under`&&x.direct?{k:`yk`,f:1.2}:{k:`note`,step:`appretto`,txt:`Inforna quando sono raddoppiati e l'impronta del dito risale piano.`}},
         {t:`Impasto più lungo`,p:`Con burro e uova la maglia si forma tardi: va impastato finché fa il velo.`,ch:{k:`note`,step:`impasto`,txt:`Impasta finché fa il velo, anche 5 minuti in più del previsto.`}}]; }},
-    {id:`piatti`,label:`Si sono allargati`,sub:`Bassi e larghi`,fix:x=>[
+    {id:`piatti`,label:`Si sono allargati`,sub:`Bassi e larghi`,fix:x=>{
+      const ln=x.liq===`acqua`?`acqua`:x.liq===`vegetale`?`bevanda vegetale`:x.liq===`misto`?`liquidi`:`latte`;
+      return [
       {t:`Pirlatura più stretta`,p:`Il bun sta su se la pelle è tesa.`,ch:{k:`note`,step:`formatura`,txt:`Pirla ogni panino finché la superficie è liscia e tesa, poi appoggialo con la chiusura sotto.`}},
-      ...(proofSignal(x.checks)===`over`?[{t:`Meno lievito`,p:`Erano andati oltre.`,ch:x.direct?{k:`yk`,f:.85}:null}]:[]),
-      ...(x.hyd>=45?[{t:`Un po' meno latte`,p:`Con meno latte l'impasto tiene meglio la forma.`,ch:{k:`hyd`,d:-3}}]:[])]},
+      ...(weakGlutenSignal(x.checks)?[{t:`Maglia glutinica più forte`,p:`A fine impasto la maglia era ancora debole: senza incordatura i panini si allargano.`,ch:{k:`note`,step:`impasto`,txt:`Impasta finché l'impasto si stacca dalle pareti e fa il velo prima di metterlo a lievitare.`}}]:[]),
+      ...(proofSignal(x.checks,x)===`over`?[{t:`Meno lievito`,p:`Erano andati oltre.`,ch:x.direct?{k:`yk`,f:.85}:null}]:[]),
+      ...(x.hyd>=45?[{t:`Un po' meno ${ln}`,p:`Con meno ${ln} l'impasto tiene meglio la forma.`,ch:{k:`hyd`,d:-3}}]:[])]; }},
     {id:`scuri`,label:`Troppo scuri`,sub:`Crosta bruciata o quasi`,fix:x=>[
       {t:`Forno più basso`,p:`Zucchero e uova colorano in fretta.`,ch:{k:`note`,step:`cottura`,txt:`Abbassa il forno di 10 °C. Se colorano troppo presto, copri con un foglio di alluminio.`}}]},
     {id:`secchi`,label:`Secchi o duri`,sub:`Si sbriciolano, induriscono subito`,fix:x=>[
@@ -3949,7 +4008,7 @@ function makeBunSteps(pl,P,I){
   steps.push({key:`riscaldamento`,title:state.oven===`legna`?`Il forno a legna si scalda`:`Il forno si scalda`,start:preheatAt,end:pl.stesStart,hands:false,timer:bk.preheat,body:`<p>Lascia scaldare per <b>${fmtDur(bk.preheat/60)}</b>: pronto per spennellare e infornare alle <b>${tAt(pl.stesStart)}</b>.</p>`});
   const brushMix=oil?(P.liq===`acqua`?`un cucchiaio d'acqua con un cucchiaino d'olio (o 1 tuorlo con un cucchiaio d'acqua se usi le uova)`:P.liq===`vegetale`?`2 cucchiai di bevanda vegetale con un cucchiaino d'olio`:`un po' di latte con un cucchiaino d'olio (o 1 tuorlo con 2 cucchiai di latte)`)
     :(P.liq===`acqua`?`1 uovo (o 1 tuorlo) con 1 cucchiaio d'acqua`:P.liq===`vegetale`?`1 uovo (o 1 tuorlo) con 2 cucchiai di bevanda vegetale`:`1 uovo (o 1 tuorlo) con 2 cucchiai di latte`);
-  steps.push({key:`incisione`,title:`Spennella e inforna`,start:pl.stesStart,end:pl.cottStart,hands:true,body:OL([`Sbatti ${brushMix}.${pr?` In alternativa, per un potato roll classico e opaco puoi spennellare solo con un velo di burro fuso (o infornare anche senza spennellare).`:``}`,`Spennella i panini piano, senza farlo colare e senza schiacciarli: danno colore e lucido.`,P.sesame?`Spargi i semi di sesamo subito sopra e premili appena con la mano così non cadono dopo la cottura.`:`Lasciali lisci, senza sesamo.`])});
+  steps.push({key:`incisione`,title:`Spennella e inforna`,start:pl.stesStart,end:pl.cottStart,hands:true,body:OL([`Sbatti ${brushMix}.${pr?` In alternativa, per un potato roll classico e opaco puoi spennellare solo con un velo di burro fuso (o infornare anche senza spennellare).`:``}`,`Spennella ${bk.batches>1?`solo ${bk.together?`le prime due teglie`:`la prima teglia`} (${bk.cap} panini)`:`i panini`} piano, senza farlo colare e senza schiacciarli: danno colore e lucido.${bk.batches>1?` Metti le altre teglie coperte in frigo così non lievitano troppo: le toglierai e spennellerai 10 minuti prima della loro infornata.`:``}`,P.sesame?`Spargi i semi di sesamo subito sopra e premili appena con la mano così non cadono dopo la cottura.`:`Lasciali lisci, senza sesamo.`])});
   steps.push({key:`cottura`,title:`Cuoci`,start:pl.cottStart,end:pl.coolStart,first:pl.cottStart+bk.per*MIN,hands:true,timer:bk.timer,body:bk.how+batchTimes(pl)});
   steps.push({key:`raffreddamento`,title:`Lascia intiepidire`,start:pl.coolStart,end:pl.tFirst,hands:false,body:`<p>Sulla griglia, non sulla teglia, per almeno <b>30 minuti</b>: pronti alle <b>${tAt(pl.tFirst)}</b>.</p><p><b>Prima di farcire, tostali:</b> tagliati a metà, lato tagliato in padella calda con un velo di burro per 30–60 secondi. La crosticina non fa inzuppare il panino.${flat||pr?` Per smash burger e burger succosi è il passaggio che fa la differenza.`:``}</p><p><b>Per conservarli:</b> in un sacchetto per alimenti, morbidi 2–3 giorni${I.tz||I.potato>0||I.flakes>0?` (anche 4 grazie ${I.tz&&(I.potato>0||I.flakes>0)?`a patate e tangzhong`:I.tz?`al tangzhong`:`alle patate`})`:``}. Oppure congelali già tagliati e tostali da congelati.</p>`});
   steps.sort((a,b)=>a.start-b.start);
@@ -4084,7 +4143,8 @@ function midAdviceHtml(pl,steps,short){
     if(remH<=.1) li.push(`<b>È pronto per il passaggio successivo:</b> ${nextTxt||W.shape} adesso.`);
     else li.push(`Lascia${lo} coperto ancora circa <b>${fmtDur(remH)}</b>, poi ${nextTxt||W.shape} ${at(m.nextAt)}.`);
     if(pl.pieghe&&!m.over&&steps.some(s=>s.past&&/^pieghe/.test(s.key))) li.push(`Con questa idratazione servono le pieghe: se non hai fatto quelle già passate, fanne una serie adesso con le mani bagnate, poi segui gli orari qui sotto.`);
-    if(m.over) li.push(`È cresciuto molto: vai avanti subito, senza aspettare.${m.hold?` Il frigo lo frena.`:` La seconda lievitazione sarà più corta.`}`);
+    if(m.rise===`uguale`&&m.elapsed>=2) li.push(`Dopo ${fmtDur(m.elapsed)} è ancora quasi fermo: spostalo in un punto più tiepido (25–27 °C) e verifica che il lievito non fosse scaduto o sciolto in liquido troppo caldo.`);
+    if(m.over) li.push(`È cresciuto molto: vai avanti subito, senza aspettare.${m.hold?` Il frigo lo frena (non tenerlo dentro troppo a lungo).`:` La seconda lievitazione sarà più corta.`}`);
     else if(m.kf>1.05) li.push(`Corre più del previsto: ${m.hold?`in frigo rallenta, e fuori gli servirà meno tempo`:`la seconda lievitazione sarà più corta`}. L’ho già calcolato.`);
     if(m.hold) li.push(`Per arrivare all’ora che hai scelto ${it} passa un po’ in frigo: gli orari sono qui sotto.`);
   } else if(X===`frigo`||X===`frigobreve`){
@@ -4096,7 +4156,8 @@ function midAdviceHtml(pl,steps,short){
     if(m.over) li.push(`È andato oltre: procedi appena puoi e maneggia${lo} con delicatezza${W.tonda&&m.balls?`. Se i panetti si sono uniti, separali con una spatola infarinata senza schiacciarli`:`, senza sgonfiar${lo}`}.`);
   } else {
     const ovenAt=pre?pre.start:null, ovenH=pre?(pre.dur||(pre.end-pre.start))/H:0;
-    if(m.hold) li.push(`<b>Metti ${it} in frigo adesso</b>${X===`appretto`&&W.bread?`, coperto`:``}: così ${pl2?`aspettano`:`aspetta`} l’ora che hai scelto senza andare oltre. Gli orari sono qui sotto.`);
+    if(m.hold&&m.over) li.push(`<b>È già andato oltre:</b> metti ${it} in frigo adesso${X===`appretto`&&W.bread?`, coperto`:``} per frenarlo il più possibile e cuoci appena puoi (non tener${lo} in frigo oltre un paio d’ore). ${W.pizza?`Stendi con delicatezza e condisci in fretta.`:`Incidi poco profondo, o non incidere.`}`);
+    else if(m.hold) li.push(`<b>Metti ${it} in frigo adesso</b>${X===`appretto`&&W.bread?`, coperto`:``}: così ${pl2?`aspettano`:`aspetta`} l’ora che hai scelto senza andare oltre. Gli orari sono qui sotto.`);
     else if(m.over) li.push(`<b>È andato oltre:</b> accendi subito il forno e, mentre si scalda, tieni ${it} in frigo: il freddo ${lo} frena e ${lo} rassoda. ${W.pizza?`Stendi con poche mosse decise e condisci in fretta.`:`Incidi poco profondo, o non incidere.`}`);
     else if(m.rem<=.1) li.push(`<b>${pl2?`Sono`:`È`} pront${e}:</b> accendi il forno adesso${ovenH>=.5?`. Il forno ci mette circa ${fmtDur(ovenH)}: se intanto ${pl2?`gonfiano`:`gonfia`} troppo, tieni${lo} in frigo e toglil${lo===`li`?`i`:`o`} poco prima`:``}.`);
     else li.push(`Gli mancano circa <b>${fmtDur(m.rem)}</b>.${ovenAt&&ovenAt>now+5*MIN?` Accendi il forno ${at(ovenAt)}`:` Accendi il forno adesso`} e ${W.pizza?`stendi`:`inforna`} ${stes?at(stes.start):``}.`);
@@ -4219,7 +4280,7 @@ function bunSecretsHtml(S,P){
       `<b>Forno spento con la luce accesa</b> (25–27 °C) se in casa fa freddo, con una tazza d'acqua bollente per l'umidità.`]],
     [`Cottura`,[
       `<b>Spennellata prima di infornare</b> (${P.liq===`acqua`?`uovo e acqua, o olio e acqua`:P.liq===`vegetale`?`uovo o olio con bevanda vegetale`:`uovo e latte`}): colore lucido e una spinta in più in forno.`,
-      `<b>Forno statico a ${S.bakeT} °C, senza vapore,</b> sulla griglia centrale. Con zucchero${P.egg>0?` e uova`:``} colorano in fretta: se scuriscono, copri con l'alluminio.`,
+      `<b>Forno statico a ${S.bakeT} °C (o ventilato a ${S.bakeT-20} °C), senza vapore,</b> sulla griglia centrale. Con ${[P.sugar>0?`zucchero`:null,P.egg>0?`uova`:null].filter(Boolean).join(` e `)||`la spennellatura`} colorano in fretta: se scuriscono, copri con l'alluminio.`,
       `<b>${S.fat===`olio`?`Olio`:`Burro fuso`} appena sfornati:</b> la crosta resta morbida e lucida.`,
       `<b>Cotti davvero:</b> dorati anche sotto, 90–93 °C al centro. Un bun crudo dentro si affloscia appena lo tagli.`]],
     [`Per il burger`,[
@@ -6011,7 +6072,12 @@ function explain(c,P0,P1,keep){
   if(c.k===`plan`){ t.push(`Cambiano l'ora di inizio e la dose di lievito: con più ore ne serve meno, con meno ore ne serve di più.`); return {t,pc:(cat===`bun`?INFO.bunPlan:cat===`pane`?INFO.breadPlan:INFO.plan)[b]}; }
   if(c.k===`oven`||c.k===`ovenModel`){ const cp=choicePatch(c,keep), O0=ovenOf(keep),O1=ovenOf({...keep,...cp});
     if(O1.model) t.push(`Uso i dati del tuo ${O1.name}: fino a ${O1.maxT} °C, pizza fino a circa ${O1.model.pizza} cm, ${O1.model.fuel.map(f=>FUEL_LBL[f]).join(` o `)}.`);
-    if(cp.oven&&cp.oven!==keep.oven) t.push(`Cambiano accensione (${O1.preheat} minuti invece di ${O0.preheat}) e tempi di cottura: il nuovo forno arriva a circa ${O1.maxT} °C.`);
+    if(cp.oven&&cp.oven!==keep.oven){
+      if(cat===`bun`){
+        const p0=keep.oven===`legna`?120:25, p1=cp.oven===`legna`?120:25;
+        t.push(p0===p1?`Per i panini si usa comunque la teglia sul ripiano centrale (pietra e acciaio non servono): accensione (${p1} minuti) e tempi di cottura non cambiano.`:`Cambia l'accensione (${p1} minuti invece di ${p0})${cp.oven===`legna`?`: nel forno a legna si cuociono a forno calante (circa ${P1.S.bakeT}–${P1.S.bakeT+20} °C)`:`: nel forno di casa si cuociono sulla teglia a ${P1.S.bakeT} °C`}.`);
+      } else t.push(`Cambiano accensione (${O1.preheat} minuti invece di ${O0.preheat}) e tempi di cottura: il nuovo forno arriva a circa ${O1.maxT} °C.`);
+    }
     else if(!O1.model) t.push(`Tempi e temperature tornano quelli generali per ${OVENS[keep.oven].name.toLowerCase()}.`);
     if((O0.maxT<350)!==(O1.maxT<350)&&P0.oil!==P1.oil) t.push(O1.maxT<350?`Nel forno di casa la cottura è più lunga: aggiungo un po' d'olio perché il cornicione non si secchi.`:`Con un forno così caldo l'olio non serve più e può bruciare: lo tolgo.`);
     return {t}; }
@@ -6414,23 +6480,122 @@ document.addEventListener(`visibilitychange`,()=>{
    solo le risposte ai controlli sull'impasto (più sotto) possono farlo, e sempre chiedendo. */
 const COOK_KEY=`lievita.cook`, LATE_GRACE=5*MIN, ABSORB=TL.absorb, START_ACT=[`infrigo`,`infrigobreve`,`fuorifrigo`,`preriscaldo`,`bigainfrigo`,`bigafuori`];
 function absorbCap(s){ const d=s.end-s.start; return tlFridge(s)&&d>8*H?Math.max(0,Math.min(.25*d,d-8*H,d-(s.fmin||0))):0; }
+function extendCap(s){ const d=s.end-s.start; return tlFridge(s)?Math.max(0,Math.min(TL.ext*d,(s.fmax||Infinity)-d)):0; }
 function pushDelay(os,oe,j,r){ tlPush({steps:cook.steps,os,oe},j,r); }
-/* ritardo che si accumula restando sul passaggio i adesso */
-function delayAt(i,os,oe,now){
+/* ritardo che si accumula restando sul passaggio i adesso (commit=true: il passaggio si sta chiudendo adesso) */
+function delayAt(i,os,oe,now,commit){
   const s=cook.steps[i]; if(!s||cook.done[i]) return null;
   // il condimento si prepara in parallelo durante l'appretto: non ritarda il piano finché non sconfina nel passaggio successivo
   if(s.key===`condimento`){
     const nx=cook.steps[i+1]; if(!nx) return null;
     const r=now-(nx.start+os[i+1]); return r>0?{j:i+1,r}:null;
   }
+  // le pieghe sono in parallelo dentro la puntata: non spostano staglio/formatura né la cena finché non vi sconfinano
+  if(/^pieghe/.test(s.key)){
+    const nx=cook.steps[i+1]; if(!nx) return null;
+    const r=now-(nx.start+os[i+1]); if(!(r>0)) return null;
+    const post=cook.steps.findIndex((x,m)=>m>i&&!/^pieghe/.test(x.key));
+    return {j:i+1,r,to:post>=0?post:cook.steps.length};
+  }
   if(s.hands){
     // per le azioni brevi che avviano un'attesa (mettere/togliere dal frigo, accendere il forno) conta quando inizi (10 min di margine)
-    const st=s.start+os[i], a=cook.arr[i], self=a?Math.max(0,a-st):0;
-    const r=Math.max(self, now-(START_ACT.includes(s.key)?st+10*MIN:s.end+oe[i]));
-    return r>0?{j:i+1,r,self}:null;
+    const st=s.start+os[i], a=cook.arr[i], self=a?Math.max(0,a-st):0, startAct=START_ACT.includes(s.key);
+    const over=now-(startAct?st+10*MIN:s.end+oe[i]);
+    const r=commit&&!startAct?over:Math.max(self,over);
+    return r>0?{j:i+1,r,self:commit&&!startAct?Math.min(self,r):self}:null;
   }
   const nx=cook.steps[i+1]; if(!nx) return null;
   const r=now-(nx.start+os[i+1]); return r>0?{j:i+1,r}:null;
+}
+function applyDelay(T,i,d){
+  if(!d||!(d.r>0)) return;
+  if(d.self){ T.os[i]+=d.self; T.oe[i]+=d.self; }
+  if(!T.steps[i].hands&&T.steps[i+1]&&d.j===i+1) T.oe[i]+=d.r;
+  if(d.to!=null&&d.j<d.to){
+    for(let m=d.j;m<d.to;m++){ T.os[m]+=d.r; T.oe[m]+=d.r; }
+    if(d.to<T.steps.length){ const ov=tlE(T,d.to-1)-tlS(T,d.to); if(ov>0) tlPush(T,d.to,ov); }
+    return;
+  }
+  tlPush(T,d.j,d.r);
+}
+/* anticipo rispetto al piano se il passaggio i si completa adesso */
+function earlyAt(i,os,oe,now){
+  const s=cook.steps[i]; if(!s||cook.done[i]) return null;
+  // condimento e pieghe sono azioni parallele dentro appretto/puntata: farle prima non anticipa la lievitazione né la cena
+  if(s.key===`condimento`||/^pieghe/.test(s.key)) return null;
+  const st=s.start+os[i], en=s.end+oe[i];
+  if(s.hands){
+    if(START_ACT.includes(s.key)){
+      const e=st-now; return e>=LATE_GRACE?{j:i,e,beforeStart:true,wait:false}:null;
+    }
+    const e=en-now;
+    if(e<LATE_GRACE) return null;
+    const beforeStart=now<st-LATE_GRACE;
+    return {j:i+1,e,beforeStart,wait:false,self:beforeStart?st-now:0};
+  }
+  const nx=cook.steps[i+1];
+  // attesa seguita da un'azione parallela (appretto -> condimento, puntata -> pieghe): avanzare non chiude l'attesa
+  if(nx&&(nx.key===`condimento`||/^pieghe/.test(nx.key))) return null;
+  const target=nx?nx.start+os[i+1]:en, e=target-now;
+  return e>=LATE_GRACE?{j:nx?i+1:cook.steps.length,e,beforeStart:true,wait:true}:null;
+}
+function applyEarly(T,i,ea){
+  if(!ea||!(ea.e>0)) return 0;
+  const applied=ea.j<T.steps.length?tlPull(T,ea.j,ea.e,true):ea.e;
+  if(ea.j===i) return applied;
+  if(ea.wait){
+    const cur=tlE(T,i)-tlS(T,i);
+    T.oe[i]-=Math.min(applied,Math.max(0,cur));
+  } else {
+    if(ea.self){ T.os[i]-=ea.self; T.oe[i]-=ea.self; }
+    const left=Math.max(0,ea.e-(ea.self||0));
+    if(left>0){ const cur=tlE(T,i)-tlS(T,i); T.oe[i]-=Math.min(left,Math.max(0,cur)); }
+  }
+  return applied;
+}
+/* simula l'effetto di partire o andare avanti adesso in anticipo, senza modificare gli orari */
+function previewEarly(i,now,mode){
+  const T0=cookT(), T2={steps:cook.steps,os:cook.os.slice(),oe:cook.oe.slice()}, d0=tlDinner(T2);
+  let early=0, startAt=tlS(T0,i), info=null;
+  if(mode===`start`){
+    early=startAt-now; if(early<LATE_GRACE) return null;
+    tlPull(T2,i,early,true);
+  } else {
+    info=earlyAt(i,T2.os,T2.oe,now); if(!info) return null;
+    early=info.e;
+    startAt=info.wait?(cook.steps[i+1]?tlS(T0,i+1):tlE(T0,i)):tlS(T0,i);
+    applyEarly(T2,i,info);
+  }
+  const d1=tlDinner(T2);
+  let fridgeAdd=0;
+  cook.steps.forEach((s,m)=>{ if(tlFridge(s)){ const before=T0.oe[m]-T0.os[m], after=T2.oe[m]-T2.os[m]; fridgeAdd+=Math.max(0,after-before); } });
+  return {early,startAt,d0,d1,dinnerShift:Math.max(0,d0-d1),fridgeAdd,info};
+}
+function earlyEffectText(p){
+  const lbl=dinnerLbl();
+  if(p.fridgeAdd>=MIN&&p.dinnerShift<MIN) return `il frigo si allunga di <b>${shortDur(p.fridgeAdd)}</b> e <b>${lbl}</b> resta alle <b>${shortTime(p.d1)}</b>.`;
+  if(p.fridgeAdd>=MIN&&p.dinnerShift>=MIN) return `il frigo assorbe <b>${shortDur(p.fridgeAdd)}</b> e <b>${lbl}</b> si anticipa alle <b>${shortTime(p.d1)}</b> (invece delle ${shortTime(p.d0)}).`;
+  if(p.dinnerShift>=MIN) return `tutti i passaggi si anticipano e <b>${lbl}</b> si sposta alle <b>${shortTime(p.d1)}</b> (invece delle ${shortTime(p.d0)}).`;
+  return `gli orari dei passaggi successivi si aggiornano da adesso.`;
+}
+/* inizia il passaggio i adesso invece che più tardi, adattando il resto del piano */
+function startStepNow(i){
+  const now=Date.now(), T=cookT(), e=tlS(T,i)-now;
+  if(e<LATE_GRACE) return;
+  tlPull(T,i,e,true);
+  cook.arr[i]=now; markStarted(); saveCook(); renderCook();
+}
+function confirmEarly(i,now,onOk){
+  const p=previewEarly(i,now,`next`); if(!p){ onOk(); return; }
+  const first=!cook.done.some(Boolean), s=cook.steps[i], nx=cook.steps[i+1];
+  const title=first?`Stai partendo prima del previsto`:`Sei in anticipo sul piano`;
+  const lead=p.info&&p.info.wait
+    ?(nx?`Il passaggio successivo («${esc(nx.title)}») è previsto alle <b>${shortTime(p.startAt)}</b> (tra <b>${shortDur(p.early)}</b>).`
+      :`Manca ancora <b>${shortDur(p.early)}</b> alla fine di «${esc(s.title)}» (prevista alle <b>${shortTime(p.startAt)}</b>).`)
+    :`Questo passaggio è previsto alle <b>${shortTime(p.startAt)}</b> (sei in anticipo di <b>${shortDur(Math.max(0,p.startAt-now))}</b>).`;
+  modal(`<h3>${title}</h3><p>${lead}</p><p>Se vai avanti adesso, ${earlyEffectText(p)}</p>
+    <div class="actions"><button type="button" class="btn primary" id="ck-early-ok">Sì, vai avanti e adatta gli orari</button><button type="button" class="btn ghost" data-close>Annulla</button></div>`);
+  $(`#ck-early-ok`).onclick=()=>{ closeModal(); onOk(); };
 }
 /* gli orari scritti nei testi (tAt) seguono gli spostamenti: dentro un passaggio lo spostamento va da quello
    dell'inizio a quello della fine, così il frigo che fa da cuscinetto sposta la sua fine e non il suo inizio */
@@ -6443,7 +6608,7 @@ function liveShift(t,P){
 function liveTimes(html,P){ return String(html).replace(/<time data-at="(\d+)">[^<]*<\/time>/g,(_,t)=>{ const v=+t+liveShift(+t,P); return `<time data-at="${t}">${hm(v)}</time>`; }); }
 function cookProjection(now){
   const os=cook.os.slice(), oe=cook.oe.slice(), d=delayAt(cook.i,os,oe,now);
-  if(d){ if(d.self){ os[cook.i]+=d.self; oe[cook.i]+=d.self; } pushDelay(os,oe,d.j,d.r); }
+  if(d) applyDelay({steps:cook.steps,os,oe},cook.i,d);
   return {os,oe};
 }
 function cookSig(steps){ return steps.map(s=>s.key+`@`+s.start).join(`|`); }
@@ -6475,8 +6640,12 @@ function backToRun(){ if(!resumeCook()) return; renderAll(); const r=cookRun(); 
 function arrive(){ if(cook.i<cook.steps.length&&!cook.arr[cook.i]) cook.arr[cook.i]=Date.now(); saveCook(); }
 function commitStep(){
   const i=cook.i, now=Date.now(); if(cook.done[i]) return;
-  const d=delayAt(i,cook.os,cook.oe,now);
-  if(d){ if(d.self){ cook.os[i]+=d.self; cook.oe[i]+=d.self; } pushDelay(cook.os,cook.oe,d.j,d.r); }
+  const T=cookT(), d=delayAt(i,cook.os,cook.oe,now,true);
+  if(d) applyDelay(T,i,d);
+  else {
+    const ea=earlyAt(i,cook.os,cook.oe,now);
+    if(ea) applyEarly(T,i,ea);
+  }
   cook.done[i]=now;
 }
 function openCook(opts){
@@ -6541,6 +6710,7 @@ document.addEventListener(`click`,e=>{
     if(id===`ck-plan`&&tab.dataset.scroll==null) $(`#ck-plan li.cur`)?.scrollIntoView({block:`center`});
     return;
   }
+  if(e.target.closest(`[data-start-now]`)){ startStepNow(cook.i); return; }
   const j=e.target.closest(`[data-jump]`); if(j){ cook.jump=Number(j.dataset.jump); refreshCookJump(); return; }
   const ok=e.target.closest(`[data-jump-ok]`); if(ok){ jumpTo(Number(ok.dataset.jumpOk)); return; }
   if(e.target.closest(`[data-jump-no]`)){ cook.jump=null; refreshCookJump(); }
@@ -6563,27 +6733,41 @@ function shortDur(ms){ const m=Math.round(ms/MIN), h=Math.floor(m/60), r=m%60; r
 function cookWhenHtml(P,now){
   const i=cook.i, s=cook.steps[i], st=s.start+P.os[i], en=s.end+P.oe[i];
   const rel=cook.done[i]?[`ok`,`Fatto alle ${hm(cook.done[i])}`]:st>now?[``,`Tra ${shortDur(st-now)}`]:en>now||s.hands?[`now`,`Adesso`]:null;
-  return `<span class="pill time">${ICO.clock}${shortTime(st)}${P.os[i]>=MIN?`<s>${hm(s.start)}</s>`:``}</span>`
+  return `<span class="pill time">${ICO.clock}${shortTime(st)}${Math.abs(P.os[i])>=MIN?`<s>${hm(s.start)}</s>`:``}</span>`
     +(rel?`<span class="pill ${rel[0]}">${rel[0]===`ok`?ICO.check:``}${rel[1]}</span>`:``)
     +`<span class="pill">${s.hands?ICO.hand+`Da fare`:ICO.wait+`Attesa ${shortDur(en-st)}`}</span>`;
+}
+function cookEarlyHtml(P,now){
+  const i=cook.i, s=cook.steps[i];
+  if(!s||cook.done[i]||!s.hands||s.key===`condimento`||/^pieghe/.test(s.key)) return ``;
+  // se un controllo su questo passaggio ha appena deciso di lasciare l'impasto in frigo più a lungo, non contraddirlo
+  if(cook.ck[ckKey(i,`before`)]?.res?.holdFridge) return ``;
+  const p=previewEarly(i,now,`start`); if(!p) return ``;
+  const first=!cook.done.some(Boolean);
+  return `<div class="ck-res warn"><b class="ck-rh">${first?`Stai partendo prima del previsto`:`Sei in anticipo rispetto al piano`}</b><p>Questo passaggio è previsto alle <b>${shortTime(p.startAt)}</b> (in anticipo di <b>${shortDur(p.early)}</b>). Se inizi adesso, ${earlyEffectText(p)}</p><div class="ck-ra"><button type="button" class="btn small primary" id="ck-start-now" data-start-now>${first?`Parti adesso e adatta il piano`:`Inizia adesso e adatta gli orari`}</button></div></div>`;
 }
 function cookLateHtml(P,now){
   const n=cook.steps.length, ci=cook.steps.findIndex(s=>s.key===`cottura`), k=ci<0?n-1:ci;
   // pane: conta l'ora in cui è pronto da tagliare, cioè la fine del raffreddamento
   const ri=cook.steps.findIndex(s=>s.key===`raffreddamento`), bread=ri>=0;
   const ks=cook.steps[k], dinner=bread?cook.steps[ri].end:ks.first||ks.start, shift=bread?P.oe[ri]:P.os[k];
-  let absorbed=0, cap=0; cook.steps.forEach((s,m)=>{ if(tlFridge(s)){ absorbed+=Math.max(0,P.os[m]-P.oe[m]); cap+=absorbCap(s); } });
+  let absorbed=0, cap=0, extended=0, extCap=0;
+  cook.steps.forEach((s,m)=>{ if(tlFridge(s)){ absorbed+=Math.max(0,P.os[m]-P.oe[m]); cap+=absorbCap(s); extended+=Math.max(0,P.oe[m]-P.os[m]); extCap+=extendCap(s); } });
   const d=!cook.done[cook.i]&&delayAt(cook.i,cook.os,cook.oe,now);
   const late=d?Math.max(0,...P.os.slice(cook.i)):Math.max(0,...P.os);
-  const early=shift<=-LATE_GRACE, adapted=Object.values(cook.ck).some(r=>r.res&&!r.res.skip);
-  if(late<LATE_GRACE&&absorbed<LATE_GRACE&&!early) return ``;
-  const ok=shift<LATE_GRACE, pct=cap?Math.min(100,absorbed/cap*100):0;
+  const ahead=Math.max(0,...P.os.map(v=>-v));
+  const early=shift<=-LATE_GRACE, earlyMode=!d&&late<LATE_GRACE&&(early||extended>=LATE_GRACE||ahead>=LATE_GRACE);
+  const adapted=Object.values(cook.ck).some(r=>r.res&&!r.res.skip);
+  if(late<LATE_GRACE&&absorbed<LATE_GRACE&&!earlyMode) return ``;
+  const ok=shift<LATE_GRACE;
+  const useExt=earlyMode&&extended>=LATE_GRACE&&extCap>0;
+  const meterVal=useExt?extended:absorbed, meterCap=useExt?extCap:cap, pct=meterCap?Math.min(100,meterVal/meterCap*100):0;
   return `<div class="ck-late ${ok?`ok`:``}">
     <div class="lt-row">
-      ${late>=LATE_GRACE||!early?`<div class="lt-stat"><span class="lt-lbl">${d?`In ritardo`:adapted?`Spostamento`:`Ritardo`}</span><span class="lt-val warn">+${shortDur(late)}</span></div>`:`<div class="lt-stat"><span class="lt-lbl">Piano adattato</span><span class="lt-val">−${shortDur(-shift)}</span></div>`}
+      ${earlyMode?`<div class="lt-stat"><span class="lt-lbl">${early?`Piano adattato`:`In anticipo`}</span><span class="lt-val">−${shortDur(early?-shift:Math.max(extended,ahead))}</span></div>`:`<div class="lt-stat"><span class="lt-lbl">${d?`In ritardo`:adapted?`Spostamento`:`Ritardo`}</span><span class="lt-val warn">+${shortDur(late)}</span></div>`}
       <div class="lt-stat r"><span class="lt-lbl">${bread?readyLbl():`Prima pizza`}${dayLabel(dinner+shift)===`oggi`?``:` · ${dayLabel(dinner+shift)}`}</span><span class="lt-val">${hm(dinner+shift)}</span><span class="lt-tag">${early?ICO.check+`In anticipo di ${shortDur(-shift)}`:ok?ICO.check+`In orario`:`+${shortDur(shift)}`}</span></div>
     </div>
-    ${cap?`<div class="lt-meter"><div class="lt-cap"><span>Recuperato nel frigo</span><span>${shortDur(absorbed)} / ${shortDur(cap)}</span></div><div class="lt-bar"><i style="width:${pct}%"></i></div></div>`:``}
+    ${useExt?`<div class="lt-meter"><div class="lt-cap"><span>Assorbito nel frigo</span><span>${shortDur(extended)} / ${shortDur(extCap)}</span></div><div class="lt-bar"><i style="width:${pct}%"></i></div></div>`:cap&&!earlyMode?`<div class="lt-meter"><div class="lt-cap"><span>Recuperato nel frigo</span><span>${shortDur(absorbed)} / ${shortDur(cap)}</span></div><div class="lt-bar"><i style="width:${pct}%"></i></div></div>`:``}
   </div>`;
 }
 function cookPlanHtml(P,now){
@@ -6604,8 +6788,10 @@ function renderCookLive(){
   const pm=ckPending(cook.i), view=pm?`${cook.i}:${pm}:${ckView(cook.i,pm,now)}`:``;
   if(view!==cook.view){ if(/:(wait|later)$/.test(cook.view)&&/:ask$/.test(view)) beep(); renderCook(); return; }
   const P=cookProjection(now);
-  const w=$(`#ck-when`), l=$(`#ck-late`), p=$(`#ck-plan`), g=$(`#ck-seg`);
-  if(w) w.innerHTML=cookWhenHtml(P,now); if(l) l.innerHTML=cookLateHtml(P,now); if(p&&cook.jump==null) p.innerHTML=cookPlanHtml(P,now); if(g) g.innerHTML=cookSegHtml(P);
+  const w=$(`#ck-when`), l=$(`#ck-late`), er=$(`#ck-early`), p=$(`#ck-plan`), g=$(`#ck-seg`);
+  if(w) w.innerHTML=cookWhenHtml(P,now); if(l) l.innerHTML=cookLateHtml(P,now);
+  if(er){ er.innerHTML=cookEarlyHtml(P,now); const sn=$(`#ck-start-now`); if(sn) sn.onclick=()=>startStepNow(cook.i); }
+  if(p&&cook.jump==null) p.innerHTML=cookPlanHtml(P,now); if(g) g.innerHTML=cookSegHtml(P);
 }
 function cookSegHtml(P){
   return cook.steps.map((s,m)=>`<i class="${cook.done[m]?`done`:m===cook.i?`cur`:m<cook.i?`skip`:P.os[m]>=LATE_GRACE?`late`:``}"></i>`).join(``);
@@ -6638,21 +6824,23 @@ function planGates(steps,pl){
       add(rise,`before`,`rise`,{p:pun,a:app>rise?app:-1,fridgeAfter:fr>=rise||shaped,shaped});
     } else rise=-1;
   }
-  if(fr>=0&&fr+1<steps.length&&fr+1!==rise&&app>fr) add(fr+1,`before`,`frigo`,{f:fr,a:app});
-  // appretto: prima di accendere il forno; con il forno a legna, che si scalda per due ore, anche prima di stendere.
+  // in "Ho già iniziato" dal frigo con crescita già dichiarata e uscita vicina (<2 h), non chiedere di nuovo (evita doppio accorciamento)
+  const midFridgeDone=!!(pl&&pl.mid&&pl.mid.phase===`frigo`&&pl.mid.rise&&pl.mid.fridgeRem<2);
+  if(fr>=0&&fr+1<steps.length&&fr+1!==rise&&app>fr&&!midFridgeDone) add(fr+1,`before`,`frigo`,{f:fr,a:app});
+  // appretto: prima di accendere il forno e prima di stendere/infornare.
   // Se il fuoco si accende prima dell'appretto o appena cominciato (forno a legna con i bun, o con la pizza a 26 °C),
   // a quell'ora l'impasto non dice ancora niente: resta solo il controllo prima di stendere o di spennellare.
   // pane con il frigo breve dopo l'appretto: la prova del dito si fa prima di metterlo in frigo.
   // Dopo, freddo e sodo, l'impronta risale piano anche se è pronto: un secondo controllo ingannerebbe
-  const fb=first(`infrigobreve`), fbw=first(`frigobreve`), fbGate=fb>=0?fb:fbw;
-  if(app>=0&&fbGate>app) add(fbGate,`before`,`proof`,{a:app,s:fbGate,f:fbw,oven:false,chill:true});
+  const fb=first(`infrigobreve`), fbw=first(`frigobreve`), fbGate=fb>=0?fb:fbw, fromFridge=fr>=0&&fr<app;
+  if(app>=0&&fbGate>app) add(fbGate,`before`,`proof`,{a:app,s:fbGate,f:fbw,oven:false,chill:true,fromFridge});
   else if(app>=0&&pre>=0){
     const st=steps.findIndex((s,m)=>m>Math.max(pre,app)&&(s.key===`stesura`||s.key===`incisione`));
     if(st>0){
       const A=steps[app], late=steps[pre].start-A.start>=Math.max(20*MIN,.25*(A.end-A.start));
-      if(late) add(pre,`before`,`proof`,{a:app,s:st,oven:true});
+      if(late) add(pre,`before`,`proof`,{a:app,s:st,oven:true,fromFridge});
       // l'ultima verifica resta sempre vicina alla lavorazione: tra l'accensione e la stesura l'impasto cambia ancora
-      add(st,`before`,`proof`,{a:app,s:st,oven:false});
+      add(st,`before`,`proof`,{a:app,s:st,oven:false,fromFridge});
     }
   }
   return G;
@@ -6660,11 +6848,20 @@ function planGates(steps,pl){
 const cookT=()=>({steps:cook.steps,os:cook.os,oe:cook.oe});
 function ckKey(i,mode){ return i+`:`+mode; }
 function ckRec(i,mode,make){ const k=ckKey(i,mode); if(!cook.ck[k]&&make) cook.ck[k]={st:`idle`,n:0,hist:[]}; return cook.ck[k]||null; }
+/* un controllo proof precedente (all'accensione del forno) ha messo l'impasto in frigo: freddo, la prova del dito ingannerebbe */
+function proofChilledBefore(i,def){
+  if(!def||def.id!==`proof`||def.oven) return false;
+  for(let m=0;m<i;m++){
+    const g=cook.gates[m]&&cook.gates[m].before, r=g&&g.id===`proof`&&g.a===def.a&&ckRec(m,`before`);
+    if(r&&r.st===`ok`&&r.res&&r.res.chilled) return true;
+  }
+  return false;
+}
 /* il controllo da mostrare adesso sul passaggio i, se c'è */
 function ckPending(i){
   const G=cook.gates[i]; if(!G||cook.done[i]) return null;
   const b=G.before&&ckRec(i,`before`);
-  if(G.before&&(!b||b.st!==`ok`)) return `before`;
+  if(G.before&&(!b||b.st!==`ok`)&&!proofChilledBefore(i,G.before)) return `before`;
   const a=G.after&&ckRec(i,`after`);
   if(a&&(a.st===`ask`||a.st===`wait`)) return `after`;
   return null;
@@ -6716,49 +6913,63 @@ function ckSlowNote(c,m,slowMs){
 const CHECKS={
   pref:{
     title:c=>c.biga?`La biga è matura?`:`Il poolish è maturo?`,
-    lead:c=>c.biga?`<p>Apri il contenitore e guarda dentro. Una biga matura è gonfia e morbida, profuma in modo gradevole, leggermente acidulo, come di yogurt o di vino. Se ne sollevi un pezzo vedi tanti filamenti.</p>`
+    lead:c=>c.biga?`<p>Apri il contenitore e guarda dentro. Una biga matura è gonfia e morbida, profuma in modo gradevole, leggermente acidulo, come di yogurt o di vino. Se ne sollevi un pezzo vedi tanti filamenti.</p>${R&&R.pl&&R.pl.pref&&R.pl.pref.warm?`<p>Con la biga maturata in frigo è normale che sia ancora fresca e più compatta rispetto a una biga tenuta a temperatura ambiente: guarda soprattutto profumo e alveolatura interna.</p>`:``}`
       :`<p>Guarda la superficie: un poolish maturo è pieno di bolle, alcune già scoppiate, ed è appena incavato al centro. Vuol dire che ha raggiunto il massimo e inizia a scendere. Il profumo è gradevole, un po' acidulo.</p>`,
     why:c=>[`Perché conta`,`<p>${c.biga?`La biga`:`Il poolish`} è un piccolo impasto che matura da solo per molte ore: sviluppa aromi e prepara il glutine. È il motivo per cui la pizza viene più profumata e leggera.</p><p>Se lo usi troppo giovane porta poca forza e poco sapore. Se è andato troppo oltre diventa acido e la maglia è già stanca: l'impasto finale correrà di più.</p>`],
     opts:c=>c.biga?[{id:`giovane`,label:`Compatta, quasi come appena fatta`,sub:`Poco profumo, poco cambiata`},{id:`pronto`,label:`Gonfia, morbida e profumata`,sub:`Dentro ha tanti filamenti`},{id:`oltre`,label:`Umida e collosa, odore pungente`,sub:`Sa di aceto o di alcol forte`}]
       :[{id:`giovane`,label:`Liscio, con poche bolle`,sub:`Non è ancora cresciuto molto`},{id:`pronto`,label:`Pieno di bolle, appena incavato al centro`,sub:`Profumo gradevole`},{id:`oltre`,label:`Sceso, con odore forte di alcol`,sub:`Sulle pareti si vede il segno del livello più alto`}],
     answer(c){
-      const v=prefVerdict(c.opt,c.tries,c.biga), it=c.biga?`la biga`:`il poolish`, It=c.biga?`La biga`:`Il poolish`;
-      if(v.v===`slow`) return {wait:v.wait,tone:`warn`,head:`Ha bisogno di più tempo`,html:`<p>${It} non è ancora ${c.biga?`pronta`:`pronto`}. ${c.biga?`Lasciala`:`Lascialo`} coperto ancora <b>${fmtDur(v.wait)}</b> e ricontrolliamo alle <b>${hm(c.now+v.wait*H)}</b>. Gli orari dei passaggi successivi si spostano di conseguenza.</p><p>Se il posto dove riposa è più fresco di ${R.pl.pref.temp} °C, spostalo dove fa un po' più caldo.</p>`};
-      if(v.v===`over`){ const t=R.I.remixT?Math.max(2,R.I.remixT.t-2):null; return {tone:`warn`,head:`È andato un po' oltre`,html:`<p>Prepara l'impasto finale subito, senza aspettare.${t!=null?` Usa l'acqua del rimpasto un paio di gradi più fredda, circa <b>${t} °C</b>:`:``} l'impasto finale correrà un po' di più. Alla fine della puntata ti chiederò com'è, e se serve anticipiamo i passaggi.</p>`}; }
-      return {head:v.late?`Procediamo`:`Perfetto, è ${c.biga?`matura`:`maturo`}`,html:v.late?`<p>Dopo due attese conviene andare avanti: il rimpasto e il riposo finale compensano. Alla fine della puntata controlliamo di nuovo.</p>`:`<p>Prepara l'impasto finale come indicato qui sotto: usa tutto ${it}.</p>`};
+      const v=prefVerdict(c.opt,c.waits(),c.biga), it=c.biga?`la biga`:`il poolish`, It=c.biga?`La biga`:`Il poolish`;
+      if(v.v===`slow`) return {wait:v.wait,tone:`warn`,verdict:`slow`,head:`Ha bisogno di più tempo`,html:`<p>${It} non è ancora ${c.biga?`pronta`:`pronto`}. ${c.biga?`Lasciala`:`Lascialo`} coperto ancora <b>${fmtDur(v.wait)}</b> e ricontrolliamo alle <b>${hm(c.now+v.wait*H)}</b>. Gli orari dei passaggi successivi si spostano di conseguenza.</p><p>Se il posto dove riposa è più fresco di ${R.pl.pref.temp} °C, spostalo dove fa un po' più caldo.</p>`};
+      if(v.v===`over`){
+        const early=tlS(c.T,c.i)-c.now;
+        if(early>5*MIN) tlPull(c.T,c.i,early,true);
+        const hasIce=R&&R.I&&R.I.ice>0;
+        const t=!hasIce&&R.I.remixT?Math.max(4,R.I.remixT.t-2):null;
+        const impIdx=cook.steps.findIndex((s,m)=>m>=c.i&&s.key===`impasto`);
+        const waterTip=hasIce?`Usa acqua freddissima e il ghiaccio indicato`:t!=null?`Usa l'acqua del rimpasto un paio di gradi più fredda, circa <b>${t} °C</b>`:``;
+        if(waterTip&&impIdx>=0) c.note(impIdx,`Il prefermento era un po' oltre: ${waterTip.charAt(0).toLowerCase()+waterTip.slice(1)}.`);
+        return {tone:`warn`,verdict:`over`,head:`È andato un po' oltre`,html:`<p>Prepara l'impasto finale subito, senza aspettare.${waterTip?` ${waterTip}:`:``} l'impasto finale correrà un po' di più. Alla fine della puntata ti chiederò com'è, e se serve anticipiamo i passaggi.</p>`};
+      }
+      return {verdict:`ok`,head:v.late?`Procediamo`:`Perfetto, è ${c.biga?`matura`:`maturo`}`,html:v.late?`<p>Dopo due attese conviene andare avanti: il rimpasto e il riposo finale compensano. Alla fine della puntata controlliamo di nuovo.</p>`:`<p>Prepara l'impasto finale come indicato qui sotto: usa tutto ${it}.</p>`};
     }
   },
   impasto:{
     title:()=>`Com'è l'impasto adesso?`,
-    lead:c=>`<p>Prima di metterlo a riposare, guardalo e toccalo. Poi fai la <b>prova del velo</b>: stacca un pezzetto grande come una noce e allargalo piano tra le dita, girandolo. Se diventa una pellicola sottile che lascia passare la luce senza strapparsi, la maglia glutinica è pronta.</p>${c.folds?`<p>Con questa idratazione è normale che sia ancora un po' molle e appiccicoso: le pieghe dei prossimi passaggi lo rinforzeranno.</p>`:``}${c.W.cat===`bun`?`<p>Con burro o olio la maglia si forma più tardi: è normale metterci un quarto d'ora.</p>`:``}`,
+    lead:c=>`<p>Prima di metterlo a riposare, guardalo e toccalo.${c.noVelo?` Con questa farina o lavorazione è normale che non faccia ancora un velo sottile: basta che sia uniforme e senza grumi.`:` Poi fai la <b>prova del velo</b>: stacca un pezzetto grande come una noce e allargalo piano tra le dita, girandolo. Se diventa una pellicola sottile che lascia passare la luce senza strapparsi, la maglia glutinica è pronta.`}</p>${c.folds?`<p>Con questa idratazione è normale che sia ancora un po' molle e appiccicoso: le pieghe dei prossimi passaggi lo rinforzeranno.</p>`:``}${c.W.cat===`bun`?`<p>Con burro o olio la maglia si forma più tardi: è normale metterci un quarto d'ora.</p>`:``}`,
     why:c=>[`Cos'è la maglia glutinica e perché conta`,`<p>Nella farina ci sono due proteine, le gliadine e le glutenine. Con l'acqua si legano tra loro e formano il <b>glutine</b>. Impastando, i suoi filamenti si allungano e si intrecciano in una rete elastica: è questa la maglia glutinica.</p><p>La rete funziona come tanti piccoli palloncini: trattiene il gas che il lievito produce durante la lievitazione. Se è ben formata, l'impasto cresce in alto, tiene la forma e in forno diventa leggero e pieno di alveoli. Se è debole, il gas scappa: l'impasto si allarga, resta basso e viene denso o gommoso.</p><p>Non serve arrivarci solo con la forza delle braccia: anche il riposo e le pieghe rafforzano la maglia da soli.</p>`],
     opts:()=>[{id:`velo`,label:`Liscio ed elastico, fa il velo`,sub:`La pellicola si allarga senza strapparsi`},{id:`strappa`,label:`Liscio, ma si strappa subito`,sub:`Tirandolo si rompe prima di diventare sottile`},{id:`appiccica`,label:`Appiccicoso e irregolare`,sub:`Si attacca alle mani e al piano, la superficie è grumosa`},{id:`duro`,label:`Duro e asciutto`,sub:`Fa fatica a stare insieme e si crepa`}],
     extra:(c,rec)=>{ const last=rec.hist.length?rec.hist[rec.hist.length-1].t:null; return `<label class="ck-temp"><span>Se hai un termometro da cucina, misura l'impasto al centro <small>(facoltativo, obiettivo circa ${c.ddt} °C)</small></span><span><input type="number" id="ck-temp" inputmode="decimal" min="5" max="45" step="0.5" placeholder="es. 24" value="${last!=null?last:``}"> °C</span></label>`; },
     answer(c){
-      const mixer=!!state.mixer, fl=R.I.flour, add=Math.round(fl*.03/5)*5||10;
+      const mixer=!!state.mixer, fl=R.I.flour, add=Math.round(fl*.03/5)*5||10, t=c.x.t, w=c.waits(c.opt);
+      const hot=Number.isFinite(t)&&t>=27, ciab=c.shape===`ciabatta`;
       let out;
-      if(c.opt===`velo`) out={head:`Perfetto: la maglia è pronta`,html:`<p>Copri l'impasto e lascialo riposare come previsto.</p>`};
+      if(hot&&(c.opt===`strappa`||c.opt===`appiccica`)){
+        out={tone:`warn`,head:`Fermati: l'impasto è troppo caldo`,html:`<p>A <b>${num(t)} °C</b> il glutine si indebolisce: è per questo che ${c.opt===`strappa`?`si strappa`:`è appiccicoso`}. Impastare ancora lo scalderebbe di più.</p><p>Fermati subito, coprilo e mettilo <b>15–20 minuti in frigo</b> per farlo raffreddare; poi procedi con il riposo${c.folds?` e le pieghe`:``}.</p>`};
+      } else if(c.opt===`velo`) out={head:`Perfetto: la maglia è pronta`,html:`<p>Copri l'impasto e lascialo riposare come previsto.</p>`};
       else if(c.opt===`strappa`){
-        if(c.folds||c.tries>=2) out={head:`Va bene così`,html:c.folds?`<p>Le pieghe nei prossimi passaggi finiranno il lavoro: ogni serie rende l'impasto più forte.</p>`:`<p>Il riposo continuerà a rafforzarlo da solo. Quando lo formi, stringilo bene.</p>`};
+        if(c.folds||c.noVelo||w>=2) out={head:`Va bene così`,html:c.folds?`<p>Le pieghe nei prossimi passaggi finiranno il lavoro: ogni serie rende l'impasto più forte.</p>`:ciab?`<p>Le pieghe e il riposo daranno struttura: non lavorarlo oltre.</p>`:c.noVelo?`<p>Con questa farina è normale che non faccia un velo sottile: il riposo continuerà a rinforzarlo.</p>`:`<p>Il riposo continuerà a rafforzarlo da solo. Quando lo formi, stringilo bene.</p>`};
         else out={wait:mixer?5/60:.25,head:`Ancora qualche minuto`,html:mixer?`<p>Impasta ancora 3–4 minuti a velocità medio-bassa, poi rifai la prova del velo. Se l'impasto si scalda troppo (oltre 26 °C) fermati: il riposo farà il resto.</p>`:`<p>Copri l'impasto con la ciotola rovesciata e lascialo riposare <b>10 minuti</b>: in questo tempo il glutine si organizza da solo. Poi impasta ancora 2–3 minuti e rifai la prova.</p>`};
       } else if(c.opt===`appiccica`){
-        if(c.folds&&c.tries===0) out={head:`È normale per questo impasto`,html:`<p>Lavora con le mani bagnate, non infarinate. Le pieghe lo renderanno liscio: non aggiungere farina.</p>`};
-        else if(c.tries===0) out={wait:mixer?.17:.25,head:`Non aggiungere farina, per ora`,html:`<p>Quasi sempre basta aspettare: la farina assorbe l'acqua con il tempo. Copri e lascia riposare <b>10 minuti</b>, poi riprendi ${mixer?`con l'impastatrice per altri 4–5 minuti`:`a impastare con le mani appena bagnate`}.</p>${c.W.cat===`bun`?`<p>Con il burro l'impasto resta appiccicoso a lungo: è proprio qui che molti smettono troppo presto.</p>`:``}`};
-        else if(c.tries<3) out={wait:.17,head:`Aggiungi un po' di farina`,html:`<p>Se dopo il riposo è ancora appiccicoso, aggiungi farina un cucchiaio alla volta (circa 10 g), impastando bene dopo ognuno. Non andare oltre <b>${add} g</b> in tutto: cambieresti la ricetta.</p>`};
-        else out={head:`Va bene così`,html:`<p>Procedi: ${c.folds?`le pieghe`:`il riposo`} e la formatura gli daranno forza. Lavoralo con le mani bagnate o appena unte.</p><p class="ck-tip">La prossima volta prova con l'idratazione un paio di punti più bassa.</p>`};
+        if(c.folds&&w===0) out={head:`È normale per questo impasto`,html:`<p>Lavora con le mani bagnate, non infarinate. Le pieghe lo renderanno liscio: non aggiungere farina.</p>`};
+        else if(w===0) out={wait:.25,head:`Non aggiungere farina, per ora`,html:`<p>Quasi sempre basta aspettare: la farina assorbe l'acqua con il tempo. Copri e lascia riposare <b>10 minuti</b>, poi riprendi ${mixer?`con l'impastatrice per altri 4–5 minuti`:c.W.cat===`bun`?`a impastare con le mani appena unte`:`a impastare con le mani appena bagnate`}.</p>${c.W.cat===`bun`?`<p>Con il burro l'impasto resta appiccicoso a lungo: è proprio qui che molti smettono troppo presto.</p>`:``}`};
+        else if(w<3) out={wait:.17,head:`Aggiungi un po' di farina`,html:`<p>Se dopo il riposo è ancora appiccicoso, aggiungi farina un cucchiaio alla volta (circa 10 g), impastando bene dopo ognuno. Non andare oltre <b>${add} g</b> in tutto: cambieresti la ricetta.</p>`};
+        else out={head:`Va bene così`,html:`<p>Procedi: ${c.folds?`le pieghe`:`il riposo`}${ciab?``:` e la formatura`} gli daranno forza. Lavoralo con le mani ${c.W.cat===`bun`?`appena unte`:`bagnate o appena unte`}.</p><p class="ck-tip">La prossima volta prova con l'idratazione un paio di punti più bassa.</p>`};
       } else {
-        if(c.tries<2) out={wait:5/60,head:`Aggiungi un po' d'acqua`,html:`<p>Bagnati le mani e continua a impastare: l'acqua che resta sulle mani entra piano nell'impasto. Se non basta, aggiungi un cucchiaio d'acqua (circa 15 g) e impasta 2–3 minuti, finché è assorbita. Al massimo <b>${add} g</b> in tutto.</p>`};
+        if(w<2) out={wait:5/60,head:`Aggiungi un po' d'acqua`,html:`<p>Bagnati le mani e continua a impastare: l'acqua che resta sulle mani entra piano nell'impasto. Se non basta, aggiungi un cucchiaio ${c.W.cat===`bun`?`di liquido`:`d'acqua`} (circa 15 g) e impasta 2–3 minuti, finché è assorbita. Al massimo <b>${add} g</b> in tutto.</p>`};
         else out={head:`Va bene così`,html:`<p>Procedi: durante il riposo l'impasto si ammorbidisce un po'.</p>`};
       }
       // temperatura misurata: cambia la puntata (più caldo = più veloce)
-      const t=c.x.t, p=c.def.p;
+      const p=c.def.p;
       if(Number.isFinite(t)&&p>=0&&Math.abs(t-c.ddt)>=2){
         const T=c.T, B=(tlE(T,p)-tlS(T,p))/H, d=doughTempDelta(t,c.ddt,B);
-        const r=tlResize(T,p,d*H,c.i,c.now), warm=t>c.ddt, W=R.I.waterT;
-        const moved=warm?Math.abs(d)*H-r.slow:d*H;
+        const r=tlResize(T,p,d*H,c.i,c.now), warm=t>c.ddt;
+        const W=R&&R.pl&&R.pl.pref?(R.I.remixT?R.I.remixT.t:null):R.I.waterT;
+        const liqArt=c.W.cat===`bun`&&R&&R.P?bunLiqWords(R.P,R.I).art:`l'acqua`;
+        const moved=r.moved;
         out.html+=`<p><b>${num(t)} °C:</b> l'impasto è più ${warm?`caldo`:`freddo`} dei ${c.ddt} °C previsti e lieviterà più ${warm?`in fretta`:`piano`}. `
           +(moved>=5*MIN?`Ho ${warm?`accorciato`:`allungato`} la prima lievitazione di ${fmtDur(moved/H)}.`:`Controllalo già un po' prima: alla fine della prima lievitazione ti chiedo com'è.`)
-          +`${warm?``:` Se puoi, mettilo in un posto tiepido.`}</p>${W!=null?`<p class="ck-tip">La prossima volta usa l'acqua a circa ${nextWaterT(W,t,c.ddt)} °C invece di ${W} °C.</p>`:``}`;
+          +`${warm?``:` Se puoi, mettilo in un posto tiepido.`}</p>${W!=null?`<p class="ck-tip">La prossima volta usa ${liqArt} a circa ${nextWaterT(W,t,c.ddt)} °C invece di ${W} °C.</p>`:``}`;
       }
       return out;
     }
@@ -6769,10 +6980,11 @@ const CHECKS={
     why:()=>[`Perché si fanno le pieghe`,`<p>Le pieghe fanno lo stesso lavoro dell'impasto, ma con calma: a ogni serie i filamenti di glutine si allineano e la maglia diventa più forte. Servono soprattutto negli impasti con tanta acqua, che sul piano non si riescono a lavorare.</p><p>Un impasto che tiene la forma trattiene meglio il gas: cresce in alto invece di allargarsi, e in forno viene più leggero.</p>`],
     opts:()=>[{id:`tiene`,label:`Sì, è liscio e tiene la forma`},{id:`quasi`,label:`Meglio di prima, ma ancora morbido`},{id:`molle`,label:`No, è ancora molle e si allarga`}],
     answer(c){
+      const ciab=c.shape===`ciabatta`, w=c.waits();
       if(c.opt===`tiene`) return {head:`Perfetto`,html:`<p>Copri e lascialo lievitare: non serve toccarlo più.</p>`};
-      if(c.opt===`quasi`) return {head:`Va bene così`,html:`<p>Si rafforzerà ancora durante il riposo. Quando lo formi, stringilo bene.</p>`};
-      if(c.tries<2) return {wait:.25,tone:`warn`,head:`Facciamo un'altra serie`,html:`<p>Fai adesso un'altra serie di pieghe, come le precedenti, poi copri. Ricontrolliamo tra <b>15 minuti</b>${c.tries?`: è l'ultima`:``}.</p>`};
-      return {head:`Va bene così`,html:`<p>Alcune farine restano morbide. Quando lo formi, stringilo bene: anche la formatura dà forza.</p><p class="ck-tip">La prossima volta prova con l'idratazione un paio di punti più bassa, o con una farina più forte.</p>`};
+      if(c.opt===`quasi`) return {head:`Va bene così`,html:ciab?`<p>Si rafforzerà ancora durante il riposo. Quando tagli le ciabatte, maneggiale piano per non perdere le bolle.</p>`:`<p>Si rafforzerà ancora durante il riposo. Quando lo formi, stringilo bene.</p>`};
+      if(w<2) return {wait:.25,tone:`warn`,head:`Facciamo un'altra serie`,html:`<p>Fai adesso un'altra serie di pieghe, come le precedenti, poi copri. Ricontrolliamo tra <b>15 minuti</b>${w?`: è l'ultima`:``}.</p>`};
+      return {head:`Va bene così`,html:ciab?`<p>Alcune farine restano morbide: al taglio usa più farina sul piano e maneggialo con delicatezza.</p><p class="ck-tip">La prossima volta prova con l'idratazione un paio di punti più bassa, o con una farina più forte.</p>`:`<p>Alcune farine restano morbide. Quando lo formi, stringilo bene: anche la formatura dà forza.</p><p class="ck-tip">La prossima volta prova con l'idratazione un paio di punti più bassa, o con una farina più forte.</p>`};
     }
   },
   rise:{
@@ -6781,56 +6993,98 @@ const CHECKS={
       const k=cook.steps[c.i].key, next=k===`frigo`||k===`infrigo`?`metterlo in frigo`:k===`formatura`?(c.W.cat===`bun`?`formare i panini`:`formare il pane`):c.teglia?`formare la palla`:`fare i panetti`;
       return `<p>Prima di ${next}, confronta il volume con quello di partenza.${c.target>.5?` Alla fine della prima lievitazione deve essere <b>quasi raddoppiato</b>, gonfio e con qualche bolla in superficie.`:c.def.shaped?` Qui deve essere <b>cresciuto di circa metà</b>, morbido e con qualche bolla: finirà di crescere in frigo, già formato.`:c.def.fridgeAfter?` Qui deve solo <b>iniziare a gonfiarsi</b>: il grosso della lievitazione lo farà in frigo.`:` Qui deve essere <b>appena gonfio</b>, con qualche bollicina: la crescita vera la fanno ${c.W.them}.`}</p><p>Con un contenitore trasparente e il livello segnato è facile; se no, confronta con il ricordo dell'impasto appena fatto.</p>`;
     },
-    why:c=>[`Perché conta`,`<p>Il lievito si nutre degli zuccheri della farina e produce gas e aromi. Il volume ti dice quanto ha lavorato davvero, meglio dell'orologio: la temperatura della cucina, quella dell'acqua o una pesata un po' diversa cambiano i tempi.</p><p>Se vai avanti troppo presto l'impasto è ancora “giovane”: ${c.W.cat===`pizza`?`i panetti saranno duri da stendere e la pizza bassa e poco saporita`:`il pane resterà basso, con la mollica fitta`}. Se aspetti troppo, la maglia glutinica si stanca e il gas scappa: l'impasto si affloscia, si attacca e sa di alcol.</p>`],
+    why:c=>[`Perché conta`,`<p>Il lievito si nutre degli zuccheri della farina e produce gas e aromi. Il volume ti dice quanto ha lavorato davvero, meglio dell'orologio: la temperatura della cucina, quella dell'acqua o una pesata un po' diversa cambiano i tempi.</p><p>Se vai avanti troppo presto l'impasto è ancora “giovane”: ${c.W.cat===`pizza`?`i panetti saranno duri da stendere e la pizza bassa e poco saporita`:c.W.cat===`bun`?`i panini resteranno bassi e densi`:`il pane resterà basso, con la mollica fitta`}. Se aspetti troppo, la maglia glutinica si stanca e il gas scappa: l'impasto si affloscia, si attacca e sa di alcol.</p>`],
     opts:()=>[[`uguale`,`Uguale a prima`,`Quasi non è cambiato`],[`quarto`,`Un po' più gonfio`,`Circa un quarto in più`],[`meta`,`Cresciuto di metà`,``],[`quasi`,`Quasi raddoppiato`,``],[`doppio`,`Più del doppio`,`Molto gonfio, con bolle grandi`]].map(([id,label,sub])=>({id,label,sub,art:jarSvg(RISE_G[id])})),
     answer(c){
       const {T,def,now,W}=c, p=def.p, plannedH=(T.steps[p].end-T.steps[p].start)/H, elapsedH=Math.max(.1,(now-tlS(T,p))/H);
-      // controllato prima dell'ora prevista: la crescita attesa è in proporzione al tempo passato
-      const tgt=c.target*clamp(elapsedH/plannedH,.3,1);
-      let v=riseVerdict(RISE_G[c.opt],tgt,def.fridgeAfter,elapsedH,def.shaped);
-      if(v.v===`slow`&&c.tries>=3) v={v:`ok`,kf:.75,gaveUp:true};
-      else if(v.v===`ok`&&c.tries>0&&!def.fridgeAfter) v.kf=riseSpeedAfterWait(plannedH,elapsedH);
+      const g=RISE_G[c.opt], remH=(tlS(T,c.i)-now)/H, waits=c.waits();
+      // controllo anticipato ("Controlla adesso"): se non ha ancora raggiunto l'obiettivo finale, si continua ad aspettare senza formare troppo presto
+      const reachedFinal=def.shaped?g>=.45:def.fridgeAfter?g>=.8:g/c.target>=.85;
+      if(remH>.25&&!reachedFinal){
+        const expG=c.target*Math.pow(clamp(elapsedH/Math.max(plannedH,.1),.1,1),GROW_K);
+        if(g>expG*1.4){
+          const need=clamp(q(timeToTarget(elapsedH,Math.max(g/c.target,.15))),.25,Math.max(.25,q(remH-.25)));
+          return {wait:need,tone:`warn`,verdict:`fast`,head:`Sta correndo un po'`,html:`<p>Sta crescendo più in fretta del previsto, ma non è ancora al punto giusto per il passaggio successivo. Ricontrolliamo alle <b>${hm(now+need*H)}</b> (prima del previsto).</p>`};
+        }
+        if(g<expG*.6&&!def.fridgeAfter){
+          const need=clamp(q(timeToTarget(elapsedH,Math.max(g/c.target,.15))),.25,Math.min(1,remH));
+          return {wait:need,tone:`warn`,verdict:`slow`,head:`È un po' indietro`,html:`<p>Per ora è cresciuto poco rispetto al previsto. Lascialo coperto ancora <b>${fmtDur(need)}</b> e ricontrolliamo alle <b>${hm(now+need*H)}</b>.</p>${warmTip()}`};
+        }
+        const need=Math.min(remH,1.5);
+        return {wait:need,verdict:`ok`,head:`Sta andando bene, ma è ancora presto`,html:`<p>È in linea con i tempi, ma la prima lievitazione non è ancora finita. Lascialo coperto fino alle <b>${hm(now+need*H)}</b>, poi ricontrolliamo.</p>`};
+      }
+      let v=riseVerdict(g,c.target,def.fridgeAfter,elapsedH,def.shaped);
+      if(v.v===`slow`&&waits>=3) v={v:`ok`,kf:.75,gaveUp:true};
+      else if(v.v===`ok`&&waits>0&&!def.fridgeAfter) v.kf=riseSpeedAfterWait(plannedH,elapsedH);
       if(v.v===`slow`){
-        return {wait:v.wait,tone:`warn`,head:`Ha bisogno di più tempo`,html:`<p>È più indietro del previsto. Lascialo coperto ancora <b>${fmtDur(v.wait)}</b>, poi ricontrolliamo: ti avviso io.</p>${v.f<.45?warmTip():``}${RISE_G[c.opt]<=.05&&elapsedH>=plannedH?yeastTip():``}`};
+        return {wait:v.wait,tone:`warn`,verdict:`slow`,head:`Ha bisogno di più tempo`,html:`<p>È più indietro del previsto. Lascialo coperto ancora <b>${fmtDur(v.wait)}</b>, poi ricontrolliamo: ti avviso io.</p>${v.f<.45?warmTip():``}${g<=.05&&elapsedH>=plannedH?yeastTip():``}`};
       }
       if(v.v===`fast`){
         let html, alt=null;
-        if(def.fridgeAfter){
+        if(def.shaped){
+          const early=tlS(T,c.i)-now; if(early>5*MIN) tlPull(T,c.i,early,false);
+          const inc=cook.steps.findIndex((s,m)=>m>c.i&&s.key===`incisione`);
+          if(g>=1.2){
+            html=`<p>È già più che raddoppiato: <b>forma subito con delicatezza</b> e mettilo in frigo su un ripiano ben freddo (3–4 °C). Con una notte intera in frigo rischia di andare oltre: se puoi, domani infornalo un po' prima e incidi leggero (o non incidere).</p>${nextTimeFast()}`;
+            if(inc>=0) c.note(inc,`In prima lievitazione era corso molto: maneggialo con delicatezza e incidi poco profondo (o non incidere affatto).`);
+          } else {
+            html=`<p>Sta lievitando più in fretta del previsto: forma adesso e mettilo subito in frigo su un ripiano ben freddo (3–4 °C), così il freddo lo frena per la notte.</p>${nextTimeFast()}`;
+            if(inc>=0) c.note(inc,`In prima lievitazione era un po' avanti: al momento di infornare incidi con delicatezza.`);
+          }
+        } else if(def.fridgeAfter){
           const early=tlS(T,c.i)-now; if(early>5*MIN) tlPull(T,c.i,early,false);
           const r=ckRetime(c,def.a,v.kf);
           html=`<p>Sta lievitando più in fretta del previsto: ${cook.steps[c.i].key===`frigo`||cook.steps[c.i].key===`infrigo`?`mettilo in frigo adesso`:`vai avanti adesso`}, il freddo lo frena.</p>${r.fridge>0?`<p>Fuori dal frigo gli servirà meno tempo: ${W.lo==`li`?`li terrai`:`lo terrai`} al freddo <b>${fmtDur(r.fridge/H)}</b> in più e ${W.dinner} ${W.dinner===`la cena`?`resta`:W.pl?`restano`:`resta`} alla stessa ora.</p>`:``}${nextTimeFast()}`;
         } else {
+          const chillIn=def.a>=0?cook.steps.findIndex((s,m)=>m>def.a&&s.key===`infrigobreve`):-1;
+          const chillStep=chillIn>=0?cook.steps.findIndex((s,m)=>m>chillIn&&s.key===`frigobreve`):-1;
           const r=ckRetime(c,def.a,v.kf,true,!!c.x.alt);
-          html=`<p>È più avanti del previsto: vai avanti adesso, senza aspettare.</p>${r.slow>0?`<p>${ckSlowNote(c,def.a,r.slow)}</p>`:``}${r.early>0?`<p>Ho accorciato la seconda lievitazione e anticipato ${W.dinner}.</p>`:``}${nextTimeFast()}`;
-          if(r.slow>0||c.x.alt) alt={label:c.x.alt?`Tieni l'orario di prima`:`Preferisco anticipare ${W.dinner}`};
+          if(!c.x.alt&&r.slow>0&&chillIn>=0&&chillStep>=0){
+            // pagnotta/semola con frigo breve: invece di un doppio giro in frigo, anticipiamo il frigo breve nel cestino
+            const sh=Math.min(r.slow,Math.max(0,tlE(T,def.a)-tlS(T,def.a)-45*MIN));
+            if(sh>=10*MIN){
+              T.oe[def.a]-=sh; T.os[chillIn]-=sh; T.oe[chillIn]-=sh; T.os[chillStep]-=sh;
+              r.slow=0;
+              html=`<p>È più avanti del previsto: vai avanti adesso, senza aspettare.</p><p>Ho accorciato la seconda lievitazione e anticipato il riposo in frigo del cestino alle <b>${hm(tlS(T,chillIn))}</b>: così il freddo lo frena e ${W.dinner} ${W.pl?`restano`:`resta`} alla stessa ora.</p>${nextTimeFast()}`;
+            } else html=`<p>È più avanti del previsto: vai avanti adesso, senza aspettare.</p>${ckSlowNote(c,def.a,r.slow)?`<p>${ckSlowNote(c,def.a,r.slow)}</p>`:``}${nextTimeFast()}`;
+            alt={label:`Preferisco anticipare ${W.dinner}`};
+          } else {
+            html=`<p>È più avanti del previsto: vai avanti adesso, senza aspettare.</p>${r.slow>0?`<p>${ckSlowNote(c,def.a,r.slow)}</p>`:``}${r.early>0?`<p>Ho accorciato la seconda lievitazione e anticipato ${W.dinner}.</p>`:``}${nextTimeFast()}`;
+            if(r.slow>0||c.x.alt) alt={label:c.x.alt?`Tieni l'orario di prima`:`Preferisco anticipare ${W.dinner}`};
+          }
         }
-        return {tone:`warn`,head:`Corre più del previsto`,html,alt};
+        return {tone:`warn`,verdict:`fast`,head:`Corre più del previsto`,html,alt};
       }
       const r=v.kf<.98?ckRetime(c,def.a,v.kf):null;
-      if(def.fridgeAfter&&!def.shaped&&!v.gaveUp&&c.opt!==`quarto`) return {head:`Va bene così`,html:c.opt===`uguale`?`<p>Con poco lievito è normale: il grosso della lievitazione lo farà in frigo. Vai avanti come indicato qui sotto.</p>`:`<p>È un po' avanti, ma il frigo lo frenerà: vai avanti adesso, senza aspettare.</p>`};
-      return {head:v.gaveUp?`Andiamo avanti`:`Perfetto, è al punto giusto`,html:v.gaveUp?`<p>Dopo tre attese conviene procedere: forma con delicatezza e dai alla seconda lievitazione più tempo, come ho già previsto negli orari.</p>`:`<p>Vai avanti come indicato qui sotto.</p>${r&&(r.late||r.fridge)?`<p>Ci ha messo più del previsto, quindi ho dato un po' più di tempo anche alla seconda lievitazione.</p>`:``}`};
+      if(def.fridgeAfter&&!def.shaped&&!v.gaveUp&&c.opt!==`quarto`) return {verdict:`ok`,head:`Va bene così`,html:c.opt===`uguale`?`<p>Con poco lievito è normale: il grosso della lievitazione lo farà in frigo. Vai avanti come indicato qui sotto.</p>`:`<p>È un po' avanti, ma il frigo lo frenerà: vai avanti adesso, senza aspettare.</p>`};
+      return {verdict:`ok`,head:v.gaveUp?`Andiamo avanti`:`Perfetto, è al punto giusto`,html:v.gaveUp?`<p>Dopo tre attese conviene procedere: forma con delicatezza e dai alla seconda lievitazione più tempo, come ho già previsto negli orari.</p>`:`<p>Vai avanti come indicato qui sotto.</p>${r&&(r.late||r.fridge)?`<p>Ci ha messo più del previsto, quindi ho dato un po' più di tempo anche alla seconda lievitazione.</p>`:``}`};
     }
   },
   frigo:{
-    title:c=>c.W.pl?`Prima di toglierli: come sono ${c.W.them}?`:`Prima di toglierlo: com'è ${c.W.them}?`,
-    lead:c=>`<p>Apri il frigo e confronta con quando ${c.W.lo==`li`?`li`:`lo`} hai ${c.W.pl?`messi`:`messo`} dentro. Al freddo il lievito lavora piano ma non si ferma: è normale che ${c.W.pl?`siano`:`sia`} un po' ${c.W.pl?`cresciuti`:`cresciuto`}.</p>`,
+    title:c=>{ const F=c.fw; return F.pl?`Prima di toglierli: come sono ${F.them}?`:`Prima di toglierlo: com'è ${F.them}?`; },
+    lead:c=>{ const F=c.fw; return `<p>Apri il frigo e confronta con quando ${F.lo} hai ${F.pl?`messi`:`messo`} dentro. Al freddo il lievito lavora piano ma non si ferma: è normale che ${F.pl?`siano`:`sia`} un po' ${F.pl?`cresciuti`:`cresciuto`}.</p>`; },
     why:()=>[`Perché conta`,`<p>Ogni frigo è diverso: il ripiano può essere più caldo di quanto segna il termostato, e un frigo pieno o aperto spesso si raffredda meno. Se l'impasto è cresciuto molto, fuori dal frigo gli servirà meno tempo: lo lasciamo al freddo ancora un po', così l'orario finale non cambia.</p>`],
-    opts:c=>{ const P=c.W.pl; return [[`uguale`,`Quasi come prima`,``],[`poco`,P?`Un po' più gonfi`:`Un po' più gonfio`,``],[`molto`,P?`Molto gonfi, quasi raddoppiati`:`Molto gonfio, quasi raddoppiato`,``],[`ceduto`,P?`Enormi o afflosciati`:`Enorme o afflosciato`,c.W.cat===`pizza`&&!c.teglia?`Bolle grandi, si sono allargati o uniti`:`Bolle grandi, la superficie si è abbassata`]].map(([id,label,sub])=>({id,label,sub,art:jarSvg(FRIDGE_G[id])})); },
+    opts:c=>{ const F=c.fw, P=F.pl; return [[`uguale`,`Quasi come prima`,``],[`poco`,P?`Un po' più gonfi`:`Un po' più gonfio`,``],[`molto`,P?`Molto gonfi, quasi raddoppiati`:`Molto gonfio, quasi raddoppiato`,``],[`ceduto`,P?`Enormi o afflosciati`:`Enorme o afflosciato`,P?`Bolle grandi, si sono allargati o uniti`:`Bolle grandi, la superficie si è abbassata`]].map(([id,label,sub])=>({id,label,sub,art:jarSvg(FRIDGE_G[id])})); },
     answer(c){
-      const v=fridgeVerdict(FRIDGE_G[c.opt]), W=c.W;
-      if(v.v===`ok`) return {head:`Tutto come previsto`,html:c.opt===`uguale`?`<p>È normale: al freddo il lievito lavora piano e ${W.them} ${W.pl?`cresceranno`:`crescerà`} fuori dal frigo. Se in casa fa fresco ci vorrà un po' di più: ricontrolliamo prima di accendere il forno.</p>`:`<p>Perfetto: è proprio quello che deve succedere.</p>`};
-      const r=ckRetime(c,c.def.a,v.kf);
-      let html=`<p>${W.They} ${W.pl?`sono`:`è`} più avanti del previsto: forse il frigo è un po' più caldo di quanto pensi.</p>`;
-      if(r.fridge>0) html+=`<p><b>${W.lo==`li`?`Lasciali`:`Lascialo`} in frigo ancora ${fmtDur(r.fridge/H)}</b>, poi ${W.lo==`li`?`toglili`:`toglilo`} alle <b>${hm(tlS(c.T,c.i))}</b>: fuori gli servirà meno tempo e l'orario finale non cambia.</p>`;
-      if(r.slow>0) html+=`<p>${W.pl?`Potrebbero`:`Potrebbe`} essere ${W.pl?`pronti`:`pronto`} un po' prima: ricontrolliamo prima di accendere il forno.</p>`;
-      if(v.v===`over`) html+=`<p>Maneggia${W.lo} con delicatezza${W.cat===`pizza`&&!c.teglia?`: se i panetti si sono uniti, separali con una spatola infarinata senza schiacciarli`:`: rovescia l'impasto piano, senza sgonfiarlo`}.</p>`;
+      const v=fridgeVerdict(FRIDGE_G[c.opt]), W=c.W, F=c.fw;
+      if(v.v===`ok`) return {verdict:`ok`,head:`Tutto come previsto`,html:c.opt===`uguale`?`<p>È normale: al freddo il lievito lavora piano e ${F.them} ${F.pl?`cresceranno`:`crescerà`} fuori dal frigo. Se in casa fa fresco ci vorrà un po' di più: ricontrolliamo prima di accendere il forno.</p>`:`<p>Perfetto: è proprio quello che deve succedere.</p>`};
+      const r=ckRetime(c,c.def.a,v.kf,false,!!c.x.alt);
+      let html=`<p>${F.They} ${F.pl?`sono`:`è`} più avanti del previsto: forse il frigo è un po' più caldo di quanto pensi.</p>`;
+      if(c.x.alt&&r.early>0) html+=`<p>Ho accorciato la lievitazione fuori dal frigo e anticipato ${W.dinner}: togli${F.lo} dal frigo adesso.</p>`;
+      else if(r.fridge>0) html+=`<p><b>${F.pl?`Lasciali`:`Lascialo`} in frigo ancora ${fmtDur(r.fridge/H)}</b>, poi ${F.pl?`toglili`:`toglilo`} alle <b>${hm(tlS(c.T,c.i))}</b>: fuori gli servirà meno tempo e l'orario finale non cambia.</p>`;
+      if(r.slow>0) html+=`<p>${F.pl?`Potrebbero`:`Potrebbe`} essere ${F.pl?`pronti`:`pronto`} un po' prima: ricontrolliamo prima di accendere il forno.</p>`;
+      if(v.v===`over`){
+        if(!c.x.alt&&r.fridge>0) html+=`<p>Se il ripiano del frigo è sopra i 6–7 °C, tener${F.lo} dentro ancora a lungo non ${F.lo} ferma: in quel caso conviene toglier${F.lo} adesso e anticipare.</p>`;
+        html+=`<p>Maneggia${F.lo} con delicatezza${F.pl?`: se i panetti si sono uniti, separali con una spatola infarinata senza schiacciarli`:`: rovescia l'impasto piano, senza sgonfiarlo, e stringi bene la formatura per ridare struttura`}.</p>`;
+      }
       html+=`<p class="ck-tip">La prossima volta: metti un termometro sul ripiano del frigo e porta il frigo a 4 °C, oppure usa circa il 20% di lievito in meno.</p>`;
-      return {tone:`warn`,head:W.pl?`Sono cresciuti più del previsto`:`È cresciuto più del previsto`,html};
+      const alt=r.fridge>0||c.x.alt?{label:c.x.alt?`Tieni l'orario di prima`:`Preferisco anticipare ${W.dinner}`}:null;
+      return {tone:`warn`,verdict:v.v,holdFridge:!c.x.alt&&r.fridge>0,head:F.pl?`Sono cresciuti più del previsto`:`È cresciuto più del previsto`,html,alt};
     }
   },
   proof:{
     title:c=>c.def.chill?(c.W.pl?`${c.W.They} sono pronti per il frigo?`:`${c.W.They} è pronto per il frigo?`):c.W.pl?`${c.W.They} sono pronti per il forno?`:`${c.W.They} è pronto per il forno?`,
-    lead:c=>`<p>${c.def.chill?`Prima di metterlo in frigo`:c.def.oven?`Prima di accendere il forno`:`Prima di ${c.W.cat===`pizza`?`stendere`:`infornare`}`}, fai la <b>prova del dito</b>: infarina un dito e premi piano sul fianco dell'impasto, per circa un centimetro. Poi guarda come risale l'impronta.</p>${STYLES[state.style]&&STYLES[state.style].shape===`stampo`?`<p>Nello stampo guarda anche la cupola: è pronto quando supera il bordo di 1–2 cm.</p>`:``}${c.def.oven?`<p>Il forno impiega circa ${fmtDur((cook.steps[c.i].dur||(cook.steps[c.i].end-cook.steps[c.i].start))/H)} a scaldarsi: nel frattempo ${c.W.them} ${c.W.pl?`continuano`:`continua`} a lievitare.</p>`:``}`,
+    lead:c=>`<p>${c.def.chill?`Prima di metterlo in frigo`:c.def.oven?`Prima di accendere il forno`:`Prima di ${c.W.cat===`pizza`?`stendere`:`infornare`}`}, fai la <b>prova del dito</b>: infarina un dito e premi piano sul fianco dell'impasto, per circa un centimetro. Poi guarda come risale l'impronta.</p>${STYLES[state.style]&&STYLES[state.style].shape===`stampo`?`<p>Nello stampo guarda anche la cupola: è pronto quando supera il bordo di 1–2 cm.</p>`:``}${c.def.oven?`<p>Il forno impiega circa ${fmtDur((cook.steps[c.i].dur||(cook.steps[c.i].end-cook.steps[c.i].start))/H)} a scaldarsi: non ${c.W.pl?`devono`:`deve`} essere già ${c.W.pl?`pronti`:`pronto`} del tutto, nel frattempo ${c.W.them} ${c.W.pl?`continuano`:`continua`} a lievitare.</p>`:``}`,
     why:c=>[`Come leggere la prova del dito`,`<p>Il dito schiaccia le bollicine di gas. Se l'impasto è ancora giovane, la maglia glutinica è tesa e l'impronta sparisce subito, come su una palla di gomma. Quando è pronto la maglia è rilassata ma tiene ancora: l'impronta risale piano e resta appena visibile. Se è andato oltre, la maglia non ha più forza e il buco resta: il gas sta scappando.</p><p>In forno un impasto giovane si strappa e resta compatto; uno andato oltre si sgonfia e resta piatto${c.W.cat===`pizza`?`, e si attacca alla pala`:``}.</p>`],
     opts:c=>{ const P=c.W.pl, a=(s,p)=>P?p:s; return [
       {id:`fermo`,label:a(`Piccolo e sodo, quasi come all'inizio`,`Piccoli e sodi, quasi come all'inizio`),sub:`L'impronta sparisce subito`,art:pokeSvg(0)},
@@ -6839,44 +7093,57 @@ const CHECKS={
       {id:`oltre`,label:a(`Molto gonfio: l'impronta resta`,`Molto gonfi: l'impronta resta`),sub:a(`Oppure si è allargato e si sgonfia a toccarlo`,`Oppure si sono allargati e si sgonfiano a toccarli`),art:pokeSvg(3)}]; },
     answer(c){
       const {T,def,now,W}=c, a=def.a, elapsed=Math.max(.1,(now-tlS(T,a))/H), remain=Math.max(0,(tlS(T,def.s)-now)/H);
-      let v=proofVerdict(PROOF_P[c.opt],elapsed,remain);
-      if(v.v===`slow`&&c.tries>=3) v={v:`ok`,gaveUp:true};
+      let v=proofVerdict(PROOF_P[c.opt],elapsed,remain,!!def.fromFridge);
+      if(v.v===`slow`&&c.waits()>=3) v={v:`ok`,gaveUp:true};
       const at=tlS(T,c.i), early=at-now;
       // dopo tre attese non si aspetta all'infinito, ma un impasto fermo non è "pronto": lo diciamo chiaramente
-      if(v.gaveUp) return {tone:`warn`,head:c.opt===`fermo`?(W.pl?`Non stanno crescendo`:`Non sta crescendo`):`Andiamo avanti, ma non è al punto giusto`,html:c.opt===`fermo`
-        ?`<p>Dopo tre attese ${W.them} ${W.pl?`sono`:`è`} ancora ${W.pl?`piccoli e sodi`:`piccolo e sodo`}: di solito il lievito non è più attivo (scaduto, sciolto in un liquido troppo caldo) oppure in casa fa più freddo di quanto indicato.</p><p>Puoi aspettare ancora in un punto tiepido (il forno spento con la luce accesa) e ricontrollare tra un'ora, oppure ${W.cat===`pizza`?`stendere`:`infornare`} lo stesso: ${W.cat===`pizza`?`la pizza verrà bassa e dura`:`verrà basso e compatto`}. Annotalo nel voto finale: ci aiuta a capire cosa è andato storto.</p>`
+      if(v.gaveUp) return {tone:`warn`,verdict:`slow`,head:c.opt===`fermo`?(W.pl?`Non stanno crescendo`:`Non sta crescendo`):`Andiamo avanti, ma non è al punto giusto`,html:c.opt===`fermo`
+        ?`<p>Dopo tre attese ${W.them} ${W.pl?`sono`:`è`} ancora ${W.pl?`piccoli e sodi`:`piccolo e sodo`}: di solito il lievito non è più attivo (scaduto, sciolto in un liquido troppo caldo) oppure in casa fa più freddo di quanto indicato.</p><p>Puoi aspettare ancora in un punto tiepido (il forno spento con la luce accesa) e ricontrollare tra un'ora, oppure ${def.chill?`metterlo comunque in frigo e cuocerlo`:W.cat===`pizza`?`stendere`:`infornare`} lo stesso: ${W.cat===`pizza`?`la pizza verrà bassa e dura`:`verrà basso e compatto`}. Annotalo nel voto finale: ci aiuta a capire cosa è andato storto.</p>`
         :`<p>Dopo tre attese conviene procedere: in forno ${W.them} ${W.pl?`si gonfieranno`:`si gonfierà`} ancora un po', ma ${W.cat===`pizza`?`il cornicione verrà meno alto`:`la mollica verrà più fitta`} del solito.</p>`};
-      if(def.chill&&!v.gaveUp){
+      if(def.chill){
         const C=W.pl?`mettili`:`mettilo`;
-        if(v.v===`ok`) return {head:`Perfetto`,html:`<p>${W.pl?`Sono pronti`:`È pronto`}: ${C} in frigo come indicato qui sotto.</p>`};
-        if(v.v===`slow`){ const t=now+v.wait*H; return {wait:v.wait,tone:`warn`,head:`Serve ancora un po' di tempo`,html:`<p>${W.They} ${W.pl?`hanno`:`ha`} bisogno di circa <b>${fmtDur(v.wait)}</b> in più a temperatura di casa: ricontrolliamo alle <b>${hm(t)}</b>, poi ${W.pl?`li metti`:`lo metti`} in frigo. Gli orari successivi si spostano di conseguenza.</p>${PROOF_P[c.opt]<=.3?warmTip(W.lo):``}`}; }
+        if(v.v===`ok`) return {verdict:`ok`,head:`Perfetto`,html:`<p>${W.pl?`Sono pronti`:`È pronto`}: ${C} in frigo come indicato qui sotto.</p>`};
+        if(v.v===`slow`){ const t=now+v.wait*H; return {wait:v.wait,tone:`warn`,verdict:`slow`,head:`Serve ancora un po' di tempo`,html:`<p>${W.They} ${W.pl?`hanno`:`ha`} bisogno di circa <b>${fmtDur(v.wait)}</b> in più a temperatura di casa: ricontrolliamo alle <b>${hm(t)}</b>, poi ${W.pl?`li metti`:`lo metti`} in frigo. Gli orari successivi si spostano di conseguenza.</p>${PROOF_P[c.opt]<=.3?warmTip(W.lo):``}`}; }
         // avanti o andato oltre: in frigo subito, il freddo lo frena. Il frigo dura di più e l'orario non cambia
         if(early>0) tlStartNow(T,c.i,def.f>=0?def.f:c.i,now);
-        return {tone:`warn`,head:v.v===`over`?(W.pl?`Sono andati un po' oltre`:`È andato un po' oltre`):(W.pl?`Sono più avanti del previsto`:`È più avanti del previsto`),html:`<p>${C[0].toUpperCase()+C.slice(1)} in frigo <b>adesso</b>, senza aspettare: il freddo ${W.lo} frena${early>5*MIN?` e ${W.pl?`ci restano`:`ci resta`} un po' di più, fino all'ora prevista`:``}.</p>${v.v===`over`?`<p>Maneggia${W.lo} con delicatezza: quando inforni, incidi poco profondo, o non incidere affatto.</p>`:``}`};
+        return {tone:`warn`,verdict:v.v,head:v.v===`over`?(W.pl?`Sono andati un po' oltre`:`È andato un po' oltre`):(W.pl?`Sono più avanti del previsto`:`È più avanti del previsto`),html:`<p>${C[0].toUpperCase()+C.slice(1)} in frigo <b>adesso</b>, senza aspettare: il freddo ${W.lo} frena${early>5*MIN?` e ${W.pl?`ci restano`:`ci resta`} un po' di più, fino all'ora prevista`:``}.</p>${v.v===`over`?`<p>Maneggia${W.lo} con delicatezza: quando inforni, incidi poco profondo, o non incidere affatto.${early>30*MIN?` Se puoi cuocerlo prima, dopo un'ora di frigo è già abbastanza sodo per incidere e infornare.`:``}</p>`:``}`};
       }
-      if(v.v===`ok`) return {head:v.gaveUp?`Andiamo avanti`:`Perfetto`,html:v.gaveUp?`<p>Dopo tre attese conviene procedere: in forno ${W.them} ${W.pl?`si gonfieranno`:`si gonfierà`} ancora un po'.</p>`:def.oven?`<p>Accendi il forno ${early>10*MIN?`alle <b>${hm(at)}</b>`:`adesso`}: mentre si scalda ${W.them} ${W.pl?`finiscono`:`finisce`} di lievitare.</p>`:`<p>${W.pl?`Sono pronti`:`È pronto`}: puoi procedere.</p>`};
-      if(v.v===`slow`){ const t=now+v.wait*H; return {wait:v.wait,tone:`warn`,head:`Serve ancora un po' di tempo`,html:`<p>${W.They} ${W.pl?`hanno`:`ha`} bisogno di circa <b>${fmtDur(v.wait)}</b> in più. ${def.oven?`Aspetta ad accendere il forno: ricontrolliamo alle <b>${hm(t)}</b>.`:`Tieni il forno caldo e ricontrolla alle <b>${hm(t)}</b>.`}</p>${PROOF_P[c.opt]<=.3?warmTip(W.lo):``}`}; }
-      // avanti o andato oltre: anticipare il forno, oppure frenare l'impasto in frigo mentre si aspetta
-      const over=v.v===`over`, canEarly=early>5*MIN, wantEarly=canEarly&&(over?!c.x.alt:!!c.x.alt);
-      let html=``;
-      if(wantEarly){ tlPull(T,c.i,early,true); html+=`<p>${def.oven?`Accendi il forno adesso`:`Vai avanti adesso`}: ${W.dinner} ${W.dinner===`la cena`?`si anticipa`:W.pl?`saranno pronti prima`:`sarà pronto prima`}.</p>`; }
-      const left=Math.max(0,(tlS(T,def.s)-now)/H), ahead=over?left:Math.max(0,(proofVerdict(PROOF_P[c.opt],elapsed,left).ahead||0));
+      if(v.v===`ok`) return {verdict:`ok`,head:`Perfetto`,html:def.oven?`<p>Accendi il forno ${early>10*MIN?`alle <b>${hm(at)}</b>`:`adesso`}: mentre si scalda ${W.them} ${W.pl?`finiscono`:`finisce`} di lievitare.</p>`:`<p>${W.pl?`Sono pronti`:`È pronto`}: puoi procedere.</p>`};
+      if(v.v===`slow`){ const t=now+v.wait*H; return {wait:v.wait,tone:`warn`,verdict:`slow`,head:`Serve ancora un po' di tempo`,html:`<p>${W.They} ${W.pl?`hanno`:`ha`} bisogno di circa <b>${fmtDur(v.wait)}</b> in più. ${def.oven?`Aspetta ad accendere il forno: ricontrolliamo alle <b>${hm(t)}</b>.`:`Tieni il forno caldo e ricontrolla alle <b>${hm(t)}</b>.`}</p>${PROOF_P[c.opt]<=.3?warmTip(W.lo):``}`}; }
+      // avanti o andato oltre: anticipare il forno (mai prima che il forno sia caldo se siamo già alla stesura), oppure frenare in frigo
+      const ris=!def.oven?cook.steps.findIndex((s,m)=>m<c.i&&s.key===`riscaldamento`):-1;
+      const minStart=ris>=0&&!cook.done[ris]?tlE(T,ris):now;
+      const earlyPull=Math.max(0,at-Math.max(now,minStart));
+      const over=v.v===`over`, canEarly=earlyPull>5*MIN, wantEarly=canEarly&&(over?!c.x.alt:!!c.x.alt);
+      let html=``, chilled=false;
+      if(wantEarly){ tlPull(T,c.i,earlyPull,true); html+=`<p>${def.oven?`Accendi il forno adesso`:`Vai avanti adesso`}: ${W.dinner} ${W.dinner===`la cena`?`si anticipa`:W.pl?`saranno pronti prima`:`sarà pronto prima`}.</p>`; }
+      const left=Math.max(0,(tlS(T,def.s)-now)/H), ahead=over?left:Math.max(0,(proofVerdict(PROOF_P[c.opt],elapsed,left,!!def.fromFridge).ahead||0));
       const F=Math.min(q(slowFridgeH(ahead,state.room,state.fridge)),q(left-.25));
-      if(F>=.25){
-        const out=now+F*H;
+      // per una teglia intera di bun, 15 min di frigo sono poco pratici: meglio infornare appena il forno è pronto
+      const useFridge=F>=.25&&!(W.cat===`bun`&&!over&&F<.4);
+      if(useFridge){
+        const out=now+F*H; chilled=true;
         html+=`<p>${over?``:`${W.pl?`Sono`:`È`} un po' avanti. `}${def.oven&&!wantEarly?`Accendi il forno come previsto e intanto metti`:`Intanto metti`} ${W.them} in frigo per <b>${fmtDur(F)}</b>: il freddo ${W.lo} frena e ${W.lo} rassoda, così ${W.cat===`pizza`?(W.pl?`si stendono meglio`:`si stende meglio`):(W.pl?`tengono meglio la forma`:`tiene meglio la forma`)}. ${W.lo==`li`?`Toglili`:`Toglilo`} alle <b>${hm(out)}</b>.</p>`;
-        c.note(def.s,`Alle <b>${hm(out)}</b> togli ${W.them} dal frigo, poco prima di ${W.cat===`pizza`?`stendere`:`infornare`}.`);
-      } else if(!wantEarly) html+=`<p>${over?`${W.pl?`Sono andati`:`È andato`} un po' oltre: `:`${W.pl?`Sono`:`È`} un po' avanti: `}${def.oven?`accendi subito il forno e procedi appena è caldo`:`procedi subito`}.</p>`;
+        const noteTxt=`Alle <b>${hm(out)}</b> togli ${W.them} dal frigo, poco prima di ${W.cat===`pizza`?`stendere`:`infornare`}.`;
+        const risAfter=def.oven?cook.steps.findIndex((s,m)=>m>c.i&&m<def.s&&s.key===`riscaldamento`):-1;
+        if(risAfter>=0) c.note(risAfter,noteTxt);
+        c.note(def.s,noteTxt);
+      } else if(!wantEarly) html+=`<p>${over?`${W.pl?`Sono andati`:`È andato`} un po' oltre: `:`${W.pl?`Sono`:`È`} un po' avanti: `}${def.oven?`accendi subito il forno e procedi appena è caldo`:`procedi appena il forno è caldo`}.</p>`;
       if(over) html+=`<p>Maneggia${W.lo} con delicatezza${W.cat===`pizza`?`: stendi con poche mosse decise e condisci in fretta`:`: incidi poco profondo, o non incidere affatto`}.</p>`;
       const alt=canEarly?{label:wantEarly?`Tieni l'orario di prima`:`Anticipa ${def.oven?`il forno`:W.dinner}`}:null;
-      return {tone:`warn`,head:over?(W.pl?`Sono andati un po' oltre`:`È andato un po' oltre`):(W.pl?`Sono più avanti del previsto`:`È più avanti del previsto`),html,alt};
+      return {tone:`warn`,verdict:v.v,chilled,head:over?(W.pl?`Sono andati un po' oltre`:`È andato un po' oltre`):(W.pl?`Sono più avanti del previsto`:`È più avanti del previsto`),html,alt};
     }
   }
 };
 function ckCtx(i,mode){
   const def=cook.gates[i][mode], rec=ckRec(i,mode,true), W=ckWords(), S=STYLES[state.style]||{};
   const pl=R&&R.pl||{}, I=R&&R.I||{};
-  return {i,mode,def,W,tries:rec.n,teglia:!!S.teglia,folds:!!pl.pieghe&&cook.steps.some(s=>/^pieghe/.test(s.key)),
+  const bulkFridge=def.id===`frigo`&&cook.steps[i]&&cook.steps[i].key!==`fuorifrigo`;
+  const fw=bulkFridge?{them:`l'impasto`,They:`L'impasto`,pl:false,lo:`lo`}:W;
+  const parts=flourParts(state), share=k=>parts.reduce((s,p)=>s+(p.k===k?p.pct:0),0);
+  const noVelo=S.shape===`ciabatta`||share(`integrale`)+share(`segale`)>=50||share(`semola`)>=50||(!!state.mixer&&!!pl.pieghe&&lamOn(S,parts,R&&R.P?R.P.hyd:S.hyd));
+  return {i,mode,def,W,fw,tries:rec.n,waits:opt=>rec.hist.filter(h=>(!opt||h.opt===opt)&&h.wait).length,
+    teglia:!!S.teglia,shape:S.shape||null,noVelo,folds:!!pl.pieghe&&cook.steps.some(s=>/^pieghe/.test(s.key)),
     biga:pl.pref&&pl.pref.method===`biga`,ddt:pl.pref?23:(I.ddt||23),
     target:def.shaped?.5:W.cat!==`pizza`&&!def.fridgeAfter?.9:def.fridgeAfter?.25:.3};
 }
@@ -6888,13 +7155,20 @@ function ckAnswer(i,mode,opt,extra,again){
   else rec.base={os:cook.os.slice(),oe:cook.oe.slice()};
   for(const m in cook.adj) if(cook.adj[m]) delete cook.adj[m][src];
   const T=cookT(), before=cook.steps.map((s,m)=>tlS(T,m)), d0=tlDinner(T);
+  // se nel frattempo è passato del tempo (per esempio dopo un'attesa), riaggancia il passaggio ad adesso
+  if(mode===`before`&&now>tlS(T,i)+MIN) tlPush(T,i,now-tlS(T,i));
+  else if(mode===`after`&&rec.hist.some(h=>h.wait)&&now>tlE(T,i)+MIN){
+    T.oe[i]=Math.max(T.oe[i],now-T.steps[i].end);
+    const nx=T.steps[i+1];
+    if(nx&&!/^pieghe/.test(T.steps[i].key)&&now>tlS(T,i+1)) tlPush(T,i+1,now-tlS(T,i+1));
+  }
   // again: la stessa risposta con l'alternativa (anticipare o tenere l'orario), senza contare un nuovo tentativo
   const c={...ckCtx(i,mode),...(again?{tries:Math.max(0,rec.n-1)}:{}),opt,x,T,now,note:(m,html)=>{ if(m>=0) (cook.adj[m]=cook.adj[m]||{})[src]=html; }};
   const out=CHECKS[c.def.id].answer(c);
   if(out.wait){ ckWait(T,i,mode,out.wait*H,now); rec.st=`wait`; rec.until=now+out.wait*H; }
   else { rec.st=`ok`; rec.until=null; }
-  if(!again){ rec.n++; rec.hist.push(Number.isFinite(x.t)?{opt,at:now,t:x.t}:{opt,at:now}); }
-  rec.res={opt,x,head:out.head,html:out.html,tone:out.tone||`ok`,alt:out.alt||null,changes:ckChanges(T,before,i,d0)};
+  if(!again){ rec.n++; const entry={opt,at:now,wait:!!out.wait}; if(Number.isFinite(x.t)) entry.t=x.t; if(out.verdict) entry.v=out.verdict; rec.hist.push(entry); }
+  rec.res={opt,x,head:out.head,html:out.html,tone:out.tone||`ok`,alt:out.alt||null,chilled:!!out.chilled,holdFridge:!!out.holdFridge,verdict:out.verdict||null,changes:ckChanges(T,before,i,d0)};
   saveCook();
   return rec;
 }
@@ -7029,6 +7303,7 @@ function renderCook(){
       <div id="ck-task" class="ck-pane">
       <div class="ck-pills" id="ck-when">${cookWhenHtml(P,now)}</div>
       <div id="ck-late">${cookLateHtml(P,now)}</div>
+      <div id="ck-early">${cookEarlyHtml(P,now)}</div>
       ${ckResultHtml(cook.i)}
       <h2>${s.title}</h2>
       ${ckAdjHtml(cook.i)}
@@ -7041,12 +7316,22 @@ function renderCook(){
     </div></div>
     ${s.timer?stepTimerHtml(s):``}
     <div class="ck-nav"><button type="button" class="btn" id="ck-prev" ${cook.i===0?`disabled`:``}>Indietro</button><button type="button" class="btn primary" id="ck-next">${cook.i===n-1?`Ho finito`:answered?`Avanti`:`Fatto, avanti`}</button></div>`;
+  const sn=$(`#ck-start-now`); if(sn) sn.onclick=()=>startStepNow(cook.i);
   $(`#ck-close`).onclick=closeCook;
   $(`#ck-prev`).onclick=()=>{ stopTimer(); cook.timer=null; ckSeal(cook.i); cook.i--; saveCook(); renderCook(); };
-  $(`#ck-next`).onclick=()=>{
+  const proceed=()=>{
     // passaggio con un controllo alla fine: prima la domanda, poi si va avanti
-    if(G&&G.after&&(!ra||ra.st!==`ok`)){ stopTimer(); cook.timer=null; ckRec(cook.i,`after`,true).st=`ask`; saveCook(); renderCook(); const m=$(`.ck-main`); if(m) m.scrollTop=0; return; }
+    if(G&&G.after&&(!ra||ra.st!==`ok`)){
+      const ea=earlyAt(cook.i,cook.os,cook.oe,Date.now());
+      if(ea) applyEarly(cookT(),cook.i,ea);
+      stopTimer(); cook.timer=null; ckRec(cook.i,`after`,true).st=`ask`; saveCook(); renderCook(); const m=$(`.ck-main`); if(m) m.scrollTop=0; return;
+    }
     cookNext();
+  };
+  $(`#ck-next`).onclick=()=>{
+    const now=Date.now(), ea=earlyAt(cook.i,cook.os,cook.oe,now);
+    if(ea&&ea.beforeStart){ confirmEarly(cook.i,now,proceed); return; }
+    proceed();
   };
   if(s.timer) bindStepTimer(s);
 }
@@ -7142,9 +7427,16 @@ function renderRate(){
 let rateUi={sel:[],off:new Set()}, fixQueue=null, pendingFix=null;
 /* ultima risposta a ogni tipo di controllo della modalità cucina (rise, frigo, proof, impasto, pieghe, pref) */
 function cookChecks(){
-  const out={};
+  const out={}; let slowWaits=0;
   cook.steps.forEach((s,i)=>[`before`,`after`].forEach(m=>{ const G=cook.gates[i]&&cook.gates[i][m], rec=cook.ck[ckKey(i,m)];
-    if(G&&rec&&rec.hist.length) out[G.id]=rec.hist[rec.hist.length-1].opt; }));
+    if(!G||!rec||!rec.hist.length) return;
+    const last=rec.hist[rec.hist.length-1];
+    out[G.id]=last.opt;
+    if(G.id===`proof`&&(last.v||rec.res?.verdict)) out.proofV=last.v||rec.res.verdict;
+    if(G.id===`rise`&&(last.v||rec.res?.verdict)) out.riseV=last.v||rec.res.verdict;
+    if(G.id===`rise`||G.id===`proof`) slowWaits+=rec.hist.filter(h=>h.wait&&h.v===`slow`).length;
+  }));
+  if(slowWaits) out.slowWaits=slowWaits;
   return out;
 }
 function faultCtx(){
@@ -7152,7 +7444,7 @@ function faultCtx(){
   return {cat:catOf(state.style),style:state.style,oven:state.oven,home:state.oven.startsWith(`casa`),teglia:!!P.S.teglia,romana:state.style===`romana`,shape:P.S.shape||null,
     steam:!!P.S.steam,soft:!!P.S.soft,electric:state.oven===`fornetto`||hotElectric(m),sep:!!(m&&m.sep),
     set:catOf(state.style)===`pizza`?setOf(state.style,m):null,real:!!(m&&m.real),maxT:m?m.maxT:null,
-    direct:!pl.pref&&!(R&&R.pk===`mid`),pk:R&&R.pk,hyd:P.hyd,maxHyd:P.S.bun?80:P.F.maxHyd,oil:P.oil,tz:P.tz,tzOk:tzAllowed(P.S),level:P.F.level,
+    direct:!pl.pref&&!(R&&R.pk===`mid`),pk:R&&R.pk,hyd:P.hyd,maxHyd:P.S.bun?80:P.F.maxHyd,oil:P.oil,liq:P.liq||null,tz:P.tz,tzOk:tzAllowed(P.S),level:P.F.level,
     room:state.room,fridge:state.fridge,fridgeH:pl.fridgeH||0,yk:P.yk,checks:cookChecks(),steps:(R&&R.steps||[]).map(s=>s.key)};
 }
 /* le note vanno solo su passaggi che esistono in questo piano */

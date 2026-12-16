@@ -44,7 +44,9 @@ Un anticipo che nessun frigo assorbe non sposta mai la cena da solo. L'app propo
 
 Le ore di frigo si calcolano come in `heqOf`: nelle prime ore l'impasto si raffredda piano, quindi fermenta alla temperatura media tra casa e frigo. A 20 °C, per frenare un'ora di lievitazione servono circa 1,5 ore di frigo.
 
-**Vale l'ultima risposta.** Prima della prima risposta a un controllo si salvano gli orari (`base`). Ogni nuova risposta riparte da lì, quindi rispondere di nuovo non somma gli effetti. Quando si lascia il passaggio la copia si cancella (`ckSeal`), così i ritardi registrati dopo non vanno persi.
+**Vale l'ultima risposta.** Prima della prima risposta a un controllo si salvano gli orari (`base`). Ogni nuova risposta riparte da lì, riagganciando però il passaggio ad adesso se nel frattempo è passata un'attesa (così uno slittamento reale non viene perso). Quando si lascia il passaggio la copia si cancella (`ckSeal`), così i ritardi registrati dopo non vanno persi.
+
+`tlResize` mantiene sempre l'ordine cronologico dei passaggi (il `condimento` e il `preriscaldo` restano dentro l'appretto) e garantisce almeno 1,5 ore di appretto dopo un frigo lungo. Le pieghe (`pieghe1/2/3`), essendo in parallelo dentro la puntata come il `condimento` nell'appretto, non anticipano né ritardano `staglio`/`formatura` e cena finché non vi sconfinano.
 
 Lo stato dei controlli (`ck`) e le note aggiunte ai passaggi successivi (`adj`, il riquadro "Adattato per te") si salvano con il resto in `lievita.cook`.
 
@@ -53,6 +55,8 @@ Lo stato dei controlli (`ck`) e le note aggiunte ai passaggi successivi (`adj`, 
 **L'ora della prima pizza** è la fine della sua cottura (`first` sul passaggio `cottura`, cioè l'ora della cena), non l'infornata.
 
 **Limiti dei prefermenti.** Con biga o poolish il frigo che fa da cuscinetto ha i limiti del percorso (`fmin`, `fmax` sul passaggio): biga in frigo 16–20 ore, biga lunga 20–28, frigo dopo il rimpasto da 8 ore a `prefFridgeMax` (18 o 24).
+
+**Anticipi e ritardi avanzando nei passaggi.** Quando si apre un passaggio manuale prima dell'ora prevista (almeno 5 minuti di anticipo), la schermata avvisa subito ("Stai partendo prima del previsto" / "Sei in anticipo rispetto al piano"), mostra l'effetto esatto sul frigo e sull'ora finale e offre "Parti adesso e adatta il piano" (`startStepNow`). Se invece si preme "Fatto, avanti" prima dell'inizio previsto o mentre è ancora in corso un'attesa, appare una conferma (`confirmEarly`) che spiega come si spostano gli orari prima di applicare `tlPull`. Un passaggio manuale iniziato in orario e concluso prima della durata stimata adatta automaticamente il passaggio successivo (`earlyAt` / `applyEarly`). Per i ritardi al completamento conta l'ora reale di chiusura (`delayAt` con `commit=true`), aggiornando anche la fine delle attese (`applyDelay`). Il `condimento` (parallelo all'appretto) non anticipa né ritarda il resto del piano.
 
 ## Ripresa di una preparazione in corso
 
@@ -78,20 +82,21 @@ L'obiettivo segue i testi dei passaggi:
 - prima di un frigo lungo: 0,25 ("deve solo iniziare a gonfiarsi");
 - pane e bun in giornata: 0,9 ("quasi raddoppiato").
 
-Se si controlla prima dell'ora prevista, l'obiettivo scala con il tempo passato.
+Se si controlla in anticipo (“Controlla adesso”) e l'impasto non ha ancora raggiunto l'obiettivo finale, non si passa alla formatura: il controllo imposta un'attesa fino al momento giusto (avvisando se sta correndo o è indietro rispetto alla curva `t^1,5`). Per la pizza in giornata (obiettivo 0,3) anche “cresciuto di metà” (0,5) rientra nella norma.
 
-- **Con un frigo dopo:** un impasto lento va bene, perché il frigo lo recupera. Da "quasi doppio" in su l'impasto è veloce: si va in frigo subito (anticipando, se si è in anticipo) e la seconda lievitazione si accorcia di un fattore 1,25 o 1,5, restando in frigo più a lungo.
+- **Con un frigo dopo:** un impasto lento va bene, perché il frigo lo recupera. Da “quasi doppio” in su l'impasto è veloce: si va in frigo subito (anticipando, se si è in anticipo) e la seconda lievitazione si accorcia di un fattore 1,25 o 1,5, restando in frigo più a lungo. Con il pane formato la sera per la notte in frigo (`shapedNight`), “più del doppio” avvisa del rischio di sovralievitazione e aggiunge una nota per incidere leggero.
 - **Senza frigo, se f = g / obiettivo < 0,6:** si aspetta. L'attesa è il tempo per arrivare all'obiettivo, tra 15 minuti e 1 ora, poi si ricontrolla. Se l'impasto è molto indietro si suggerisce un posto più tiepido; se è fermo, di controllare il lievito. Dopo tre attese si procede comunque.
-- **Senza frigo, se f > 1,35:** si va avanti subito. La seconda lievitazione si accorcia di `f^0,4` (tra 1,1 e 1,6). Per tenere l'orario si propone il frigo; in alternativa si anticipa la cena.
-- **Dopo un'attesa, quando la risposta è "a posto":** la velocità reale è `(durata prevista / durata reale)^0,4`, tra 0,7 e 1. Allunga la seconda lievitazione. La correzione è smorzata perché parte della lentezza può venire dall'acqua o dalla puntata stessa, e il controllo prima del forno corregge il resto.
+- **Senza frigo, se f > 1,35 (1,7 per la pizza in giornata):** si va avanti subito. La seconda lievitazione si accorcia di `f^0,4` (tra 1,1 e 1,6). Per tenere l'orario si propone il frigo (o, per pagnotta e semola con `frigobreve`, si anticipa il frigo nel cestino evitando un doppio giro); in alternativa si anticipa la cena.
+- **Dopo un'attesa, quando la risposta è “a posto”:** la velocità reale è `(durata prevista / durata reale)^0,4`, tra 0,7 e 1. Allunga la seconda lievitazione. La correzione è smorzata perché parte della lentezza può venire dall'acqua o dalla puntata stessa, e il controllo prima del forno corregge il resto.
 
 **Crescita accelerata.** La crescita si stima proporzionale a `t^1,5`, perché il lievito si moltiplica. Il tempo che manca dalla frazione `p` già fatta è `t·(p^(−1/1,5) − 1)` (`timeToTarget`). Con una stima lineare i tempi d'attesa venivano circa il doppio di quelli tipici.
 
 ### Uscita dal frigo (`fridgeVerdict`)
 
-- "Quasi come prima" e "un po' più gonfi" sono normali.
-- "Molto gonfi" vale una velocità di 1,35 per la seconda lievitazione; "enormi o afflosciati" vale 1,7.
-- La seconda lievitazione si accorcia restando in frigo di più, entro il 30%: l'ora della cena non cambia.
+- I testi distinguono massa unica (“l'impasto”: teglia, pane, bun, pizza in blocco) e panetti.
+- “Quasi come prima” e “un po' più gonfi” sono normali.
+- “Molto gonfi” vale una velocità di 1,35 per la seconda lievitazione; “enormi o afflosciati” vale 1,7.
+- La seconda lievitazione si accorcia restando in frigo di più (entro il 30%, lasciando almeno 1,5 ore fuori): l'ora della cena non cambia e il banner “Sei in anticipo” viene nascosto per non contraddire l'indicazione. È sempre presente il pulsante per anticipare invece la cena (consigliato su “enormi o afflosciati” se il frigo è caldo).
 
 ### Prova del dito (`proofVerdict`)
 
@@ -104,27 +109,28 @@ A che punto è l'appretto (`p`):
 | pronti | 1 |
 | oltre | 1,35 |
 
-Il tempo che manca si calcola con la crescita accelerata e si confronta con quello che il piano concede fino alla stesura o all'infornata.
+Il tempo che manca si calcola con la crescita accelerata (tenendo conto del riscaldamento iniziale quando l'impasto esce freddo dal frigo) e si confronta con quello che il piano concede fino alla stesura o all'infornata. Al preriscaldo ogni fascia copre il relativo intervallo atteso (`fermo` ≤ 0,48, `meta` 0,48–0,85, `pronto` > 0,85), così uno stato in linea con la tabella dà sempre “ok”.
 
 - **Lento (mancano più di 15 minuti oltre il previsto):** si rimanda l'accensione del forno, al massimo di 1,5 ore per volta.
-- **Avanti:** un impasto pronto regge ancora circa il 15% del suo tempo di appretto. Oltre quel margine si accende il forno all'ora prevista e intanto si mette l'impasto in frigo (`slowFridgeH`), togliendolo 15 minuti prima di stendere. In alternativa, se si è in anticipo, si accende il forno subito.
+- **Avanti:** un impasto pronto regge ancora circa il 15% del suo tempo di appretto. Oltre quel margine si accende il forno all'ora prevista e intanto si mette l'impasto in frigo (`slowFridgeH`), togliendolo 15 minuti prima di stendere (con la nota visibile sia durante `riscaldamento` sia su `stesura`; per i bun non si propone il frigo se dura meno di 25 minuti). Se l'impasto è stato messo in frigo durante il preriscaldo, la seconda prova del dito prima di stendere viene saltata automaticamente perché sull'impasto freddo ingannerebbe. In alternativa, se si è in anticipo, si accende il forno subito (prima di stendere non si anticipa mai oltre la fine del preriscaldo).
 - **Oltre:** se si è in anticipo, si accende il forno subito; in ogni caso il frigo durante il preriscaldo e consigli per maneggiarlo con delicatezza.
 - **Dopo tre attese** non si aspetta ancora, ma l'esito resta esplicito: se l'impasto è ancora fermo l'app dice che non sta crescendo, con le cause probabili (lievito non attivo, casa più fredda) e la scelta tra aspettare in un punto tiepido o procedere sapendo che verrà basso; se è solo indietro, procede avvisando che verrà meno gonfio.
 
 ### Impasto
 
 - **Maglia glutinica:**
-  - con le pieghe previste, "si strappa" e "appiccicoso" vanno bene;
-  - senza pieghe: riposo di 10 minuti e ancora 2–3 minuti di impasto (con l'impastatrice altri 3–4 minuti);
-  - "appiccicoso" ripetuto: farina a cucchiai, al massimo il 3% della farina;
-  - "duro": acqua a cucchiai, sempre entro il 3%;
+  - con temperatura misurata ≥ 27 °C e impasto che si strappa o appiccica, si ferma subito l'impasto e si raffredda 15–20 minuti in frigo (il calore indebolisce il glutine);
+  - con le pieghe previste, con la ciabatta o con farine ad alta crusca/semola (o laminazione in impastatrice), “si strappa” e “appiccicoso” vanno bene senza aggiungere farina (i tentativi si contano per opzione, così “Cambia risposta” non contraddice il consiglio);
+  - senza pieghe: riposo di 10 minuti e ancora 2–3 minuti di impasto (15 minuti totali per “appiccicoso” anche con l'impastatrice);
+  - “appiccicoso” ripetuto: farina a cucchiai, al massimo il 3% della farina;
+  - “duro”: acqua (o liquido) a cucchiai, sempre entro il 3%;
   - dopo due o tre tentativi si procede.
-- **Temperatura (facoltativa):** lo scarto dal DDT cambia la puntata di `−min(B, 1,5) · 0,5 · (fT(T)/fT(DDT) − 1)` ore, entro il 40% della puntata. L'impasto si porta verso la temperatura di casa in circa un'ora e mezza. Si suggerisce anche l'acqua per la prossima volta: 3 °C in meno per ogni grado di impasto in più.
+- **Temperatura (facoltativa):** lo scarto dal DDT cambia la puntata di `−min(B, 1,5) · 0,5 · (fT(T)/fT(DDT) − 1)` ore, entro il 40% della puntata (mostrando lo spostamento effettivo misurato dopo `tlResize`). Si suggerisce anche il liquido per la prossima volta (acqua, latte/liquido bun, o acqua del rimpasto `remixT` per i prefermenti): 3 °C in meno per ogni grado di impasto in più.
 
 ### Biga e poolish
 
-- "Giovane": si aspetta 1 ora (biga) o 45 minuti (poolish), al massimo due volte.
-- "Oltre": si impasta subito con l'acqua 2 °C più fredda; il controllo della puntata dirà se anticipare.
+- “Giovane”: si aspetta 1 ora (biga) o 45 minuti (poolish), al massimo due volte. Per la biga maturata in frigo (`warm`) il testo chiarisce che da fresca resta più compatta.
+- “Oltre”: anticipa subito pesata/rimpasto se controllato prima, aggiunge la nota sull'acqua del rimpasto più fredda di 2 °C (o ghiaccio se già presente) sul passaggio `impasto`, e il controllo della puntata dirà se anticipare.
 
 ## Test
 

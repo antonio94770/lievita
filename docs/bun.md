@@ -67,10 +67,10 @@ La taratura usa 24 ricette di bun raccolte il 25 novembre 2026 (`docs/ricerca/ri
 
 ## Cottura
 
-- Teglia sulla griglia centrale, forno statico a 180–200 °C (ventilato 20 °C in meno), niente vapore. Pietra e acciaio vanno tolti o lasciati in basso.
-- Tempo: `9 + 0,09 × peso` minuti, tra 10 e 26 (110 g → 19 minuti, 80 g → 16). Le ricette danno 15–25 minuti a 175–200 °C per 70–120 g.
-- 9 panini per teglia (6 sopra i 130 g): in una teglia da circa 42 × 34 cm entrano 3 × 3 dischi da 8–9 cm a 4–5 cm di distanza. Dal 27 novembre 2026 anche lo smash ne ha 9 (prima 12, che con 6–7 cm di distanza non entravano). Una teglia per volta con 3 minuti tra le infornate: le altre aspettano in frigo e si spennellano 10 minuti prima di infornarle. Il passaggio di cottura elenca gli orari di ogni infornata.
-- Per poche uova (meno di 44 g) l'app dice di sbattere un uovo e pesarne la parte che serve.
+- Teglia sulla griglia centrale, forno statico a 180–200 °C (ventilato 20 °C in meno: 180 °C per potato roll e brioche, 190 °C per bun al latte, 200 °C per bun all'olio), niente vapore. Pietra e acciaio vanno tolti o lasciati in basso.
+- Tempo: `(8,2 + 0,095 × peso) × (1 + (190 − T) × 0,009)` minuti, tra 10 e 26 (`−1` min per i potato roll ≤ 85 g schiacciati bassi da smash; `+2` min con due teglie insieme nel forno di casa ventilato, scambiandole a metà cottura). Esempi su una teglia: bun al latte 110 g a 190 °C → 19 minuti (120 g → 20), potato roll 95 g a 180 °C → 19 minuti (80 g smash → 16), brioche 100 g a 180 °C → 19 minuti, bun all'olio 100 g a 200 °C → 16 minuti, mini bun 50 g → 12–14 minuti. Le ricette danno 15–25 minuti a 175–200 °C per 70–120 g (e 12–15 minuti per i mini bun da 50 g). Controllo del colore proporzionale al tempo (8–12 minuti); nota per i potato roll cotti vicini stile Martin's (+2–3 minuti).
+- 9 panini per teglia (6 sopra i 130 g): in una teglia da circa 42 × 34 cm entrano 3 × 3 dischi da 8–9 cm a 4–5 cm di distanza. Dal 27 novembre 2026 anche lo smash ne ha 9 (prima 12, che con 6–7 cm di distanza non entravano). Una teglia per volta con 3 minuti tra le infornate (oppure due teglie insieme in ventilato a −20 °C): con più infornate il passaggio “Spennella e inforna” indica subito di spennellare solo la prima teglia e mettere le altre coperte in frigo, per toglierle e spennellarle 10 minuti prima della loro infornata. Il passaggio di cottura elenca gli orari di ogni infornata.
+- Per le uova si usano combinazioni pratiche di uova medie intere (55 g) e tuorli (20 g) senza dover pesare uova sbattute.
 - L'ora scelta è quella dei panini cotti e intiepiditi: 30 minuti su una griglia. Il passaggio finale spiega come tostare il lato tagliato in padella con il burro, che per lo smash burger è essenziale.
 
 ## Da fare

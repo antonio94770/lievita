@@ -168,8 +168,11 @@ test(`bun su più teglie: scelta insieme (ventilato) o una teglia per volta`, ()
   assert.equal(tog.pl.bk.batches, 1);
   assert.equal(tog.pl.bk.perTray, 9);
   assert.equal(tog.pl.bk.trays, 2);
+  assert.equal(tog.pl.bk.T1, 170);
+  assert.equal(tog.pl.bk.per, seq.pl.bk.per + 2);
   assert.equal(Math.round(seq.pl.phases.find(p => p[0] === `formatura`)[1] * 60), 20);
   assert.match(tog.pl.bk.pre, /ventilato/);
+  assert.match(tog.pl.bk.how, /170 °C ventilato/);
   assert.match(tog.steps.find(s => s.key === `formatura`).body, /Ne entrano 9 per teglia: prepara 2 teglie/);
   const rd = a.run(`readyList(R)`);
   const tr = rd.tools.find(t => t.id === `teglia`);

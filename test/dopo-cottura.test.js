@@ -184,3 +184,26 @@ test(`un consiglio per titolo; per il lievito conta la correzione più forte; un
   assert.equal(r.on, 1);
   assert.ok(r.notes);
 });
+
+test(`proofSignal: niente falsi positivi da 24h rise=uguale o preriscaldo meta=ok; usa maglia debole, prefermento e liquido bun`, () => {
+  const a = app();
+  setup(a, `contemporanea`, `h24`);
+  // 24 ore: "uguale" prima del frigo è normale, e prova del dito "pronto" non deve mai suggerire +20% lievito
+  assert.equal(fix(a, [`basso`], { rise: `uguale`, frigo: `poco`, proof: `pronto` }).ch.find(c => c.k === `yk`), undefined);
+  assert.equal(fix(a, [`basso`], { rise: `uguale` }).ch.find(c => c.k === `yk`), undefined);
+  // prova del dito "meta" al preriscaldo risultata "ok" non deve suggerire più lievito
+  assert.equal(fix(a, [`basso`], { proof: `meta`, proofV: `ok` }).ch.find(c => c.k === `yk`), undefined);
+  // due o più attese per impasto lento segnalano comunque "under"
+  assert.equal(fix(a, [`basso`], { proof: `pronto`, slowWaits: 2 }).ch.find(c => c.k === `yk`).to, 1.2);
+  // segnale "over" da frigo: il testo cita il frigo, non la prova del dito
+  const overFr = fix(a, [`basso`], { frigo: `ceduto` }).adv.find(x => x.t === `Meno lievito`);
+  assert.match(overFr.p, /In frigo/);
+  // maglia debole dai controlli compare nei consigli per strappi e pane piatto
+  assert.ok(fix(a, [`strappa`], { impasto: `strappa` }).adv.some(x => x.t === `Maglia glutinica più forte`));
+  setup(a, `pagnotta`, `giornata`, `state.oven='pentola';`);
+  assert.ok(fix(a, [`piatto`], { pieghe: `molle` }).adv.some(x => x.t === `Maglia glutinica più forte`));
+  // bun all'acqua: il consiglio su "si sono allargati" parla di acqua e non di latte
+  setup(a, `bun`, `giornata`, `state.over={liq:'acqua'};`);
+  const bunP = fix(a, [`piatti`], {}).adv.find(x => /meno acqua/i.test(x.t));
+  assert.ok(bunP && !/latte/i.test(bunP.p), JSON.stringify(bunP));
+});

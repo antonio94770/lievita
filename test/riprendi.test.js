@@ -271,3 +271,27 @@ test(`le scelte di ripresa non finiscono nelle ricette salvate`, () => {
   a.run(`restoreForm({prepMode:'started',startedPhase:'appretto',prepFrom:${now - 50 * H}})`);
   assert.equal(a.run(`state.prepMode`), `plan`);
 });
+
+test(`riprendi: teglia usa target 0,3 in puntata, appretto oltre limita il frigo a 2 h e niente doppio controllo frigo in cucina`, () => {
+  const a = app(), now = at(a, 14);
+  // teglia in puntata da 1,5 h con crescita "un quarto" (~0,25 su target 0,3): quasi pronta, non 2,5 h di attesa
+  resume(a, `teglia`, `puntata`, 1.5, `state.flour='forte'; state.oven='casa_teglia'; state.startedRise='quarto';`);
+  const Rteg = plan(a, now + 5.5 * H);
+  assert.equal(Rteg.pk, `mid`, Rteg.reason);
+  assert.ok(Rteg.pl.mid.rem <= .5, `teglia puntata rem ${Rteg.pl.mid.rem}`);
+
+  // appretto già andato oltre: finestra massima non supera poche ore (niente 24-40 h di frigo) e avviso esplicito anche con hold
+  resume(a, `contemporanea`, `appretto`, 4, `state.startedRise='oltre';`);
+  const m = mid(a);
+  assert.ok(m.range && (m.range.latest - now) / H <= 4, `latest ${(m.range.latest - now) / H} h`);
+  const Rover = plan(a, m.range.latest);
+  assert.equal(Rover.pk, `mid`, Rover.reason);
+  if (Rover.pl.mid.hold) assert.match(a.run(`midAdviceHtml(R.pl,R.steps,false)`), /già andato oltre/);
+
+  // in frigo con crescita già dichiarata e uscita entro 2 h: in modalità cucina non ripete il controllo frigo
+  resume(a, `contemporanea`, `frigo`, 18, `state.startedRise='molto';`);
+  const Rfr = plan(a, now + 4 * H);
+  assert.equal(Rfr.pk, `mid`, Rfr.reason);
+  a.run(`openCook();`);
+  assert.ok(!Object.values(a.run(`cook.gates`)).some(g => g.before && g.before.id === `frigo`), `nessun doppio controllo frigo`);
+});

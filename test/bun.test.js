@@ -650,3 +650,52 @@ test(`accorpamento smash -> potato_roll: 4 bun in catalogo e migrazione traspare
   assert.equal(a.run(`state.style`), `potato_roll`);
   assert.equal(a.run(`state.over.ball`), 80);
 });
+
+test(`cottura bun: tempi coerenti con temperatura del forno, peso, smash, due teglie e più infornate`, () => {
+  const a = app();
+  // a parità di peso (100 g), un forno più caldo cuoce prima: bun_olio (200 °C) < bun (190 °C) < brioche (180 °C)
+  const olio100 = bun(a, `bun_olio`, `state.over.ball=100; state.n=6;`);
+  const bun100 = bun(a, `bun`, `state.over.ball=100; state.n=6;`);
+  const brio100 = bun(a, `brioche`, `state.over.ball=100; state.n=6;`);
+  assert.equal(olio100.pl.bk.T1, 200);
+  assert.equal(bun100.pl.bk.T1, 190);
+  assert.equal(brio100.pl.bk.T1, 180);
+  assert.ok(olio100.pl.bk.per < bun100.pl.bk.per && bun100.pl.bk.per < brio100.pl.bk.per, `${olio100.pl.bk.per} < ${bun100.pl.bk.per} < ${brio100.pl.bk.per}`);
+  assert.equal(olio100.pl.bk.per, 16);
+  assert.equal(bun100.pl.bk.per, 18);
+  assert.equal(brio100.pl.bk.per, 19);
+  // pesi predefiniti, mini bun da 50 g e smash da 80 g
+  assert.equal(bun(a, `bun`, `state.n=6;`).pl.bk.per, 19);
+  assert.equal(bun(a, `potato_roll`, `state.n=6;`).pl.bk.per, 19);
+  assert.equal(bun(a, `potato_roll`, `state.over.ball=80; state.n=6;`).pl.bk.per, 16);
+  assert.equal(bun(a, `bun_olio`, `state.over.ball=50; state.n=6;`).pl.bk.per, 12);
+  // il passaggio Cuoci ricorda temperatura e modalità; per potato_roll menziona i fianchi vicini stile Martin's
+  assert.match(bun100.pl.bk.how, /190 °C statico/);
+  assert.match(bun(a, `potato_roll`, `state.n=6;`).pl.bk.how, /180 °C statico/);
+  assert.match(bun(a, `potato_roll`, `state.n=6;`).pl.bk.how, /stile Martin's/);
+  // con 0% zucchero, sola acqua e 0 uova non nomina lo zucchero tra le cause di doratura rapida
+  const plain = bun(a, `bun_olio`, `state.over={liq:'acqua',sugar:0}; state.n=6;`);
+  assert.doesNotMatch(plain.pl.bk.how, /zucchero/);
+  assert.match(plain.pl.bk.how, /Dopo 9 minuti controlla il colore/);
+  // con più infornate (12 panini, una teglia per volta) anche "Spennella e inforna" avvisa subito di mettere in frigo l'altra teglia
+  const multi = bun(a, `bun`, `state.n=12; state.bakeTogether=false;`);
+  assert.equal(multi.pl.bk.batches, 2);
+  assert.match(multi.steps.find(s => s.key === `incisione`).body, /solo la prima teglia.*in frigo/);
+  // due teglie insieme in forno di casa: ventilato a T-20 °C e +2 minuti rispetto a una teglia
+  const one = bun(a, `bun`, `state.n=6; state.oven='casa_teglia';`);
+  const tog = bun(a, `bun`, `state.n=12; state.oven='casa_teglia'; state.bakeTogether=true;`);
+  assert.equal(tog.pl.bk.T1, 170);
+  assert.equal(tog.pl.bk.fan, true);
+  assert.equal(tog.pl.bk.per, one.pl.bk.per + 2);
+  assert.match(tog.pl.bk.how, /170 °C ventilato/);
+  assert.match(tog.pl.bk.how, /scambiandole di ripiano dopo circa/);
+  // forno a legna con due teglie insieme: testo al plurale
+  const wood2 = bun(a, `bun`, `state.n=12; state.oven='legna';`);
+  assert.equal(wood2.pl.bk.together, true);
+  assert.match(wood2.pl.bk.how, /le due teglie/);
+  // explain cambio forno di casa per bun non promette 60 min di preriscaldo
+  bun(a, `bun`, `state.oven='casa_teglia';`);
+  const ex = a.run(`(()=>{ const keep=cfgNow(), P=params(state); return explain({k:'oven',v:'casa_pietra'},P,P,keep).t.join(' '); })()`);
+  assert.match(ex, /25 minuti/);
+  assert.doesNotMatch(ex, /60 minuti/);
+});

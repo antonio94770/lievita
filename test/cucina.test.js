@@ -133,7 +133,8 @@ test(`motore: le risposte diventano decisioni sensate`, () => {
   // prova del dito: lento, pronto prima, andato oltre
   const proof = (p, e, r) => a.run(`proofVerdict(${p},${e},${r})`);
   v = proof(.3, 3, 1); assert.equal(v.v, `slow`); assert.ok(v.wait >= .25 && v.wait <= 1.5);
-  assert.equal(proof(.65, 3, .5).v, `slow`);
+  assert.equal(proof(.65, 3, .25).v, `slow`);
+  assert.equal(proof(.65, 3, .5).v, `ok`);
   assert.ok(a.run(`timeToTarget(3,.65)`) < 3 * .35 / .65, `la crescita accelera: serve meno della stima lineare`);
   assert.ok(a.run(`riseSpeedAfterWait(2.5,3.5)`) > .85);
   assert.equal(proof(1, 3, .25).v, `ok`);
@@ -267,9 +268,12 @@ test(`prova del dito: lento sposta il forno, pronto prima frena in frigo, andato
   plan(a, `contemporanea`, `state.plan='giornata';`); open(a);
   const g = idx(a, `preriscaldo`), st = idx(a, `stesura`), d0 = dinner(a);
   assert.equal(a.run(`cook.gates[${g}].before.id`), `proof`);
-  // all'ora del forno ancora sodi: si aspetta prima di accenderlo
+  // all'ora del forno ancora piccoli e sodi: si aspetta prima di accenderlo (mentre "meta" è già in linea col preriscaldo)
   at(a, startOf(a, g));
   let rec = answer(a, g, `before`, `meta`);
+  assert.equal(rec.st, `ok`); assert.equal(dinner(a), d0);
+  open(a); at(a, startOf(a, g));
+  rec = answer(a, g, `before`, `fermo`);
   assert.equal(rec.st, `wait`); assert.ok(dinner(a) > d0);
   // pronti già all'ora del forno: si accende e intanto frigo, la cena resta
   open(a); at(a, startOf(a, g));
@@ -491,4 +495,287 @@ test(`pane formato che passa la notte in frigo: controllo a fine puntata e frigo
   assert.equal(answer(a, f, `before`, `quasi`).st, `ok`);
   assert.equal(dinner(a), d0);
   assert.ok(clean(screen(a, f)));
+});
+
+/* ---------- anticipi e ritardi avanzando nei passaggi ---------- */
+test(`partire prima del previsto (24 ore): avviso chiaro, il frigo assorbe e la cena resta ferma`, () => {
+  const a = app();
+  plan(a, `contemporanea`, `state.plan='h24';`); open(a);
+  const d0 = dinner(a), s0 = startOf(a, 0), fr = lastIdx(a, `frigo`);
+  const frDur0 = endOf(a, fr) - startOf(a, fr);
+  // 1 ora e mezza prima dell'inizio previsto
+  at(a, s0 - 90 * MIN);
+  const html = screen(a, 0);
+  assert.match(html, /Stai partendo prima del previsto/);
+  assert.match(html, /il frigo si allunga/);
+  assert.match(html, /Parti adesso e adatta il piano/);
+  assert.ok(clean(html));
+  // prima di confermare gli orari non sono ancora cambiati
+  assert.equal(startOf(a, 0), s0);
+  // clic su "Parti adesso e adatta il piano"
+  a.run(`document.querySelector('#ck-start-now').onclick()`);
+  assert.equal(startOf(a, 0), s0 - 90 * MIN, `il primo passaggio parte adesso`);
+  assert.equal(endOf(a, fr) - startOf(a, fr), frDur0 + 90 * MIN, `il frigo si allunga di 1h30`);
+  assert.equal(dinner(a), d0, `la cena resta alla stessa ora`);
+  assert.ok(Number.isFinite(a.run(`cook.started`)), `la preparazione risulta avviata`);
+  const after = screen(a, 0);
+  assert.doesNotMatch(after, /Stai partendo prima del previsto/);
+  assert.match(after, /<s>\d\d:\d\d<\/s>/, `la pillola mostra l'orario originale barrato`);
+  assert.match(after, /Assorbito nel frigo/, `riepilogo dell'anticipo assorbito nel frigo`);
+  assert.ok(clean(after));
+  assert.ok(a.run(`cook.steps.every((s,m)=>tlE(cookT(),m)>=tlS(cookT(),m)-1)`));
+});
+
+test(`partire molto prima (oltre il margine del frigo) o in giornata: la cena si anticipa`, () => {
+  const a = app();
+  // 24 ore, 6 ore in anticipo (oltre il +30% del frigo): il frigo arriva al massimo e il resto anticipa la cena
+  plan(a, `contemporanea`, `state.plan='h24';`); open(a);
+  const d0 = dinner(a), s0 = startOf(a, 0), fr = lastIdx(a, `frigo`);
+  const cap = a.run(`extendCap(cook.steps[${fr}])`);
+  at(a, s0 - 6 * H);
+  assert.match(screen(a, 0), /il frigo assorbe/);
+  a.run(`startStepNow(0)`);
+  assert.equal(startOf(a, 0), s0 - 6 * H);
+  assert.ok(Math.abs((d0 - dinner(a)) - (6 * H - cap)) < 1000, `la cena si anticipa della parte non assorbita`);
+
+  // in giornata (senza frigo): cliccando "Fatto, avanti" in anticipo chiede conferma e poi adatta tutto
+  plan(a, `contemporanea`, `state.plan='giornata';`); open(a);
+  const dg0 = dinner(a), sg0 = startOf(a, 0), eg0 = endOf(a, 0);
+  at(a, sg0 - H);
+  screen(a, 0);
+  a.run(`document.querySelector('#ck-next').onclick()`);
+  // senza conferma non avanza e non sposta gli orari
+  assert.equal(a.run(`cook.i`), 0);
+  assert.equal(dinner(a), dg0);
+  assert.match(a.element(`#modal`).innerHTML, /Stai partendo prima del previsto/);
+  assert.match(a.element(`#modal`).innerHTML, /tutti i passaggi si anticipano/);
+  // confermando avanza e anticipa il piano
+  a.run(`document.querySelector('#ck-early-ok').onclick()`);
+  assert.equal(a.run(`cook.i`), 1);
+  assert.equal(startOf(a, 1), sg0 - H, `il passaggio successivo parte adesso`);
+  assert.equal(dinner(a), dg0 - (eg0 - (sg0 - H)), `la cena si anticipa della stessa durata`);
+  assert.ok(a.run(`cook.steps.every((s,m)=>tlE(cookT(),m)>=tlS(cookT(),m)-1)`));
+});
+
+test(`avanzare nei passaggi in anticipo o in ritardo adatta gli orari senza toccare il condimento`, () => {
+  const a = app();
+  plan(a, `contemporanea`, `state.plan='giornata';`); open(a);
+  const d0 = dinner(a);
+  // 1) passaggio manuale iniziato in orario ma finito 7 min prima: adatta senza modale
+  at(a, startOf(a, 0));
+  a.run(`cook.arr[0]=Date.now();`);
+  at(a, endOf(a, 0) - 7 * MIN);
+  screen(a, 0);
+  a.run(`document.querySelector('#ck-next').onclick()`);
+  assert.equal(a.run(`cook.i`), 1, `nessun modale se iniziato in orario e finito un po' prima`);
+  assert.equal(startOf(a, 1), endOf(a, 0), `il passaggio successivo parte subito`);
+  assert.equal(dinner(a), d0 - 7 * MIN);
+
+  // 2) passaggio manuale iniziato 30 min tardi ma finito in 5 min (invece di 30): ritardo reale al commit
+  const s1 = startOf(a, 1), e1 = endOf(a, 1);
+  at(a, s1 + 30 * MIN);
+  a.run(`cook.arr[1]=Date.now();`);
+  at(a, e1 + 20 * MIN);
+  a.run(`cookNext()`);
+  assert.equal(a.run(`cook.i`), 2);
+  assert.equal(startOf(a, 2), e1 + 20 * MIN, `il ritardo passato al passaggio dopo è quello reale (+20 min, non +30)`);
+
+  // 3) attesa (frigo) finita 1 ora prima o 30 min dopo: adatta fuorifrigo e cena
+  plan(a, `contemporanea`, `state.plan='h24';`); open(a);
+  const fr = lastIdx(a, `frigo`), fu = fr + 1, df0 = dinner(a), frEnd0 = endOf(a, fr);
+  at(a, frEnd0 - H);
+  screen(a, fr);
+  a.run(`document.querySelector('#ck-next').onclick()`);
+  assert.equal(a.run(`cook.i`), fr, `su un'attesa in anticipo chiede conferma`);
+  a.run(`document.querySelector('#ck-early-ok').onclick()`);
+  assert.equal(a.run(`cook.i`), fu);
+  assert.equal(endOf(a, fr), frEnd0 - H, `la fine del frigo si aggiorna`);
+  assert.equal(startOf(a, fu), frEnd0 - H, `fuori dal frigo parte adesso`);
+  assert.equal(dinner(a), df0 - H, `la cena si anticipa di un'ora`);
+
+  // 4) appretto -> condimento e condimento finito prima non spostano il forno né la cena
+  plan(a, `contemporanea`, `state.plan='giornata';`); open(a);
+  const ap = lastIdx(a, `appretto`), co = idx(a, `condimento`), pre = idx(a, `preriscaldo`), dc0 = dinner(a), pre0 = startOf(a, pre);
+  assert.equal(co, ap + 1);
+  at(a, startOf(a, ap) + 15 * MIN);
+  screen(a, ap);
+  a.run(`document.querySelector('#ck-next').onclick()`);
+  assert.equal(a.run(`cook.i`), co, `passare da appretto a condimento non chiede conferma né sposta gli orari`);
+  assert.equal(startOf(a, pre), pre0);
+  assert.equal(dinner(a), dc0);
+  screen(a, co);
+  a.run(`document.querySelector('#ck-next').onclick()`);
+  assert.equal(a.run(`cook.i`), pre);
+  assert.equal(startOf(a, pre), pre0, `finire il condimento prima non anticipa il forno`);
+  assert.equal(dinner(a), dc0);
+});
+
+test(`impasto con controllo finale fatto in anticipo: adatta una volta sola prima della domanda`, () => {
+  const a = app();
+  plan(a, `contemporanea`, `state.plan='giornata'; state.over={hyd:62};`); open(a);
+  const imp = idx(a, `impasto`), pun = idx(a, `puntata`), d0 = dinner(a), impEnd = endOf(a, imp);
+  at(a, startOf(a, imp) - 45 * MIN);
+  screen(a, imp);
+  a.run(`document.querySelector('#ck-next').onclick()`);
+  assert.match(a.element(`#modal`).innerHTML, /Stai partendo prima del previsto/);
+  a.run(`document.querySelector('#ck-early-ok').onclick()`);
+  // ora siamo sul controllo after dell'impasto, con la puntata già spostata ad adesso
+  const punStart = startOf(a, pun), d1 = dinner(a);
+  assert.equal(punStart, a.run(`__t`));
+  assert.ok(d1 < d0);
+  // rispondiamo "velo" e andiamo avanti: non deve anticipare una seconda volta
+  answer(a, imp, `after`, `velo`);
+  screen(a, imp);
+  a.run(`document.querySelector('#ck-next').onclick()`);
+  assert.equal(a.run(`cook.i`), pun);
+  assert.equal(startOf(a, pun), punStart, `nessun doppio anticipo dopo il controllo`);
+  assert.equal(dinner(a), d1);
+});
+
+/* ---------- regressioni: audit controlli impasto e timeline ---------- */
+test(`preriscaldo: ogni combinazione stile/piano/forno ha almeno una risposta "ok" alla prova del dito`, () => {
+  const a = app();
+  for (const style of a.run(`Object.keys(STYLES)`)) for (const pk of [`giornata`, `h24`]) for (const oven of a.run(`Object.keys(OVENS)`)) {
+    const R = plan(a, style, `state.flour='forte'; state.plan='${pk}'; state.oven='${oven}';`);
+    if (R.none || a.run(`state.oven`) !== oven) continue;
+    open(a);
+    const pre = idx(a, `preriscaldo`), g = gates(a)[pre] && gates(a)[pre].before;
+    if (!g || g.id !== `proof`) continue;
+    const preT = startOf(a, pre), el = (preT - startOf(a, g.a)) / H, rem = (startOf(a, g.s) - preT) / H;
+    const vs = [`fermo`, `meta`, `pronto`, `oltre`].map(opt => a.run(`proofVerdict(PROOF_P['${opt}'],${el},${rem},${!!g.fromFridge}).v`));
+    assert.ok(vs.includes(`ok`), `${style}/${pk}/${oven} (el=${el.toFixed(2)}, rem=${rem.toFixed(2)}): ${vs.join(`,`)}`);
+  }
+});
+
+test(`dopo un'attesa, rispondere ok conserva lo slittamento reale e non riporta il passaggio nel passato`, () => {
+  const a = app();
+  // 1) proof: attesa di 1h30 su fermo, poi meta -> ok: preriscaldo resta a "adesso" e cena spostata di 1h30
+  plan(a, `contemporanea`, `state.plan='giornata';`); open(a);
+  const pre = idx(a, `preriscaldo`), d0 = dinner(a), pre0 = startOf(a, pre);
+  at(a, pre0);
+  let rec = answer(a, pre, `before`, `fermo`);
+  assert.equal(rec.st, `wait`);
+  const until = rec.until;
+  at(a, until);
+  rec = answer(a, pre, `before`, `meta`);
+  assert.equal(rec.st, `ok`);
+  assert.equal(startOf(a, pre), until, `preriscaldo agganciato ad adesso, non tornato a pre0`);
+  assert.equal(dinner(a) - d0, until - pre0, `cena spostata del ritardo reale dell'attesa`);
+  assert.ok(rec.res.changes.dinner && rec.res.changes.dinner[1] === dinner(a));
+
+  // 2) rise: attesa 1h su uguale, poi quarto -> ok: staglio a +1h e cena a +1h + allungamento appretto
+  open(a);
+  const st = idx(a, `staglio`), d1 = dinner(a), st0 = startOf(a, st);
+  at(a, st0);
+  rec = answer(a, st, `before`, `uguale`);
+  const u2 = rec.until;
+  at(a, u2);
+  rec = answer(a, st, `before`, `quarto`);
+  assert.equal(rec.st, `ok`);
+  assert.equal(startOf(a, st), u2);
+  assert.ok(dinner(a) - d1 > u2 - st0, `cena include sia l'ora attesa sia l'appretto più lungo`);
+});
+
+test(`puntata controllata in anticipo ("Controlla adesso"): non fa formare un pane ancora indietro`, () => {
+  const a = app();
+  plan(a, `pagnotta`, `state.plan='giornata'; state.oven='pentola';`); open(a);
+  const pun = idx(a, `puntata`), fmt = idx(a, `formatura`), d0 = dinner(a);
+  at(a, startOf(a, pun) + H);
+  const rec = answer(a, fmt, `before`, `quarto`);
+  assert.equal(rec.st, `wait`, `non deve procedere a formare 2 ore prima`);
+  assert.equal(dinner(a), d0, `controllo anticipato non deve spostare la cena`);
+});
+
+test(`tlResize e pieghe: nessun passaggio invertito col frigo e le pieghe in ritardo non spostano la cena`, () => {
+  const a = app();
+  for (const [room, oven] of [[24, `legna`], [24, `casa_acciaio`], [20, `legna`]]) {
+    plan(a, `contemporanea`, `state.plan='h24'; state.room=${room}; state.oven='${oven}';`); open(a);
+    const fu = lastIdx(a, `frigo`) + 1, ap = lastIdx(a, `appretto`);
+    at(a, startOf(a, fu));
+    answer(a, fu, `before`, `ceduto`);
+    const starts = a.run(`cook.steps.map((s,m)=>tlS(cookT(),m))`);
+    for (let m = 1; m < starts.length; m++) assert.ok(starts[m] >= starts[m - 1] - 1, `${room}C ${oven}: inversione al passo ${m}`);
+    assert.ok(endOf(a, ap) - startOf(a, ap) >= 1.5 * H - 1, `appretto post-frigo almeno 1,5 h`);
+  }
+  // pieghe finite 20 min tardi ma 85 min prima dello staglio: staglio e cena restano fermi
+  plan(a, `contemporanea`, `state.plan='giornata'; state.over={hyd:70};`); open(a);
+  const p3 = idx(a, `pieghe3`), d0 = dinner(a), p3e = endOf(a, p3);
+  at(a, p3e + 20 * MIN);
+  a.run(`cook.i=${p3}; cook.arr[${p3}]=${p3e + 15 * MIN}; cookNext();`);
+  assert.equal(dinner(a), d0, `ritardo nelle pieghe dentro la puntata non sposta la cena`);
+});
+
+test(`proof: nota frigo anche su riscaldamento, niente seconda prova su impasto freddo e mai stesura prima del forno caldo`, () => {
+  const a = app();
+  plan(a, `contemporanea`, `state.plan='giornata';`); open(a);
+  const pre = idx(a, `preriscaldo`), ris = idx(a, `riscaldamento`), st = idx(a, `stesura`);
+  at(a, startOf(a, pre));
+  const rec = answer(a, pre, `before`, `pronto`);
+  assert.equal(rec.res.chilled, true);
+  assert.match(a.run(`ckAdjHtml(${ris})`), /togli i panetti dal frigo/, `nota visibile durante il riscaldamento`);
+  assert.match(a.run(`ckAdjHtml(${st})`), /togli i panetti dal frigo/);
+  assert.equal(a.run(`ckPending(${st})`), null, `niente prova del dito su panetti appena tolti dal frigo`);
+
+  // stesura controllata 20 min prima mentre il forno si scalda: non anticipa stesura prima della fine di riscaldamento
+  open(a);
+  const st0 = startOf(a, st);
+  at(a, st0 - 20 * MIN);
+  answer(a, st, `before`, `oltre`);
+  assert.ok(startOf(a, st) >= endOf(a, ris) - 1, `stesura non parte prima che il forno sia caldo`);
+});
+
+test(`frigo: massa unica usa singolare, sopprime banner anticipo in conflitto e offre alternativa per anticipare`, () => {
+  const a = app();
+  plan(a, `bun`, `state.plan='h24';`); open(a);
+  const fu = lastIdx(a, `frigo`) + 1, d0 = dinner(a), t0 = startOf(a, fu);
+  a.run(`for(let m=0;m<${fu};m++) cook.done[m]=1;`);
+  at(a, t0);
+  assert.match(a.run(`CHECKS.frigo.title(ckCtx(${fu},'before'))`), /l'impasto/);
+  const rec = answer(a, fu, `before`, `ceduto`);
+  assert.equal(rec.res.holdFridge, true);
+  assert.ok(rec.res.alt, `offre alternativa per anticipare`);
+  const html = screen(a, fu);
+  assert.doesNotMatch(html, /Sei in anticipo rispetto al piano/, `nessun banner in conflitto con "Lascialo in frigo"`);
+  a.run(`ckAnswer(${fu},'before','ceduto',{alt:true},true)`);
+  assert.ok(dinner(a) < d0, `alternativa anticipa i panini`);
+});
+
+test(`impasto caldo, redo su appiccica con pieghe, bun latte, pref oltre e pagnotta chill gaveUp`, () => {
+  const a = app();
+  // 1) impasto a 28 C + strappa con impastatrice: si ferma e va in frigo, non consiglia di impastare ancora
+  plan(a, `contemporanea`, `state.plan='giornata'; state.over={hyd:62}; state.mixer=true;`); open(a);
+  let imp = idx(a, `impasto`);
+  at(a, endOf(a, imp));
+  let rec = answer(a, imp, `after`, `strappa`, `{t:28}`);
+  assert.equal(rec.st, `ok`);
+  assert.match(rec.res.head, /troppo caldo/);
+  assert.match(rec.res.html, /in frigo/);
+  assert.doesNotMatch(rec.res.html, /Impasta ancora/);
+
+  // 2) teglia con pieghe: cambiare risposta e ricliccare appiccica non consiglia mai farina
+  plan(a, `teglia`, `state.plan='h24';`); open(a);
+  imp = idx(a, `impasto`); at(a, endOf(a, imp));
+  assert.match(answer(a, imp, `after`, `appiccica`).res.head, /normale/);
+  assert.match(answer(a, imp, `after`, `appiccica`).res.head, /normale/);
+
+  // 3) bun al latte con temperatura alta: cita il latte, non l'acqua
+  plan(a, `bun`, `state.plan='giornata';`); open(a);
+  imp = idx(a, `impasto`); at(a, endOf(a, imp));
+  assert.match(answer(a, imp, `after`, `velo`, `{t:28}`).res.html, /usa il latte a circa/);
+
+  // 4) biga oltre controllata 40 min prima: anticipa pesata e lascia nota su impasto
+  plan(a, `contemporanea`, `state.flour='forte'; applyChange({k:'method',v:'biga'});`); a.run(`R=compute()`); open(a);
+  const pes = idx(a, `pesata`), impB = idx(a, `impasto`), pes0 = startOf(a, pes);
+  at(a, pes0 - 40 * MIN);
+  answer(a, pes, `before`, `oltre`);
+  assert.equal(startOf(a, pes), pes0 - 40 * MIN);
+  assert.match(a.run(`ckAdjHtml(${impB})`), /acqua del rimpasto/);
+
+  // 5) pagnotta con frigo breve: 3 attese + fermo non dice "infornare lo stesso"
+  plan(a, `pagnotta`, `state.plan='giornata'; state.oven='pentola';`); open(a);
+  const fb = idx(a, `infrigobreve`); at(a, startOf(a, fb));
+  for (let k = 0; k < 3; k++) answer(a, fb, `before`, `fermo`);
+  const g4 = answer(a, fb, `before`, `fermo`);
+  assert.doesNotMatch(g4.res.html, /oppure infornare lo stesso/);
+  assert.match(g4.res.html, /metterlo comunque in frigo/);
 });

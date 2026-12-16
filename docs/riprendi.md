@@ -20,9 +20,9 @@ Il piano si chiama `mid` (`PLANS.mid`) e lo costruisce `buildMidPlan`. Non sosti
 
 1. **Le fasi già fatte** hanno durate di riferimento (`midDur`), alla temperatura di casa. Servono solo alla tabella di marcia; nel piano si raccolgono nella riga “Già fatto”.
 2. **La fase in corso** dura quanto è già passato più quello che manca:
-   - **prima lievitazione:** si usa la crescita voluta, la stessa dei controlli in cucina (`MID_TARGET`). Con la crescita detta dall'utente si stima il tempo che manca (`timeToTarget`) e lo si fonde con quello previsto (`midRem`): con poco tempo passato la stima dalla crescita è incerta. “Più del doppio” vuol dire andato oltre: si va avanti subito.
+   - **prima lievitazione:** si usa la crescita voluta, la stessa dei controlli in cucina (`MID_TARGET`: 0,3 per tutta la pizza, teglia compresa, e 0,9 per pane e bun). Con la crescita detta dall'utente si stima il tempo che manca (`timeToTarget`, limitato verso l'alto) e lo si fonde con quello previsto (`midRem`): con poco tempo passato la stima dalla crescita è incerta. “Più del doppio” vuol dire andato oltre: si va avanti subito e il frigo di attesa resta limitato.
    - **frigo:** il frigo in corso è il cuscinetto. Dura quanto serve per arrivare all'ora scelta, fino al limite della farina (`ageMax`). La crescita in frigo (`fridgeVerdict`) accorcia o allunga la lievitazione fuori. Se è andato oltre, il frigo dura al massimo altre 2 ore.
-   - **ultima lievitazione:** si parte dalla prova del dito (`PROOF_P`): “l'impronta resta” vuol dire andato oltre, e si inforna appena il forno è caldo.
+   - **ultima lievitazione:** si parte dalla prova del dito (`PROOF_P`): “l'impronta resta” vuol dire andato oltre, si limita il frigo di attesa al massimo a 2 ore (avvisando esplicitamente) e si inforna appena il forno è caldo.
 3. **Per arrivare all'ora scelta** ci sono diversi modi (`cands`), e si sceglie il più semplice che ci sta:
    - senza frigo, allungando di poco l'ultima lievitazione (`slack`);
    - con il frigo:
@@ -52,7 +52,7 @@ Prima la pizza tonda andava in frigo solo in panetti. Ora, se l'utente dice che 
   - i passaggi già fatti in una riga.
   - **La fase in corso** ha in cima gli stessi consigli. Se è il frigo, il testo si sostituisce: diceva come metterlo in frigo, ed è già fatto.
   - **Il frigo aggiunto per aspettare** diventa un passaggio da fare: “Metti i panetti in frigo”, con l'ora in cui toglierli (`midSteps`).
-- **Modalità cucina:** come per “Ho appena impastato”, i passaggi prima di adesso risultano fatti e si riparte dalla fase in corso (`startedIndex`), senza la lista “Hai tutto?”. I controlli in cucina restano quelli di sempre.
+- **Modalità cucina:** come per “Ho appena impastato”, i passaggi prima di adesso risultano fatti e si riparte dalla fase in corso (`startedIndex`), senza la lista “Hai tutto?”. I controlli in cucina restano quelli di sempre, evitando di ripetere il controllo `frigo` se l'utente ha già indicato la crescita in frigo e mancano meno di 2 ore all'uscita.
 
 ## Limiti
 
