@@ -399,6 +399,13 @@ table.ing{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .step .body{font-size:.93rem}
 .step .body p{margin:6px 0}
 .step.past{opacity:.55}
+.step-d>summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:10px;align-items:flex-start;min-height:28px}
+.step-d>summary::-webkit-details-marker{display:none}
+.step-d>summary:after{content:'';flex:none;width:9px;height:9px;margin:5px 4px 0;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.step-d[open]>summary:after{transform:rotate(-135deg);margin-top:10px}
+.tl-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.ready:not([open]) summary h3:after{content:'';flex:none;display:inline-block;width:9px;height:9px;margin-left:10px;border:solid var(--muted);border-width:0 2px 2px 0;transform:translateY(-3px) rotate(45deg)}
+.ready[open] summary .why{display:none}
 .note{background:var(--warn-soft);border-radius:8px;padding:8px 10px;font-size:.9rem;margin-top:8px;white-space:pre-wrap}
 .note b{display:block;font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--warn)}
 .note-edit textarea,.dlg textarea,.dlg input[type=text]{width:100%;min-height:72px;border:1.5px solid var(--line);border-radius:8px;padding:8px;background:var(--surface-2)}
@@ -465,6 +472,12 @@ table.chg{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numer
 .timer.done{border-color:var(--ember);background:var(--ember-soft)}
 .ck-nav{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
 #cook :is(.timer,.ck-nav) .btn{min-height:48px;border-radius:13px;font-size:1rem;padding:10px 16px}
+.ck-tr{display:flex;gap:8px;align-items:center}
+.ck-bell{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}
+.ck-bell svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ck-bell.on{color:var(--accent);border-color:var(--accent)}
+.toast{position:fixed;z-index:90;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));max-width:480px;margin:auto;display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow)}
+.toast .btn{flex:none}
 .ck-nav .btn{flex:1;justify-content:center}
 .ck-nav #ck-next{flex:2}
 .timer #t-start,.timer #t-pause{min-width:32%}
@@ -985,6 +998,7 @@ table.chg{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numer
   .styles.pane .od{display:none}
   .when-card{gap:10px;padding:14px}
   .opts.two.cat-pick{margin-bottom:12px}
+  #go-cook2{display:none}
   .pnav{margin-inline:-14px;padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
   .pnav-in{gap:6px;flex-wrap:wrap}
   .pnav .btn{font-size:.92rem;padding:12px}
@@ -1699,6 +1713,12 @@ function yeastPct(heq){ return clamp(yeastPctRaw(heq),0.02,3); }
 /* notte: tra le 23 e le 7 l'app non mette lavorazioni, a meno che l'utente dica che per lui va bene (state.nightOk) */
 function nightAt(t){ if(state.nightOk) return false; const h=new Date(t).getHours(); return h>=23||h<7; }
 function firstNight(a,b){ for(let t=a;t<=b;t+=15*MIN){ if(nightAt(t)) return t; } return b>=a&&nightAt(b)?b:null; }
+/* ore di notte (23–7) comprese tra a e b */
+function nightHours(a,b){ let n=0; for(let t=a;t<b;t+=15*MIN) if(nightAt(t)) n+=.25; return n; }
+/* Partendo adesso (senza che l'utente l'abbia chiesto) la giornata coprirebbe quasi tutta la notte: sveglie alle 2 e alle 4
+   per pieghe e formatura. Oltre 4 ore di notte il percorso non si propone; una cena tarda o un inizio all'alba restano possibili. */
+const NIGHT_MAX=4;
+function allNight(start,end){ return nightHours(start,end)>NIGHT_MAX?`Partendo adesso dovresti lavorare di notte, fino alle ${hm(end)}. Scegli un orario più tardi, oppure spunta “Posso fare passaggi anche di notte” se per te va bene.`:null; }
 function at(t,hour,addDays){ const d=new Date(t); d.setDate(d.getDate()+(addDays||0)); d.setHours(hour,0,0,0); return d.getTime(); }
 
 const DAYS=[`domenica`,`lunedì`,`martedì`,`mercoledì`,`giovedì`,`venerdì`,`sabato`];
@@ -2175,9 +2195,12 @@ function readyOptions(cfg,start,realNow){
   }
   return out.sort((a,b)=>a.t-b.t);
 }
+/* t cade nel giorno in cui si mangia, dopo le 5, prima che l'utente sia libero (dopo mezzanotte è ancora la sera prima) */
+function busyMorning(t,resume){ return resume!=null&&t<resume&&t>=at(resume,5); }
 /* Se i passaggi prima del frigo (pre ore da mix) cadono tra le 23 e le 7, sposta l'inizio prima o dopo,
    accorciando o allungando il frigo (65–135% di quello previsto, almeno 8 ore). */
-function avoidNight(mix,pre,Fh,now,lead=0){
+function avoidNight(mix,pre,Fh,now,lead=0,resume=null){
+  // resume: il giorno in cui si mangia l'utente è libero solo da quell'ora, quindi non si sposta l'inizio alla mattina
   // lead: ore di preparazione prima di impastare (il tangzhong), anche queste non vanno fatte di notte
   const start=mix-lead*H;
   const fn=firstNight(start,mix+pre*H);
@@ -2191,7 +2214,7 @@ function avoidNight(mix,pre,Fh,now,lead=0){
   const okF=f=>f>=Math.max(8,Fh*0.65)&&f<=Fh*1.35;
   const opts=[];
   if(okF(Fh+dEarlier/H)&&start-dEarlier>=now) opts.push(-dEarlier);
-  if(okF(Fh-dLater/H)) opts.push(dLater);
+  if(okF(Fh-dLater/H)&&!busyMorning(start+dLater,resume)) opts.push(dLater);
   if(!opts.length) return {mix,Fh,shiftNote:null};
   const d=opts.sort((a,b)=>Math.abs(a)-Math.abs(b))[0];
   return {mix:mix+d,Fh:Fh-d/H,shiftNote:`Ho spostato l'inizio a ${when(start+d)} per non farti impastare di notte: il frigo dura ${fmtDur(Fh-d/H)} invece di ${fmtDur(Fh)}.`};
@@ -2335,9 +2358,9 @@ function warmMin(room,bk,S,P){
    di puntata breve + appretto), formatura la sera, frigo SHAPED_H ore (65–135%, almeno 8), poi in forno freddo.
    Il lievito segue dalle ore equivalenti. Calcolato, da provare in cucina (docs/pane.md). */
 const SHAPED_H=14;
-function shapedNight(stesStart,room,fr,M,pieghe,now,lead,fromMode,anchor=null,noYeast=false,sh=.25){
+function shapedNight(stesStart,room,fr,M,pieghe,now,lead,fromMode,anchor=null,noYeast=false,sh=.25,resume=null){
   const B=clamp(q(3/fT(room)),2,4.5), pre=M+B+sh, mix0=stesStart-(pre+SHAPED_H)*H;
-  let {mix,Fh,shiftNote}=anchor!=null?{mix:mix0,Fh:SHAPED_H,shiftNote:null}:avoidNight(mix0,pre,SHAPED_H,now,lead), lsFlag=false;
+  let {mix,Fh,shiftNote}=anchor!=null?{mix:mix0,Fh:SHAPED_H,shiftNote:null}:avoidNight(mix0,pre,SHAPED_H,now,lead,resume), lsFlag=false;
   if(anchor!=null){
     const ls=lateStart(mix0,pre,SHAPED_H,SHAPED_H,now,lead,fromMode,{anchor,floor:8,noYeast});
     if(!ls) return {ok:false};
@@ -2411,6 +2434,7 @@ function buildBreadPlan(pk,P,cfg,now,realNow){
       const G2=(stesStart-morning)/H-lead;
       if(G2>=3) G=Math.min(G2,bun?4:8);
       else if(start>gNow&&!(fromMode&&nightAt(gNow)&&nightAt(start))) return {ok:false,pk,reason:`In giornata ${nightAt(start)?`dovresti iniziare di notte, ${when(start)}`:`alcuni passaggi cadrebbero di notte (dalle ${hm(fn)})`}${stesStart>=morning?`: dalle 7:30 non c'è tempo per farlo lievitare almeno 3 ore`:``}. Scegli la notte in frigo oppure un altro orario.`};
+      else if(!fromMode){ const an=allNight(start,cottStart); if(an) return {ok:false,pk,short:true,night:true,reason:an}; }
     }
     if(anchor==null) G=Math.floor(G*4)/4;
     // il frigo breve solo se a temperatura di casa restano almeno 3 ore
@@ -2479,7 +2503,7 @@ function buildBreadPlan(pk,P,cfg,now,realNow){
         if(ls){ ({mix,Fh,shiftNote}=ls); lsFlag=true; }
         else fail=startedFridge(anchor,(stesStart-24*H+Fh0*H-anchor)/H,Fh0,bun?`i panini`:`il pane`,true);
       } else {
-        ({mix,Fh,shiftNote}=avoidNight(stesStart-24*H,pre,Fh,now,lead));
+        ({mix,Fh,shiftNote}=avoidNight(stesStart-24*H,pre,Fh,now,lead,dayResume));
         if(bulkStart(mix)<now){
           const ls=lateStart(stesStart-24*H,pre,Fh0,Fh0,now,lead,fromMode,lo);
           if(ls){ ({mix,Fh,shiftNote}=ls); lsFlag=!!ls.lateStart; B=ls.pre-M; }
@@ -2494,7 +2518,7 @@ function buildBreadPlan(pk,P,cfg,now,realNow){
     // si forma la sera e passa la notte in frigo già formato, poi va in forno freddo (vedi shapedNight)
     const shapeAt=stesStart-(ch+A+sh)*H;
     if(chill&&(fail||nightAt(shapeAt))){
-      const sni=shapedNight(stesStart,room,fr,M,pieghe,now,lead,fromMode,anchor,startedYeastG(cfg)!=null,sh);
+      const sni=shapedNight(stesStart,room,fr,M,pieghe,now,lead,fromMode,anchor,startedYeastG(cfg)!=null,sh,dayResume);
       if(sni.ok){ ({phases,shiftNote}=sni); A=0; isShapedNight=true; lsFlag=!!sni.lateStart; }
       else if(fail) return {ok:false,pk,reason:sni.reason||fail};
     } else if(fail) return {ok:false,pk,reason:fail};
@@ -2509,6 +2533,7 @@ function buildBreadPlan(pk,P,cfg,now,realNow){
   if(ys.note){ shiftNote=shiftNote?shiftNote+` `+ys.note:ys.note; if(ys.yp!=null&&!isShapedNight) A=(phases.find(p=>p[0]===`appretto`)||[0,A])[1]; }
   const total=phases.reduce((s,p)=>s+p[1],0);
   const mixStart=stesStart-total*H;
+  if(anchor==null&&busyMorning(mixStart-lead*H,dayResume)) return {ok:false,pk,reason:`Per avere ${bun?`i panini pronti`:`il pane pronto`} ${when(tFirst)} dovresti iniziare alle ${hm(mixStart-lead*H)} dello stesso giorno, prima di quando sei disponibile (${hm(dayResume)}). Comincia la sera prima, scegli un giorno più avanti oppure anticipa quando sei disponibile.`};
   // l'impasto va in frigo in un'unica massa: si raffredda lentamente come quello della teglia
   const heq=heqOf(phases,room,true)*(P.F.ferm||1);
   const fridgeH=(phases.find(p=>p[0]===`frigo`||(p[0]===`frigobreve`&&p[1]>8))||[0,0])[1];
@@ -2578,6 +2603,7 @@ function buildPlan(pk,P,cfg,now){
       const G2=(stesStart-morning)/H-W;
       if(G2>=3) G=Math.min(G2,8);
       else if(start>gNow&&!(fromMode&&nightAt(gNow)&&nightAt(start))) return {ok:false,pk,reason:`In giornata ${nightAt(start)?`dovresti iniziare di notte, ${when(start)}`:`alcuni passaggi cadrebbero di notte (dalle ${hm(fn)})`}${stesStart>=morning?`: dalle 7:30 non c'è tempo per farlo lievitare almeno 3 ore`:``}. Scegli una lievitazione più lunga oppure un altro orario.`};
+      else if(!fromMode){ const an=allNight(start,cottStart); if(an) return {ok:false,pk,short:true,night:true,reason:an}; }
     }
     if(anchor==null) G=Math.floor(G*4)/4;
     const B=clamp(q(G*0.3),1,2.5);
@@ -2615,7 +2641,7 @@ function buildPlan(pk,P,cfg,now){
       if(!ls) return {ok:false,pk,reason:startedFridge(anchor,(stesStart-tot*H+Fh0*H-anchor)/H,Fh0,`la prima pizza pronta`,false)};
       ({mix,Fh,shiftNote}=ls); lsFlag=true;
     } else {
-      ({mix,Fh,shiftNote}=avoidNight(stesStart-tot*H,pre,Fh,now,W));
+      ({mix,Fh,shiftNote}=avoidNight(stesStart-tot*H,pre,Fh,now,W,dayResume));
       if(mix-W*H<now){
         const ls=lateStart(stesStart-tot*H,pre,Fh0,Fh0,now,W,fromMode,lo);
         if(!ls) return {ok:false,pk,reason:`Dovresti iniziare ${when(mix-W*H)}, ${beforeLbl}, e ${startLbl} il frigo sarebbe troppo corto o le pieghe finirebbero dopo mezzanotte. Scegli un orario più tardi o una lievitazione più corta.`};
@@ -3367,7 +3393,27 @@ function applyFix(over,notes,changes){
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?``:s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const STORE=`lievita.v1`;
-let mem={recipes:[],last:null}, canStore=true;
+let mem={recipes:[],last:null}, canStore=true, badStore=false;
+/* Una ricetta incompleta (file importato tagliato o scritto a mano) bloccava per sempre “Le mie ricette”: qui si rimette in forma.
+   Senza versioni leggibili si scarta (null). strict: all'importazione anche stile, farina e forno devono esistere. */
+function cleanRecipe(r,strict){
+  if(!r||typeof r!==`object`||!Array.isArray(r.versions)) return null;
+  const obj=x=>x&&typeof x===`object`&&!Array.isArray(x)?x:{};
+  const versions=r.versions.filter(v=>v&&v.cfg&&typeof v.cfg===`object`&&typeof v.cfg.style===`string`).map(v=>{
+    migrateCfg(v.cfg,true); const c=v.cfg;
+    if(strict&&STYLES[c.style]){
+      if(c.flour!==`mix`&&!FLOURS[c.flour]) c.flour=styleFlour(STYLES[c.style]);
+      if(!OVENS[c.oven]) c.oven=`casa_teglia`;
+      if(c.plan&&!PLANS[c.plan]) c.plan=null;
+      if(c.yeast!==`secco`) c.yeast=`fresco`;
+      c.over=obj(c.over); c.notes=obj(c.notes);
+    }
+    const bakes=(Array.isArray(v.bakes)?v.bakes:[]).filter(b=>b&&typeof b===`object`).map(b=>({...b,rating:clamp(Math.round(Number(b.rating))||0,0,5),faults:Array.isArray(b.faults)?b.faults:undefined}));
+    return {...v,date:Number(v.date)||Date.now(),diff:Array.isArray(v.diff)?v.diff:[],bakes};
+  }).filter(v=>!strict||STYLES[v.cfg.style]);
+  if(!versions.length) return null;
+  return {...r,id:/^[\w-]{1,64}$/.test(String(r.id))?String(r.id):uid(),name:String(r.name||`Ricetta`),versions};
+}
 /* Migrazione stili accorpati (es. vecchio smash -> potato_roll, conservando gli 80 g nelle ricette/preparazioni salvate). */
 function migrateCfg(c,keepBall=true){
   if(!c||c.style!==`smash`) return c;
@@ -3376,10 +3422,13 @@ function migrateCfg(c,keepBall=true){
   return c;
 }
 function load(){
-  try{ localStorage.setItem(STORE+`.t`,`1`); localStorage.removeItem(STORE+`.t`); const r=localStorage.getItem(STORE); if(r) mem=JSON.parse(r); }catch(e){ canStore=false; }
+  try{ localStorage.setItem(STORE+`.t`,`1`); localStorage.removeItem(STORE+`.t`); }catch(e){ canStore=false; }
+  let raw=null; try{ raw=localStorage.getItem(STORE); }catch(e){}
+  // dati illeggibili: se ne tiene una copia prima che il primo salvataggio li sovrascriva
+  if(raw) try{ mem=JSON.parse(raw); }catch(e){ badStore=true; try{ localStorage.setItem(STORE+`.rotto`,raw); }catch(_){} }
   if(!mem||!Array.isArray(mem.recipes)) mem={recipes:[],last:null};
+  mem.recipes=mem.recipes.map(r=>cleanRecipe(r)).filter(Boolean);
   if(mem.last) migrateCfg(mem.last,false);
-  for(const r of mem.recipes) if(Array.isArray(r.versions)) for(const v of r.versions) migrateCfg(v.cfg,true);
 }
 function persist(){ try{ localStorage.setItem(STORE,JSON.stringify(mem)); }catch(e){ canStore=false; $(`#storage-note`).hidden=false; } }
 const uid=()=>`r`+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -3431,8 +3480,16 @@ function planNow(){ const s=activeCook(); return s?s.t0:Date.now(); }
 function resumeCook(){
   const s=savedCook(); if(!cookBusy(s)) return false;
   Object.assign(state,clone(s.cfg),{dinner:new Date(s.cfg.dinner)});
+  // note e ricetta collegata: senza, dopo un ricaricamento sparivano dai passaggi e il voto non trovava la sua versione
+  if(s.notes&&typeof s.notes===`object`) state.notes=clone(s.notes);
+  const lr=s.link&&mem.recipes.find(x=>x.id===s.link.id); if(lr&&lr.versions[s.link.v]) state.link=clone(s.link);
   ui.page=LAST; ui.reached=LAST; ui.reviewed=true;
   return true;
+}
+/* note o ricetta cambiate durante la preparazione: si aggiorna quella salvata */
+function syncRun(){
+  const s=savedCook(); if(!cookBusy(s)||!sameCookCfg(s)) return;
+  s.notes=state.notes; s.link=state.link; try{ localStorage.setItem(COOK_STORE,JSON.stringify(s)); }catch(e){}
 }
 
 function toLocalInput(d){ return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; }
@@ -4227,7 +4284,7 @@ function breadSecretsHtml(S){
       `<b>Sa di lievito o di alcol:</b> troppo lievito o lievitazione troppo lunga al caldo. Una notte in frigo con meno lievito dà un pane più profumato.`,
       `<b>Un grande buco sotto la crosta:</b> lievitazione troppo corta o aria intrappolata nella formatura. Sgonfia appena l'impasto prima di formarlo.`]]
   ];
-  return `<div class="panel secrets"><h3>Segreti e accorgimenti</h3>${G.map(([t,l],i)=>`<details ${i===3?`open`:``}><summary>${t}</summary><ul>${l.map(x=>`<li>${x}</li>`).join(``)}</ul></details>`).join(``)}</div>`;
+  return `<div class="panel secrets"><h3>Segreti e accorgimenti</h3>${G.map(([t,l],i)=>`<details ${panelAttr(`secret.`+state.style+i,i===3)}><summary>${t}</summary><ul>${l.map(x=>`<li>${x}</li>`).join(``)}</ul></details>`).join(``)}</div>`;
 }
 
 /* ---------- bun: differenze, segreti e tangzhong (testi del team, vedi docs/bun.md) ---------- */
@@ -4299,7 +4356,7 @@ function bunSecretsHtml(S,P){
       `<b>Sanno di lievito:</b> con tanto lievito e poco tempo succede. Una notte in frigo ne usa molto meno.`,
       `<b>Crosta che si crepa:</b> superficie seccata durante l'appretto: copri meglio.`]]
   ];
-  return `<div class="panel secrets"><h3>Segreti e accorgimenti</h3>${P.tz?`<details><summary>Il tangzhong (water roux) in questa ricetta</summary>${tzExplainHtml()}</details>`:``}${G.map(([t,l],i)=>`<details ${i===3?`open`:``}><summary>${t}</summary><ul>${l.map(x=>`<li>${x}</li>`).join(``)}</ul></details>`).join(``)}</div>`;
+  return `<div class="panel secrets"><h3>Segreti e accorgimenti</h3>${P.tz?`<details><summary>Il tangzhong (water roux) in questa ricetta</summary>${tzExplainHtml()}</details>`:``}${G.map(([t,l],i)=>`<details ${panelAttr(`secret.`+state.style+i,i===3)}><summary>${t}</summary><ul>${l.map(x=>`<li>${x}</li>`).join(``)}</ul></details>`).join(``)}</div>`;
 }
 
 /* ---------- procedura, piano e conferme ---------- */
@@ -4894,6 +4951,11 @@ function outlook(){
 }
 /* nel piano: le animazioni restano chiuse finché non le apri; l'apertura resta anche quando la pagina si ridisegna */
 const howOpen=new Set();
+/* pannelli del piano aperti o chiusi dall'utente: la pagina si ridisegna ogni minuto e deve ritrovarli così */
+const panelOpen=new Map();
+function panelAttr(id,def){ return `data-panel-id="${id}"${(panelOpen.has(id)?panelOpen.get(id):def)?` open`:``}`; }
+document.addEventListener(`toggle`,e=>{ const d=e.target; if(d.matches&&d.matches(`[data-panel-id]`)&&d.isConnected) panelOpen.set(d.dataset.panelId,d.open); },true);
+const wideScreen=()=>typeof matchMedia!==`function`||matchMedia(`(min-width:960px)`).matches;
 function howDetails(key){ const s=howHtml(key); return s?`<details class="how-d" data-how="${key}" ${howOpen.has(key)?`open`:``}><summary>Guarda come si fa</summary>${howOpen.has(key)?s:``}</details>`:``; }
 document.addEventListener(`toggle`,e=>{ const d=e.target; if(!d.matches||!d.matches(`.how-d`)) return; const k=d.dataset.how; if(d.open){ howOpen.add(k); if(!d.querySelector(`.how`)) d.insertAdjacentHTML(`beforeend`,howHtml(k)); } else { howOpen.delete(k); const w=d.querySelector(`.how-vw`); if(w&&w.querySelector(`.how-player`)&&HOW_VID[w.dataset.vidWrap]) w.innerHTML=howVidBtnHtml(HOW_VID[w.dataset.vidWrap],w.dataset.vidWrap); } },true);
 function outlookHtml(){ const ses=isBun()?params(state).sesame:null; return `<div class="how-out"><div class="art-o">${ART.style(state.style,state.oven,ses)}</div><p><b>Come deve venire</b>${outlook()}</p></div>`; }
@@ -4991,7 +5053,8 @@ function timeBlock(mode){
   if(pl.ok) return null;
   const others=(isBread()?[`h24`]:[`h24`,`h48`,`h72`]).map(k=>buildPlan(k,P,cfg,now));
   if(others.some(x=>x.ok)) return null;
-  if(!pl.short) return null;
+  // anche “cadrebbe di notte” si risolve qui, con un'altra ora. Non con i bun e il frigo tiepido o con biga e poolish: lì si cambia altrove
+  if(!pl.short&&!(/di notte/.test(pl.reason)&&!(isBun()&&state.fridge>5)&&(state.method||`diretto`)===`diretto`)) return null;
   return (dinnerDayStart(cfg,now)&&others[0]&&others[0].reason)||pl.reason;
 }
 function dinnerToday(){ return new Date(state.dinner).toDateString()===new Date(Date.now()).toDateString(); }
@@ -5206,7 +5269,7 @@ function warnHtml(){
   const fix=org!==`dinner`?`Scegli uno degli orari possibili qui sotto, in “Quando può essere pronto?”.`
     :soon?`Sposta più avanti ${w.hour}, oppure tocca una delle ore possibili qui sotto.`
     :`Sposta più avanti ${w.hour} oppure <button type="button" class="linkbtn" data-org="start">guarda quando ${w.can}</button>.`;
-  return `<div class="card warn-time" role="alert"><p><b>${esc(block)}</b></p><p class="hint">Più lievito non basta a recuperare il tempo: sotto le 3 ore a temperatura di casa l’impasto non matura, sa di lievito e ${bun?`i panini restano pesanti.`:bread?`il pane resta pesante.`:`si stende male.`} ${warmShown(block)&&!state.warm?`Se hai un posto caldo per la prima lievitazione, spunta qui sotto “Se il tempo è poco, posso far lievitare al caldo”. `:``}${fix}</p>${soon?`<div class="wsub">${soonHtml()}</div>`:``}</div>`;
+  return `<div class="card warn-time" role="alert"><p><b>${esc(block)}</b></p><p class="hint">${/di notte/.test(block)?``:`Più lievito non basta a recuperare il tempo: sotto le 3 ore a temperatura di casa l’impasto non matura, sa di lievito e ${bun?`i panini restano pesanti.`:bread?`il pane resta pesante.`:`si stende male.`} `}${warmShown(block)&&!state.warm?`Se hai un posto caldo per la prima lievitazione, spunta qui sotto “Se il tempo è poco, posso far lievitare al caldo”. `:``}${fix}</p>${soon?`<div class="wsub">${soonHtml()}</div>`:``}</div>`;
 }
 /* il posto caldo serve solo al pane quando il tempo è poco: la spunta compare solo allora (o se è già attiva) */
 function warmShown(block){ return isBread()&&!isBun()&&state.room<WARM_T-1&&(state.warm||!!block); }
@@ -5839,7 +5902,7 @@ function cookBtnLabel(){ const r=cookRun(); return r?(r.here?`Riprendi la modali
 function runBanner(){
   const r=cookRun(); if(!r) return ``;
   return r.here
-    ? `<div class="run-banner"><span><b>Preparazione in corso</b> · ${esc(cookRunLabel(r.s))}</span><button type="button" class="linkbtn" id="run-end">Interrompi</button></div>`
+    ? `<div class="run-banner"><span>${r.s.fixed&&!(r.s.done||[]).some(Boolean)?`<b>Piano fissato con i promemoria</b> · dosi e orari non cambiano più`:`<b>Preparazione in corso</b> · ${esc(cookRunLabel(r.s))}`}</span><button type="button" class="linkbtn" id="run-end">Interrompi</button></div>`
     : `<div class="run-banner warn"><span><b>Hai una preparazione in corso</b> · ${esc(cookRunLabel(r.s))}, con impostazioni diverse da questo piano.</span><span class="run-acts"><button type="button" class="btn small primary" id="run-resume">Riprendila</button><button type="button" class="linkbtn" id="run-end">Interrompi</button></span></div>`;
 }
 function renderLive(){
@@ -5920,6 +5983,7 @@ function renderOut(){
   }
   const mid=pl.mid, midInfo=mid?midPhaseInfo(mid.phase):null;
   let lastDay=null, tl=``;
+  const curStep=steps.find(s=>!(s.past&&mid)&&s.end>=now), stepId=s=>`${state.style}.${s.key}`;
   const done=mid?steps.filter(s=>s.past):[];
   if(done.length) tl+=`<li class="step past done-sum"><div class="time">✓</div><div><h4>Già fatto</h4><p class="why" style="margin:0">${esc(done.map(s=>s.title).join(` · `))}</p></div></li>`;
   for(const s of steps){
@@ -5931,7 +5995,7 @@ function renderOut(){
     if(state.editing===s.key) noteHtml=`<div class="note-edit"><label class="sub" for="note-${s.key}">La tua nota per questo passaggio</label><textarea id="note-${s.key}" placeholder="Es. qui stai attento: con la mia farina serve qualche minuto in più">${esc(note||``)}</textarea><div class="step-actions"><button type="button" class="btn small primary" data-note-save="${s.key}">Salva nota</button><button type="button" class="btn small ghost" data-note-cancel>Annulla</button>${note?`<button type="button" class="btn small ghost danger" data-note-del="${s.key}">Elimina</button>`:``}</div></div>`;
     else if(note) noteHtml=`<div class="note"><b>La tua nota</b>${esc(note)}</div>`;
     const dur=(s.end-s.start)/H;
-    tl+=`<li class="step ${s.end<now?`past`:``}"><div class="time">${hm(s.start)}</div><div><h4>${s.title}<span class="badge ${s.hands?``:`wait`}">${s.hands?`da fare`:`attesa`} · ${fmtDur(dur)}</span></h4><div class="body">${s.body}</div>${howDetails(s.key)}${noteHtml}${state.editing===s.key?``:`<div class="step-actions"><button type="button" class="linkbtn" data-note="${s.key}">${note?`Modifica nota`:`+ Aggiungi una nota`}</button></div>`}</div></li>`;
+    tl+=`<li class="step ${s.end<now?`past`:``}"><div class="time">${hm(s.start)}</div><div><details class="step-d" ${panelAttr(stepId(s),s===curStep)}><summary><h4>${s.title}<span class="badge ${s.hands?``:`wait`}">${s.hands?`da fare`:`attesa`} · ${fmtDur(dur)}</span></h4></summary><div class="body">${s.body}</div>${howDetails(s.key)}${state.editing===s.key?``:`<div class="step-actions"><button type="button" class="linkbtn" data-note="${s.key}">${note?`Modifica nota`:`+ Aggiungi una nota`}</button></div>`}</details>${noteHtml}</div></li>`;
   }
   const qty=bread?`${I.n} ${breadUnit(S,I.n)} da ${g(I.piece)}${I.tz?`, con tangzhong`:``}`:teglia?`${I.n} ${I.n>1?`teglie`:`teglia`} ${state.tw}×${state.th} cm`:`${I.n} ${I.n>1?`pizze`:`pizza`} da ${g(I.piece)}`;
   const choice=(lbl,val,p,panel)=>`<li><span>${lbl}</span><b>${val} <button type="button" class="linkbtn" data-page="${p}"${panel?` data-panel="${panel}"`:``}>cambia</button></b></li>`;
@@ -5953,21 +6017,21 @@ function renderOut(){
       <div class="actions">
         <button type="button" class="btn primary" id="go-cook2">${cookBtnLabel()}</button>
         <button type="button" class="btn" id="go-save">${state.link?`Salva una nuova versione`:`Salva come mia ricetta`}</button>
-        <button type="button" class="btn" id="go-cal">Aggiungi al calendario</button>
+        <button type="button" class="btn" id="go-cal">Promemoria</button>
       </div>
       ${mid?`<details class="panel"><summary><h3>Dosi di riferimento <small>già nell’impasto</small></h3></summary><p class="why" style="margin-top:0">Gli ingredienti sono già nel tuo impasto: queste sono le dosi che l’app avrebbe usato, utili per confrontarle con le tue o per la prossima volta.</p>`:`<div class="panel"><h3>Ingredienti</h3>`}
         <table class="ing"><tbody>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join(``)}</tbody></table>
         ${pl.pref?prefIngredientsHtml(I,pl)+prefermentAdvice():``}
         <p class="why">${pl.pref?.actual?`Lievito già presente nel preparato, conservato senza ricalcolarlo. Durata dei passaggi rimanenti: `:pl.pref?`Dose di lievito riferita ${pl.pref.warm?`alle ${fmtDur(pl.pref.hours)} della biga a ${pl.pref.temp} °C e alle ${fmtDur(pl.pref.cold)} in frigo`:`alle ${pl.pref.long?`${fmtDur(pl.pref.cold)} in frigo e alle `:``}${fmtDur(pl.pref.hours)} di maturazione del prefermento a ${pl.pref.temp} °C`}${pl.pref.addYp>0?`, più una piccola aggiunta al rimpasto calcolata per le fasi successive`:`; nessuna aggiunta nell’impasto finale`}. Durata totale del percorso: `:`Dose di lievito calcolata per `}${fmtDur(pl.total)}${pl.pref?``:` di lievitazione`}${pl.fridgeH?`, di cui ${fmtDur(pl.fridgeH)} in frigo a ${state.fridge} °C`:``}, con ${state.room} °C in casa. Il peso include un 2% in più per le perdite.${bread?` Tempi in forno: ${pl.bk.batches>1?`${pl.bk.batches} infornate da `:``}${pl.bk.per} minuti, poi ${fmtDur(pl.bk.cool)} di raffreddamento.`:teglia&&I.n>1?` Tempi in forno: ${pl.bk.batches>1?`${pl.bk.batches} infornate da ${pl.bk.per} minuti (${fmtDur(pl.bk.total/60)} in tutto)`:`${I.n} teglie insieme in circa ${pl.bk.per} minuti`}.`:``}</p>
       ${mid?`</details>`:`</div>
-      <details class="panel ready" id="ready-panel" open><summary><h3>Prima di partire <small id="ready-count">${readyCountText(R)}</small></h3></summary>${readyHtml(R)}</details>`}
+      <details class="panel ready" id="ready-panel" ${panelAttr(`ready`,wideScreen())}><summary><h3>Prima di partire <small id="ready-count">${readyCountText(R)}</small></h3><p class="why">Cosa comprare, attrezzatura e controlli da fare prima.</p></summary>${readyHtml(R)}</details>`}
       <div class="panel"><h3>Cosa aspettarti</h3><p class="why" style="margin-top:0">${outlook()}</p>${pc(exp)}</div>
       ${W.length?`<ul class="alerts">${W.map(w=>`<li class="${w.w?`warn`:``}">${w.t}</li>`).join(``)}</ul>`:``}
       <div class="panel"><h3>Le tue scelte</h3><ul class="choices">
         ${choice(bun?`Bun`:bread?`Pane`:`Pizza`,S.name,PG.cosa)}${choice(`Quantità`,qty,PG.quantita)}${choice(`In casa`,state.room+` °C`,PG.casa)}${choice(`Forno`,ovenOf(state).name,PG.forno)}${choice(`Impasto`,state.mixer?`con l'impastatrice`:`a mano`,PG.impasto)}${choice(`Farina`,flourLabel(state),PG.ingr)}${bun?choice(`Liquidi`,BUN_LIQS[P.liq].name+(P.potato>0?` · ${BUN_POTS[P.potKind].short}`:``),PG.liquidi,`liquid-path`)+choice(`Sesamo`,P.sesame?`con semi di sesamo`:`lisci, senza sesamo`,PG.cosa,`sesame-path`):``}${mid?choice(`A che punto sei`,midInfo[0],PG.quando):choice(`Lievitazione`,PLANS[R.pk].name,PG.quando,`duration`)}${bread||mid?``:choice(`Metodo`,METHODS[state.method]+(pl.pref?` · ${num(pl.pref.pct)}% della farina`:``),PG.lievit)}
       </ul></div>
     </div>
-    <div class="col"><div class="panel"><h3>Passaggi</h3><ol class="timeline">${tl}</ol></div>${bun?bunSecretsHtml(S,P):bread?breadSecretsHtml(S):``}</div>
+    <div class="col"><div class="panel"><div class="tl-head"><h3>Passaggi</h3><button type="button" class="linkbtn" id="steps-all">${steps.every(s=>s.past&&mid||panelOpen.get(stepId(s)))?`Chiudi tutti`:`Apri tutti`}</button></div><ol class="timeline">${tl}</ol></div>${bun?bunSecretsHtml(S,P):bread?breadSecretsHtml(S):``}</div>
   </div>`;
 }
 
@@ -6256,13 +6320,14 @@ document.addEventListener(`click`,e=>{
   if(ro){ applyReady(ro.dataset); return; }
   if(e.target.id===`c-reset`){ requestChange({k:`reset`}); return; }
   const nt=e.target.closest(`[data-note]`); if(nt){ state.editing=nt.dataset.note; renderResults(); const ta=$(`#note-`+state.editing); if(ta) ta.focus(); return; }
-  const ns=e.target.closest(`[data-note-save]`); if(ns){ const k=ns.dataset.noteSave; const v=$(`#note-`+k).value.trim(); if(v) state.notes[k]=v; else delete state.notes[k]; state.editing=null; renderResults(); return; }
-  const nd=e.target.closest(`[data-note-del]`); if(nd){ delete state.notes[nd.dataset.noteDel]; state.editing=null; renderResults(); return; }
+  const ns=e.target.closest(`[data-note-save]`); if(ns){ const k=ns.dataset.noteSave; const v=$(`#note-`+k).value.trim(); if(v) state.notes[k]=v; else delete state.notes[k]; state.editing=null; syncRun(); renderResults(); return; }
+  const nd=e.target.closest(`[data-note-del]`); if(nd){ delete state.notes[nd.dataset.noteDel]; state.editing=null; syncRun(); renderResults(); return; }
   if(e.target.closest(`[data-note-cancel]`)){ state.editing=null; renderResults(); return; }
-  if(e.target.id===`unlink`){ state.link=null; renderResults(); return; }
+  if(e.target.id===`unlink`){ state.link=null; syncRun(); renderResults(); return; }
   if(e.target.id===`go-cook`||e.target.id===`go-cook2`){ if(R&&!R.none) goCook(); return; }
   if(e.target.id===`run-end`){ askEndCook(); return; }
   if(e.target.id===`run-resume`){ backToRun(); return; }
+  if(e.target.id===`steps-all`){ const L=[...document.querySelectorAll(`.step-d`)], open=L.some(d=>!d.open); L.forEach(d=>{ d.open=open; panelOpen.set(d.dataset.panelId,open); }); e.target.textContent=open?`Chiudi tutti`:`Apri tutti`; return; }
   if(e.target.id===`go-save`){ openSave(); return; }
   if(e.target.id===`go-cal`){ openCal(); return; }
 });
@@ -6395,7 +6460,7 @@ function openSave(){
       <textarea id="v-note" placeholder="Es. l'ultima volta il cornicione era troppo basso, alzo l'idratazione"></textarea>
       <div class="actions"><button type="button" class="btn ghost" data-close>Annulla</button><button type="button" class="btn" id="save-as-new">Salva come ricetta nuova</button><button type="button" class="btn primary" id="save-v">Salva versione ${r.versions.length+1}</button></div>`);
     if(pendingFix){ $(`#v-note`).value=pendingFix.note; onModalClose=()=>{ if(!pendingFix) return; Object.assign(state,pendingFix.keep); pendingFix=null; renderAll(); }; }
-    $(`#save-v`).onclick=()=>{ pendingFix=null; r.versions.push({date:Date.now(),note:$(`#v-note`).value.trim(),diff:d,cfg:s,bakes:[]}); state.link={id:r.id,v:r.versions.length-1}; attachPending(); persist(); closeModal(); renderResults(); renderRecCount(); };
+    $(`#save-v`).onclick=()=>{ pendingFix=null; r.versions.push({date:Date.now(),note:$(`#v-note`).value.trim(),diff:d,cfg:s,bakes:[]}); state.link={id:r.id,v:r.versions.length-1}; attachPending(); persist(); syncRun(); closeModal(); renderResults(); renderRecCount(); };
     $(`#save-as-new`).onclick=()=>{ state.link=null; openSave(); };
   } else {
     modal(`<h3>Salva come mia ricetta</h3>
@@ -6406,7 +6471,7 @@ function openSave(){
       <textarea id="v-note" placeholder="Es. presa dal metodo del pizzaiolo X, adattata al mio forno"></textarea>
       <div class="actions"><button type="button" class="btn ghost" data-close>Annulla</button><button type="button" class="btn primary" id="save-r">Salva</button></div>`);
     if(fixQueue&&!pendingFix) onModalClose=()=>{ fixQueue=null; };
-    $(`#save-r`).onclick=()=>{ const q=fixQueue; fixQueue=null; pendingFix=null; const name=$(`#r-name`).value.trim()||({bun:`I miei panini`,pane:`Il mio pane`})[catOf(s.style)]||`La mia pizza`; const r={id:uid(),name,created:Date.now(),versions:[{date:Date.now(),note:$(`#v-note`).value.trim(),diff:[],cfg:s,bakes:[]}]}; mem.recipes.unshift(r); state.link={id:r.id,v:0}; attachPending(); persist(); closeModal(); renderResults(); renderRecCount(); if(q){ fixQueue=q; startFix(); } };
+    $(`#save-r`).onclick=()=>{ const q=fixQueue; fixQueue=null; pendingFix=null; const name=$(`#r-name`).value.trim()||({bun:`I miei panini`,pane:`Il mio pane`})[catOf(s.style)]||`La mia pizza`; const r={id:uid(),name,created:Date.now(),versions:[{date:Date.now(),note:$(`#v-note`).value.trim(),diff:[],cfg:s,bakes:[]}]}; mem.recipes.unshift(r); state.link={id:r.id,v:0}; attachPending(); persist(); syncRun(); closeModal(); renderResults(); renderRecCount(); if(q){ fixQueue=q; startFix(); } };
   }
 }
 function attachPending(){ if(!pendingBake||!state.link) return; const r=mem.recipes.find(x=>x.id===state.link.id); r.versions[state.link.v].bakes.push(pendingBake); pendingBake=null; }
@@ -6415,25 +6480,46 @@ function attachPending(){ if(!pendingBake||!state.link) return; const r=mem.reci
 function icsDate(t){ return new Date(t).toISOString().replace(/[-:]/g,``).replace(/\.\d{3}/,``); }
 function plain(html){ const d=document.createElement(`div`); d.innerHTML=html.replace(/<li\b[^>]*>/g,`- `).replace(/<\/(p|li)>/g,`\n`); return d.textContent.replace(/\n{3,}/g,`\n\n`).trim(); }
 function icsEsc(s){ return s.replace(/\\/g,`\\\\`).replace(/;/g,`\\;`).replace(/,/g,`\\,`).replace(/\n/g,`\\n`); }
-function calSteps(){ return R.steps.filter(s=>s.hands); }
+/* passaggi da fare per il calendario: con la preparazione in corso valgono gli orari spostati e restano solo quelli da fare */
+function calSteps(){
+  const r=cookRun(), v=r&&r.here&&Array.isArray(r.s.os)&&r.s.os.length===R.steps.length?r.s:null;
+  return R.steps.map((s,m)=>({...s,m,t0:v?v.t0:null,plan0:s.start,start:s.start+(v?v.os[m]:0),end:s.end+(v?v.oe[m]:0),gone:!!v&&(m<v.i||!!v.done[m])})).filter(s=>s.hands&&!s.gone);
+}
+/* indirizzo che riapre l'app al passaggio giusto (solo se la pagina è online) */
+function stepLink(s){ return /^https?:$/.test(location.protocol||``)?location.origin+location.pathname+stepQuery(s.m,s.t0):``; }
+function stepQuery(m,t0){ return `?cucina=1`+(t0!=null&&m!=null?`&passo=${m}&p=${t0}`:``); }
+function calNote(s){ const note=state.notes[s.key], u=stepLink(s); return (u?`Apri Lievita: ${u}\n\n`:``)+(note?`La tua nota: ${note}\n\n`:``)+plain(cook.sig&&cook.sig===cookSig(R.steps)?liveTimes(s.body,cook):s.body); }
+/* le righe dei file .ics non superano 75 byte: le altre si spezzano con uno spazio a capo */
+function icsFold(line){ let out=``, n=0; for(const c of line){ const b=c.codePointAt(0)<128?1:c.codePointAt(0)<2048?2:c.codePointAt(0)<65536?3:4; if(n+b>74){ out+=`\r\n `; n=1; } out+=c; n+=b; } return out; }
 const calWord=()=>isBun()?`Bun`:isBread()?`Pane`:`Pizza`;
 function buildIcs(){
   const L=[`BEGIN:VCALENDAR`,`VERSION:2.0`,`PRODID:-//Lievita//IT`,`CALSCALE:GREGORIAN`,`METHOD:PUBLISH`];
   const stamp=icsDate(Date.now());
-  calSteps().forEach((s,i)=>{ const note=state.notes[s.key]; const end=Math.min(s.end,s.start+30*MIN);
-    L.push(`BEGIN:VEVENT`,`UID:${s.key}-${s.start}-${i}@lievita`,`DTSTAMP:${stamp}`,`DTSTART:${icsDate(s.start)}`,`DTEND:${icsDate(Math.max(end,s.start+5*MIN))}`,`SUMMARY:${icsEsc(calWord()+`: `+s.title)}`,`DESCRIPTION:${icsEsc((note?`La tua nota: `+note+`\n\n`:``)+plain(s.body))}`,`BEGIN:VALARM`,`ACTION:DISPLAY`,`DESCRIPTION:${icsEsc(s.title)}`,`TRIGGER:-PT0M`,`END:VALARM`,`END:VEVENT`); });
-  L.push(`END:VCALENDAR`); return L.join(`\r\n`);
+  calSteps().forEach(s=>{ const u=stepLink(s), end=Math.min(s.end,s.start+30*MIN);
+    L.push(`BEGIN:VEVENT`,`UID:${s.key}-${s.plan0}-${s.m}@lievita`,`SEQUENCE:${Math.floor(Date.now()/1000)%1e9}`,`DTSTAMP:${stamp}`,`DTSTART:${icsDate(s.start)}`,`DTEND:${icsDate(Math.max(end,s.start+5*MIN))}`,`SUMMARY:${icsEsc(calWord()+`: `+s.title)}`,`DESCRIPTION:${icsEsc(calNote(s))}`,...(u?[`URL:${u}`]:[]),`BEGIN:VALARM`,`ACTION:DISPLAY`,`DESCRIPTION:${icsEsc(s.title)}`,`TRIGGER:-PT0M`,`END:VALARM`,`END:VEVENT`); });
+  L.push(`END:VCALENDAR`); return L.map(icsFold).join(`\r\n`)+`\r\n`;
 }
-function gcal(s){ const end=Math.max(Math.min(s.end,s.start+30*MIN),s.start+5*MIN); const note=state.notes[s.key]; return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(calWord()+`: `+s.title)}&dates=${icsDate(s.start)}/${icsDate(end)}&details=${encodeURIComponent((note?`La tua nota: `+note+`\n\n`:``)+plain(s.body))}`; }
+function gcal(s){ const end=Math.max(Math.min(s.end,s.start+30*MIN),s.start+5*MIN); return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(calWord()+`: `+s.title)}&dates=${icsDate(s.start)}/${icsDate(end)}&details=${encodeURIComponent(calNote(s))}`; }
+/* finestra dei promemoria: notifiche (se il server è configurato, vedi PUSH) e calendario, che funziona sempre */
 function openCal(){
-  modal(`<h3>Aggiungi al calendario</h3>
-    <p class="hint">Così il telefono ti avvisa a ogni passaggio, anche con l'app chiusa. Il file funziona con il calendario di iPhone, Outlook e la maggior parte dei calendari.</p>
-    <div class="actions" style="justify-content:flex-start"><button type="button" class="btn primary" id="dl-ics">Scarica il file del calendario (.ics)</button></div>
-    <p class="hint">Se il tuo browser non scarica il file, aggiungi i passaggi uno per uno a Google Calendar:</p>
-    <ul class="cal-list">${calSteps().map(s=>`<li><span>${when(s.start)} · ${s.title}</span><a href="${gcal(s)}" target="_blank" rel="noopener">Google Calendar</a></li>`).join(``)}</ul>
+  const r=cookRun(), other=!!r&&!r.here;
+  modal(`<h3>Promemoria</h3>
+    <p class="hint">Ti avvisano a ogni passaggio, anche con l'app chiusa. Toccando l'avviso torni al punto della preparazione in cui sei.</p>
+    ${other?`<p class="hint"><b>Hai un'altra preparazione in corso</b>, con impostazioni diverse da questo piano: gli avvisi seguono quella. Qui puoi solo mettere questo piano nel calendario.</p>`:`<div id="push-box">${pushBoxHtml()}</div>`}
+    <div class="sub">Calendario</div>
+    <p class="hint">Il file funziona con il calendario di iPhone, Outlook e la maggior parte dei calendari. In ogni evento c'è il link per riaprire Lievita a quel passaggio. Se poi gli orari cambiano, scaricalo di nuovo: gli eventi non si aggiornano da soli.${isIos()&&navigator.standalone?` Su iPhone il link si apre in Safari, che non vede questa preparazione: quando arriva l'avviso apri Lievita dalla sua icona.`:``}</p>
+    <div class="actions" style="justify-content:flex-start"><button type="button" class="btn${pushReady()?``:` primary`}" id="dl-ics">Scarica il file del calendario (.ics)</button></div>
+    <details class="hours"><summary>Aggiungi i passaggi a Google Calendar, uno per uno</summary>
+    <ul class="cal-list">${calSteps().map(s=>`<li><span>${when(s.start)} · ${s.title}</span><a href="${esc(gcal(s))}" data-gcal="${s.m}" target="_blank" rel="noopener">Google Calendar</a></li>`).join(``)}</ul></details>
     <div class="actions"><button type="button" class="btn ghost" data-close>Chiudi</button></div>`);
-  $(`#dl-ics`).onclick=()=>download(`${calWord().toLowerCase()}-${toLocalInput(state.dinner).slice(0,10)}.ics`,buildIcs(),`text/calendar`);
+  // il piano diventa quello in corso prima di scrivere gli eventi, così il link sa a quale preparazione appartiene
+  const fix=()=>{ if(!other&&commitRun()) refreshPlan(); };
+  $(`#dl-ics`).onclick=()=>{ fix(); download(`${calWord().toLowerCase()}-${toLocalInput(state.dinner).slice(0,10)}.ics`,buildIcs(),`text/calendar`); };
+  $(`#modal`).onclick=e=>{ const a=e.target.closest(`[data-gcal]`); if(!a) return; fix(); const s=calSteps().find(x=>x.m===Number(a.dataset.gcal)); if(s) a.href=gcal(s); };
+  bindPushBox();
 }
+/* ridisegna il piano sotto la finestra, se è quello che si vede */
+function refreshPlan(){ if($(`#cook`).hidden){ renderResults(); renderNav(); } }
 function download(name,text,type){ try{ const b=new Blob([text],{type}); const a=document.createElement(`a`); a.href=URL.createObjectURL(b); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); }catch(e){} }
 
 /* ---------- modalità cucina ---------- */
@@ -6614,13 +6700,13 @@ function cookProjection(now){
 function cookSig(steps){ return steps.map(s=>s.key+`@`+s.start).join(`|`); }
 // con il piano salvo anche impostazioni e ora del calcolo (t0): riaprendo l'app si ritrova lo stesso piano (vedi planNow)
 function saveCook(){ try{ localStorage.setItem(COOK_KEY,JSON.stringify({sig:cook.sig,i:cook.i,os:cook.os,oe:cook.oe,arr:cook.arr,done:cook.done,ck:cook.ck,adj:cook.adj,
-  t0:cook.t0,cfg:cook.cfg,started:cook.started,timer:cook.timer})); }catch(e){} }
+  t0:cook.t0,cfg:cook.cfg,started:cook.started,timer:cook.timer,notes:state.notes,link:state.link,fixed:cook.fixed})); }catch(e){} pushSoon(); }
 function markStarted(){ if(!Number.isFinite(cook.started)) cook.started=Date.now(); }
 /* la preparazione salvata e se è quella del piano sullo schermo (stesse impostazioni e stessi passaggi) */
 function cookRun(){ const s=savedCook(); if(!cookBusy(s)) return null; return {s,here:!!(R&&!R.none&&sameCookCfg(s)&&s.sig===cookSig(R.steps))}; }
 function cookRunLabel(s){ const n=(s.sig||``).split(`|`).filter(Boolean).length, st=STYLES[(s.cfg||{}).style], i=s.i||0;
   return `${st?st.name:`Ricetta`}${n?`, ${i>=n?`tutti i passaggi fatti`:`passaggio ${i+1} di ${n}`}`:``}`; }
-function endCookRun(){ try{ localStorage.removeItem(COOK_KEY); }catch(e){} stopTimer(); Object.assign(cook,{started:null,timer:null,done:[],arr:[],ck:{},adj:{}}); }
+function endCookRun(){ pushStop(); try{ localStorage.removeItem(COOK_KEY); }catch(e){} stopTimer(); Object.assign(cook,{started:null,timer:null,done:[],arr:[],ck:{},adj:{}}); }
 function askEndCook(){
   const r=cookRun(); if(!r) return;
   modal(`<h3>Interrompere la preparazione?</h3><p>Hai una preparazione in corso: <b>${esc(cookRunLabel(r.s))}</b>. Interrompendola perdi i passaggi segnati come fatti, i timer e le risposte ai controlli. Le ricette salvate restano.</p>
@@ -6648,17 +6734,18 @@ function commitStep(){
   }
   cook.done[i]=now;
 }
-function openCook(opts){
+/* carica nella modalità cucina il piano sullo schermo, con l'avanzamento salvato se è lo stesso */
+function loadCook(){
   cook.steps=R.steps; const now=Date.now(), n=cook.steps.length; cook.sig=cookSig(cook.steps); cook.cfg=cookCfg();
   cook.gates=planGates(cook.steps,R.pl);
   let saved=null; try{ saved=JSON.parse(localStorage.getItem(COOK_KEY)||`null`); }catch(e){}
   if(saved&&saved.sig===cook.sig&&Array.isArray(saved.os)&&saved.os.length===n){
     Object.assign(cook,{i:Math.min(saved.i,n),os:saved.os,oe:saved.oe,arr:saved.arr||[],done:saved.done||[],ck:saved.ck||{},adj:saved.adj||{},t0:Number.isFinite(saved.t0)?saved.t0:R.now,
-      started:Number.isFinite(saved.started)?saved.started:null,timer:saved.timer&&Number.isFinite(saved.timer.end)?saved.timer:null});
+      fixed:!!saved.fixed,started:Number.isFinite(saved.started)?saved.started:null,timer:saved.timer&&Number.isFinite(saved.timer.end)?saved.timer:null});
   } else {
     cook.t0=R.now;
     const i=cook.steps.findIndex(s=>s.end>now); cook.i=i<0?0:i;
-    cook.os=Array(n).fill(0); cook.oe=Array(n).fill(0); cook.arr=[]; cook.done=[]; cook.ck={}; cook.adj={}; cook.started=null; cook.timer=null;
+    cook.os=Array(n).fill(0); cook.oe=Array(n).fill(0); cook.arr=[]; cook.done=[]; cook.ck={}; cook.adj={}; cook.started=null; cook.timer=null; cook.fixed=false;
     // impasto già iniziato: i passaggi già passati sono fatti (all'ora del piano, o adesso se l'attesa è ancora in corso: niente ritardi) e si riprende
     // da quello in corso: un passaggio da fare finché non è finito, un'attesa finché non arriva il passaggio dopo
     if(state.prepMode===`started`){
@@ -6667,6 +6754,16 @@ function openCook(opts){
       if(j>0) cook.started=now;
     }
   }
+  return now;
+}
+/* chi mette i promemoria ha scelto questi orari: il piano resta fisso, altrimenti riaprendo l'app si ricalcolerebbe da adesso */
+function commitRun(){
+  const r=cookRun(); if(r) return r.here;
+  if(!R||R.none) return false;
+  loadCook(); cook.fixed=true; markStarted(); saveCook(); return true;
+}
+function openCook(opts){
+  const now=loadCook();
   cook.rating=0;
   // dal pulsante del piano, prima del primo passaggio: la lista "Prima di partire"
   cook.ready=!!(opts&&opts.ready)&&!cook.done.some(Boolean)&&!readyGet().go&&state.prepMode!==`started`;
@@ -7227,7 +7324,7 @@ function renderGate(i,mode){
       <div class="ck-opts" role="group" aria-label="${esc(C.title(ctx))}">${C.opts(ctx).map(o=>`<button type="button" class="ck-opt${rec.res&&rec.res.opt===o.id?` on`:``}" data-ans="${o.id}">${o.art?`<span class="ck-art">${o.art}</span>`:``}<span><b>${o.label}</b>${o.sub?`<small>${o.sub}</small>`:``}</span></button>`).join(``)}</div>`;
   }
   c.innerHTML=`
-    <div class="ck-top"><b>Passaggio ${i+1} di ${n}</b><button type="button" class="btn small" id="ck-close">Esci</button></div>
+    <div class="ck-top"><b>Passaggio ${i+1} di ${n}</b><span class="ck-tr">${bellHtml()}<button type="button" class="btn small" id="ck-close">Esci</button></span></div>
     <div class="ck-seg" id="ck-seg">${cookSegHtml(P)}</div>
     ${cookPanels()}
     <div class="ck-main"><div class="ck-inner">
@@ -7271,6 +7368,9 @@ function cookNext(){ stopTimer(); cook.timer=null; ckSeal(cook.i); commitStep();
 function stopTimer(){ clearInterval(cook.timerId); cook.timerId=null; }
 function fmtClock(ms){ const s=Math.max(0,Math.ceil(ms/1000)); return pad(Math.floor(s/60))+`:`+pad(s%60); }
 let actx=null;
+/* il primo tocco in modalità cucina sblocca l'audio: i controlli a tempo suonano senza che l'utente prema niente */
+function unlockAudio(){ try{ actx=actx||new (window.AudioContext||window.webkitAudioContext)(); if(actx.state!==`running`&&actx.resume) actx.resume(); }catch(e){} }
+document.addEventListener(`click`,e=>{ if(e.target&&e.target.closest&&e.target.closest(`#cook,#go-cook,#go-cook2`)) unlockAudio(); });
 function beep(){ try{ actx=actx||new (window.AudioContext||window.webkitAudioContext)(); [0,.45,.9].forEach(dt=>{ const o=actx.createOscillator(),gn=actx.createGain(); o.frequency.value=880; o.connect(gn); gn.connect(actx.destination); const t0=actx.currentTime+dt; gn.gain.setValueAtTime(.001,t0); gn.gain.exponentialRampToValueAtTime(.3,t0+.02); gn.gain.exponentialRampToValueAtTime(.001,t0+.35); o.start(t0); o.stop(t0+.4); }); }catch(e){} try{ navigator.vibrate&&navigator.vibrate([300,150,300,150,300]); }catch(e){} }
 function readyGoLabel(){ return readyCountText(R)===`tutto pronto`?`Tutto pronto, iniziamo`:`Inizia lo stesso`; }
 function renderReady(){
@@ -7296,7 +7396,7 @@ function renderCook(){
   const now=Date.now(), P=cookProjection(now);
   const G=cook.gates[cook.i], ra=G&&G.after&&ckRec(cook.i,`after`), answered=ra&&ra.st===`ok`&&ra.res&&!ra.res.skip;
   c.innerHTML=`
-    <div class="ck-top"><b>Passaggio ${cook.i+1} di ${n}</b><button type="button" class="btn small" id="ck-close">Esci</button></div>
+    <div class="ck-top"><b>Passaggio ${cook.i+1} di ${n}</b><span class="ck-tr">${bellHtml()}<button type="button" class="btn small" id="ck-close">Esci</button></span></div>
     <div class="ck-seg" id="ck-seg">${cookSegHtml(P)}</div>
     ${cookPanels(true)}
     <div class="ck-main"><div class="ck-inner">
@@ -7479,6 +7579,127 @@ function startFix(){
   renderAll(); openSave();
 }
 
+/* ---------- avvisi (docs/notifiche.md) ----------
+   Un sito non può programmare notifiche a ore di distanza: con l'app chiusa le manda un piccolo server (server/worker.js),
+   che riceve solo ora e titolo dei prossimi passaggi, e solo se l'utente attiva gli avvisi. Finché PUSH.url è vuoto
+   la scelta non compare e resta il calendario. Con l'app aperta sullo schermo l'avviso è un suono con un messaggio. */
+const PUSH={url:``,key:``};
+const PUSH_STORE=`lievita.push`;
+let pushTimer=null, pushErr=``;
+function pushReady(){ return !!(PUSH.url&&PUSH.key); }
+function pushGet(){ try{ return JSON.parse(localStorage.getItem(PUSH_STORE)||`null`); }catch(e){ return null; } }
+function pushSet(v){ try{ v?localStorage.setItem(PUSH_STORE,JSON.stringify(v)):localStorage.removeItem(PUSH_STORE); }catch(e){} }
+function pushOn(){ const p=pushGet(); return !!(pushReady()&&p&&p.id&&p.sub&&typeof Notification!==`undefined`&&Notification.permission===`granted`); }
+const isIos=()=>/iPhone|iPad|iPod/.test(navigator.userAgent||``)||(navigator.platform===`MacIntel`&&navigator.maxTouchPoints>1);
+/* cosa si può fare su questo telefono: on, off, denied (permesso negato), install (iPhone, app non nella schermata Home), no */
+function pushStatus(){
+  if(typeof Notification===`undefined`||!(`serviceWorker` in navigator)||typeof PushManager===`undefined`) return isIos()&&!navigator.standalone?`install`:`no`;
+  if(Notification.permission===`denied`) return `denied`;
+  return pushOn()?`on`:`off`;
+}
+function pushBoxHtml(){
+  if(!pushReady()) return ``;
+  const st=pushStatus();
+  return `<div class="sub">Notifiche su questo telefono</div>`+({
+    on:`<p class="hint">${pushErr?`<b>${esc(pushErr)}</b> Riprovo appena torna la rete.`:`<b>Attive.</b> Se sei in ritardo o rispondi a un controllo, gli orari degli avvisi si aggiornano da soli.`}</p><div class="actions" style="justify-content:flex-start"><button type="button" class="btn" id="push-off">Disattiva le notifiche</button></div>`,
+    off:`<p class="hint">Per mandarle, un nostro server riceve l'ora e il titolo dei prossimi passaggi e l'indirizzo di notifica del browser. Li cancella quando la preparazione finisce. Il piano resta fisso su questi orari.</p>${pushErr?`<p class="hint" role="alert"><b>${esc(pushErr)}</b></p>`:``}<div class="actions" style="justify-content:flex-start"><button type="button" class="btn primary" id="push-on">Attiva le notifiche</button></div>`,
+    denied:`<p class="hint">Le notifiche di Lievita sono bloccate. Riattivale dalle impostazioni del browser o del telefono, alla voce Notifiche, poi torna qui.</p>`,
+    install:`<p class="hint">Su iPhone e iPad le notifiche arrivano solo con l'app nella schermata Home (da iOS 16.4): tocca <b>Condividi</b>, poi <b>Aggiungi alla schermata Home</b>, e apri Lievita da lì. Fallo prima di iniziare: l'app nella schermata Home parte vuota, quindi le ricette si portano con “Esporta” e “Importa” e il piano va rifatto lì.</p>`,
+    no:`<p class="hint">Questo browser non riceve notifiche: usa il calendario.</p>`}[st]);
+}
+function bindPushBox(){
+  const box=$(`#push-box`); if(!box) return;
+  const on=$(`#push-on`), off=$(`#push-off`), redraw=()=>{ if(box.isConnected){ box.innerHTML=pushBoxHtml(); bindPushBox(); } const b=$(`#ck-bell`); if(b) b.classList.toggle(`on`,pushOn()); };
+  if(on) on.onclick=async()=>{ on.disabled=true; on.textContent=`Attivo…`; await pushEnable(); redraw(); refreshPlan(); };
+  if(off) off.onclick=async()=>{ off.disabled=true; await pushDisable(); redraw(); };
+}
+function keyBytes(k){ return Uint8Array.from(atob(k.replace(/-/g,`+`).replace(/_/g,`/`)),c=>c.charCodeAt(0)); }
+async function pushEnable(){
+  pushErr=``;
+  try{
+    // la richiesta di permesso va fatta subito dopo il tocco, prima di ogni altra attesa
+    if(await Notification.requestPermission()!==`granted`){ pushErr=`Senza il permesso non posso avvisarti.`; return; }
+    const reg=await navigator.serviceWorker.ready;
+    const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:keyBytes(PUSH.key)});
+    const old=pushGet(), id=old&&old.id||[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,`0`)).join(``);
+    commitRun(); pushSet({id,sub:sub.toJSON(),last:``});
+    if(!await pushSend(true)){ pushSet(null); pushErr=`Il server degli avvisi non risponde. Riprova tra poco, oppure usa il calendario.`; }
+  }catch(e){ pushSet(null); pushErr=`Non riesco ad attivare le notifiche in questo browser. Usa il calendario.`; }
+}
+async function pushDisable(){
+  const p=pushGet(); pushErr=``; clearTimeout(pushTimer); pushSet(null);
+  if(p) try{ await fetch(`${PUSH.url}/piano/${p.id}`,{method:`DELETE`,keepalive:true}); }catch(e){}
+  try{ const reg=await navigator.serviceWorker.ready, sub=await reg.pushManager.getSubscription(); if(sub) await sub.unsubscribe(); }catch(e){}
+}
+/* i prossimi avvisi della preparazione in corso: inizio dei passaggi da fare, controlli da ripetere, timer, pane pronto */
+function alertList(now){
+  const n=cook.steps.length, out=[]; if(!n||cook.i>=n||!Number.isFinite(cook.started)) return out;
+  const P=cookProjection(now), pm=ckPending(cook.i), rec=pm&&ckRec(cook.i,pm), wait=rec&&rec.st===`wait`&&rec.until>now?rec.until:null;
+  const add=(kind,m,at,title,body)=>{ if(at>now) out.push({id:`${cook.t0}-${kind}${m}`,kind,m,at:Math.round(at),title:`${calWord()}: ${title}`,body:body||`Previsto alle ${hm(at)}. Tocca per continuare da qui.`,q:stepQuery(m,cook.t0)}); };
+  cook.steps.forEach((s,m)=>{
+    if(m<cook.i||cook.done[m]) return;
+    const at=s.start+P.os[m];
+    if(s.hands){ if(!(m===cook.i&&wait)) add(`s`,m,at,s.title); }
+    else if(m===n-1) add(`f`,m,s.end+P.oe[m],isBread()?`${isBun()?`panini pronti`:`pane pronto`}`:`pronto`,`Tocca per dire com'è venuto.`);
+  });
+  if(wait) add(`c`,cook.i,wait,`ricontrolla l'impasto`,`Tocca per rispondere al controllo.`);
+  const t=cook.timer; if(t&&!t.paused&&!t.rang) add(`t`,t.i,t.end,`timer finito`,cook.steps[t.i].title);
+  return out.sort((a,b)=>a.at-b.at);
+}
+/* ogni salvataggio della preparazione aggiorna il server, dopo un attimo per raccogliere le modifiche ravvicinate */
+function pushSoon(){ if(!pushOn()) return; clearTimeout(pushTimer); pushTimer=setTimeout(()=>pushSend(),1500); }
+async function pushSend(test){
+  clearTimeout(pushTimer); pushTimer=null;
+  const p=pushGet(); if(!pushOn()||!cook.steps.length||cook.sig!==(savedCook()||{}).sig) return false;
+  const items=alertList(Date.now()).map(({id,at,title,body,q})=>({id,at,title,body,q})), key=JSON.stringify(items);
+  if(!test&&key===p.last) return true;
+  let ok=false; try{ ok=(await fetch(`${PUSH.url}/piano/${p.id}`,{method:`PUT`,keepalive:true,headers:{"Content-Type":`application/json`},body:JSON.stringify({sub:p.sub,items,test:!!test})})).ok; }catch(e){}
+  const cur=pushGet(); if(cur&&cur.id===p.id) pushSet({...cur,last:ok?key:``});
+  pushErr=ok?``:`Gli ultimi orari non sono arrivati al server.`;
+  return ok;
+}
+/* preparazione finita o interrotta: niente più avvisi, ma il permesso e l'iscrizione restano per la prossima */
+function pushStop(){ const p=pushGet(); if(!pushReady()||!p) return; clearTimeout(pushTimer); pushSet({...p,last:``}); try{ fetch(`${PUSH.url}/piano/${p.id}`,{method:`DELETE`,keepalive:true}).catch(()=>{}); }catch(e){} }
+document.addEventListener(`visibilitychange`,()=>{ if(document.visibilityState===`hidden`&&pushTimer) pushSend(); else if(document.visibilityState===`visible`&&pushOn()) pushSoon(); });
+window.addEventListener(`online`,pushSoon);
+
+/* con l'app sullo schermo: quando tocca a un passaggio suona e lo dice. In cucina timer e controlli hanno già il loro suono */
+let alertSeen=Date.now();
+function alertTick(){
+  const now=Date.now(), from=alertSeen; alertSeen=now;
+  if(document.visibilityState===`hidden`||now-from>2*MIN) return;           // al ritorno dopo una pausa bastano gli orari già mostrati
+  const due=alertList(from).filter(a=>a.at<=now).pop(); if(!due) return;
+  const inCook=!$(`#cook`).hidden;
+  if(inCook&&(due.kind===`t`||due.kind===`c`||due.m===cook.i)){ if(due.kind===`s`) beep(); return; }
+  beep(); toast(due);
+}
+setInterval(alertTick,5000);
+function toast(a){
+  $(`#toast`)?.remove(); const t=document.createElement(`div`); t.id=`toast`; t.className=`toast`; t.setAttribute(`role`,`alert`);
+  t.innerHTML=`<span><b>${esc(a.title)}</b></span><button type="button" class="btn small primary">Vai</button>`;
+  t.querySelector(`button`).onclick=()=>{ t.remove(); openFromAlert(a.q); };
+  document.body.appendChild(t); setTimeout(()=>t.remove(),60000);
+}
+function bellHtml(){ const on=pushOn(); return `<button type="button" class="btn small ck-bell${on?` on`:``}" id="ck-bell" data-bell aria-label="Promemoria${on?`: notifiche attive`:``}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 15 6 10zM10 20a2.2 2.2 0 0 0 4 0"/></svg></button>`; }
+document.addEventListener(`click`,e=>{ if(e.target&&e.target.closest&&e.target.closest(`[data-bell]`)) openCal(); });
+
+/* piano fissato con i promemoria ma non ancora iniziato: riaprendo l'app si vede il piano, non la cucina */
+function waitingStart(s){ const t=Number(((s.sig||``).split(`|`)[0]||``).split(`@`)[1]); return !!s.fixed&&!(s.done||[]).some(Boolean)&&t-Date.now()>15*MIN; }
+/* arrivo da una notifica, dal calendario o dal messaggio in app: si riapre la preparazione e si va al passaggio dell'avviso */
+function openFromAlert(q){
+  const u=new URLSearchParams(q), run=cookRun();
+  if(!run){ modal(`<h3>Qui non c'è una preparazione in corso</h3><p>L'avviso riguarda una preparazione finita, interrotta o salvata altrove. Se hai Lievita nella schermata Home, aprila dalla sua icona.</p><div class="actions"><button type="button" class="btn" data-close>Chiudi</button></div>`); return; }
+  closeModal(); if(!$(`#view-rec`).hidden) showTab(`new`);
+  if(!run.here){ resumeCook(); renderAll(); if(!cookRun().here) return; }
+  if($(`#cook`).hidden) openCook();
+  const m=Number(u.get(`passo`)); if(u.get(`passo`)===null||u.get(`p`)!==String(cook.t0)||!Number.isInteger(m)) return;
+  const i=cook.i, s=cook.steps[i]; if(!(m>i)||m>=cook.steps.length) return;
+  // l'attesa è finita ed è il momento del passaggio dopo: si va avanti da soli
+  if(m===i+1&&!s.hands&&!ckPending(i)&&tlS(cookT(),m)-Date.now()<LATE_GRACE){ cookNext(); return; }
+  modal(`<h3>Sei già a «${esc(cook.steps[m].title)}»?</h3><p>L'avviso era per questo passaggio, ma l'ultimo che hai segnato è «${esc(s.title)}».</p>
+    <div class="actions"><button type="button" class="btn primary" id="al-jump">Sì, vai lì</button><button type="button" class="btn ghost" data-close>No, resto qui</button></div>`);
+  $(`#al-jump`).onclick=()=>{ closeModal(); jumpTo(m); };
+}
 /* ---------- le mie ricette ---------- */
 function stars(n){ return `<span class="stars" aria-label="${n} su 5">${`★`.repeat(n)}${`☆`.repeat(5-n)}</span>`; }
 function dShort(t){ const d=new Date(t); return d.getDate()+`/`+(d.getMonth()+1)+`/`+String(d.getFullYear()).slice(2); }
@@ -7507,7 +7728,8 @@ function renderRecipes(){
 document.addEventListener(`click`,e=>{
   const u=e.target.closest(`[data-use]`);
   if(u){ const r=mem.recipes.find(x=>x.id===u.dataset.use), i=Number(u.dataset.v), c=clone(r.versions[i].cfg);
-    if(STYLES[c.style]&&catOf(c.style)!==catOf(state.style)) state.n=CAT_DEF[catOf(c.style)].n;
+    if(!STYLES[c.style]){ modal(`<h3>Ricetta non disponibile</h3><p>Questo stile non esiste in questa versione dell'app. Ricarica la pagina per aggiornarla e riprova.</p><div class="actions"><button type="button" class="btn" data-close>Chiudi</button></div>`); return; }
+    if(catOf(c.style)!==catOf(state.style)) state.n=CAT_DEF[catOf(c.style)].n;
     Object.assign(state,{...prefConfig(c),style:c.style,flour:c.flour,flourMix:c.flourMix||null,flourProd:c.flourProd||null,flourProt:c.flourProt??null,oven:c.oven,ovenModel:c.ovenModel||null,plan:c.plan,yeast:c.yeast,mixer:c.mixer,over:c.over||{},notes:c.notes||{}});
     if(state.prepMode===`started`||state.prepMode===`after`) state.prepMode=`plan`;  // una ricetta salvata riparte da capo, non dall'impasto o dalla data di allora
     state.link={id:r.id,v:i}; ui.page=LAST; ui.reached=LAST; ui.reviewed=true; showTab(`new`); renderAll(); window.scrollTo(0,0); return; }
@@ -7520,7 +7742,8 @@ document.addEventListener(`click`,e=>{
   if(e.target.id===`imp`){
     modal(`<h3>Importa le ricette</h3><p class="hint">Incolla il testo esportato oppure scegli il file. Le ricette già presenti con lo stesso codice vengono aggiornate.</p><textarea id="imp-txt" style="min-height:160px;font-family:ui-monospace,monospace;font-size:.8rem" placeholder="Incolla qui"></textarea><input type="file" id="imp-file" accept=".json,application/json"><p class="hint" id="imp-msg" role="status"></p><div class="actions"><button type="button" class="btn ghost" data-close>Annulla</button><button type="button" class="btn primary" id="imp-go">Importa</button></div>`);
     $(`#imp-file`).onchange=ev=>{ const f=ev.target.files[0]; if(!f) return; f.text().then(t=>{ $(`#imp-txt`).value=t; }); };
-    $(`#imp-go`).onclick=()=>{ try{ const data=JSON.parse($(`#imp-txt`).value); const rs=Array.isArray(data)?data:data.recipes; if(!Array.isArray(rs)) throw 0; let n=0; rs.forEach(r=>{ if(!r.id||!Array.isArray(r.versions)) return; for(const v of r.versions) migrateCfg(v.cfg,true); mem.recipes=mem.recipes.filter(x=>x.id!==r.id); mem.recipes.push(r); n++; }); persist(); renderRecCount(); renderRecipes(); closeModal(); }catch(err){ $(`#imp-msg`).textContent=`Il testo non sembra un'esportazione di Lievita. Controlla di averlo incollato tutto.`; } };
+    $(`#imp-go`).onclick=()=>{ try{ const data=JSON.parse($(`#imp-txt`).value); const rs=Array.isArray(data)?data:data.recipes; if(!Array.isArray(rs)) throw 0; const ok=rs.map(r=>cleanRecipe(r,true)).filter(Boolean); if(rs.length&&!ok.length) throw 0; ok.forEach(r=>{ mem.recipes=mem.recipes.filter(x=>x.id!==r.id); mem.recipes.push(r); }); persist(); renderRecCount(); renderRecipes();
+      if(ok.length<rs.length){ $(`#imp-msg`).textContent=`Importate ${ok.length} ricette su ${rs.length}: le altre erano incomplete o di uno stile che non conosco.`; } else closeModal(); }catch(err){ $(`#imp-msg`).textContent=`Il testo non sembra un'esportazione di Lievita. Controlla di averlo incollato tutto.`; } };
     return; }
 });
 /* ---------- schede ---------- */
@@ -7566,18 +7789,24 @@ try{ matchMedia(`(prefers-color-scheme: dark)`).addEventListener(`change`,()=>{ 
 applyTheme(getTheme());
 load();
 if(!canStore) $(`#storage-note`).hidden=false;
+else if(badStore){ $(`#storage-note`).textContent=`I dati salvati in questo browser erano danneggiati e non si leggono: ne ho tenuto una copia e sono ripartito da zero. Se hai un'esportazione, importala da “Le mie ricette”.`; $(`#storage-note`).hidden=false; }
 if(mem.last) restoreForm(mem.last);
 // preparazione in corso: si riparte dalle stesse impostazioni e si riapre la modalità cucina dov'era
 const resumed=resumeCook();
 const view=!resumed?restoreView():null;
 renderAll(); renderRecCount();
-if(resumed){ const r=cookRun(); if(r&&r.here) openCook(); }
+// arrivo da una notifica o dal calendario: si riapre la modalità cucina a quel passaggio
+const fromAlert=/[?&]cucina=1/.test(location.search)?location.search:null;
+if(fromAlert) try{ history.replaceState(null,``,location.pathname+location.hash); }catch(e){}
+if(fromAlert) openFromAlert(fromAlert);
+else if(resumed){ const r=cookRun(); if(r&&r.here&&!waitingStart(r.s)) openCook(); }
 else if(view&&view.cook&&R&&!R.none){ openCook(); if(Number.isInteger(view.cookI)&&view.cookI>=0&&view.cookI<cook.steps.length){ cook.i=view.cookI; renderCook(); } }
 if(location.hash===`#ricette`) showTab(`rec`);
 setInterval(()=>{ if(!$(`#view-new`).hidden&&$(`#cook`).hidden&&$(`#modal`).hidden&&!state.editing&&!document.querySelector(`.how-player`)&&!document.activeElement.matches(`input,textarea`)) renderResults(); },60000);
 // Uso offline (sw.js). Solo su http(s): aperta come file locale o dentro un'anteprima isolata la registrazione non riesce e l'app funziona lo stesso.
 if(`serviceWorker` in navigator && /^https?:$/.test(location.protocol)){
   window.addEventListener(`load`,()=>{ navigator.serviceWorker.register(`sw.js`).catch(()=>{}); });
+  navigator.serviceWorker.addEventListener(`message`,e=>{ if(e.data&&e.data.type===`lievita-apri`) openFromAlert(e.data.q||``); });
 }
 </script>
 </body>

@@ -346,3 +346,20 @@ test('Setup guidato separa quantità, orari, farina e ingredienti e collega il p
   assert.match(plan, new RegExp('Quantità</span><b>[^<]*<button[^>]*data-page="' + a.run('PG.quantita') + '"'));
   assert.match(plan, /data-panel="duration"/);
 });
+
+test(`libero solo dalla sera: nessun passaggio la mattina dello stesso giorno`, () => {
+  const a = app(); let ok = 0, moved = 0;
+  for (const style of [`pagnotta`, `semola`, `bun_olio`, `contemporanea`]) {
+    setup(a, style);
+    for (const room of [18, 22, 26]) for (const h of [20, 21.5, 22.5, 23.5]) for (const t of [NOW - 5 * H, NOW]) {
+      const din = NOW + (h - 14 + 24) * H;
+      const r = JSON.parse(a.run(`__t=${t}; state.room=${room}; state.dinner=new Date(${din}); state.prepMode='plan'; state.plan=null; state.dayFrom='18:00'; R=compute();
+        JSON.stringify(R.none?null:{note:R.pl.shiftNote||'',s:R.steps.filter(s=>s.hands).map(s=>[s.key,s.start])})`));
+      if (!r) continue;
+      ok++; if (/per non farti impastare di notte/.test(r.note)) moved++;
+      const five = new Date(din); five.setHours(5, 0, 0, 0); const free = new Date(din); free.setHours(18, 0, 0, 0);
+      for (const [k, s] of r.s) assert.ok(s < five || s >= free - MIN, `${style} ${room} °C, pronto alle ${h}: ${k} alle ${new Date(s).toTimeString().slice(0, 5)}`);
+    }
+  }
+  assert.ok(ok > 40, `piani validi: ${ok}`); assert.ok(moved > 0, `almeno uno spostato alla sera prima`);
+});

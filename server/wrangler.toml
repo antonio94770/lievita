@@ -1,0 +1,17 @@
+name = "lievita-promemoria"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+APP_URL = "https://antonio94770.github.io/lievita/"
+VAPID_PUBLIC = ""   # la chiave pubblica stampata da genera-chiavi.mjs
+
+# la chiave privata NON va qui: npx wrangler secret put VAPID_PRIVATE
+
+[[durable_objects.bindings]]
+name = "REMINDER"
+class_name = "Reminder"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Reminder"]
