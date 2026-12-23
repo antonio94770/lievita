@@ -320,6 +320,62 @@ test(`orari d'ufficio: in "So per quando mi serve" si scelgono inizio (giorno/or
   assert.equal(a.run(`state.dayFrom`), `17:30`);
 });
 
+test(`ora di inizio: le proposte rispettano la disponibilità anche il giorno in cui si finisce`, () => {
+  const a = app();
+  const start = a.run(`at(${NOW},18,1)+30*MIN`);
+  setup(a, `contemporanea`, `state.flour='forte'; state.prepMode='from'; state.prepFrom=${start}; R=compute();`);
+  const free = opts(a, start).find(o => o.pk === `h24`);
+  a.run(`applyChange({k:'dayFrom',v:'18:00'}); R=compute();`);
+  const limited = opts(a, start).find(o => o.pk === `h24`);
+  assert.ok(limited.t > free.t);
+  assert.match(a.run(`whenAvail()`), /id="day-from"[^>]+value="18:00"/);
+  const html = a.run(`whenAvail()`);
+  for (const method of [`diretto`, `biga`, `poolish`]) assert.match(html, new RegExp(`data-set="method" data-val="${method}"`));
+  a.run(`applyReady({readyAt:'${limited.t}',pk:'h24'});`);
+  const r = a.run(`R`);
+  assert.equal(r.pk, `h24`);
+  assert.ok(r.pl.begin >= start);
+  const readyDay = new Date(limited.t).toDateString();
+  const steps = r.steps.filter(s => s.hands && new Date(s.start).toDateString() === readyDay);
+  assert.ok(steps.length);
+  assert.ok(steps.every(s => new Date(s.start).getHours() >= 18));
+  a.run(`changeOrg('dinner'); changeOrg('start');`);
+  assert.equal(a.run(`state.prepMode`), `from`);
+  assert.equal(a.run(`state.prepFrom`), start);
+  assert.equal(a.run(`state.dayFrom`), `18:00`);
+});
+
+test(`ora di inizio: solo il giorno scelto, anche da domani, con gli stessi vincoli nel piano`, () => {
+  const a = app();
+  const start = a.run(`at(${NOW},10,1)`);
+  const end = a.run(`at(${start},0,1)`);
+  setup(a, `pagnotta`, `state.prepMode='from'; state.prepFrom=${start}; state.dayFrom='22:00'; R=compute();`);
+  assert.ok(opts(a, start).some(o => o.t < end), `si applica l’ora di inizio quando il pane è pronto lo stesso giorno`);
+  a.run(`applyChange({k:'prepMode',v:'startDay'}); R=compute();`);
+  const html = a.run(`whenAvail()`);
+  assert.match(html, /data-val="startDay" aria-pressed="true"/);
+  assert.match(html, /id="prep-from"/);
+  assert.doesNotMatch(html, /id="day-from-on"/);
+  const list = opts(a, start);
+  assert.ok(list.length && list.every(o => o.t >= start && o.t < end));
+  const normal = list.find(o => !o.n && !o.warm);
+  assert.ok(normal);
+  a.run(`applyReady({readyAt:'${normal.t}',pk:'${normal.pk}'});`);
+  assert.equal(a.run(`R.pl.tFirst`), normal.t);
+  assert.ok(a.run(`R.pl.begin`) >= start);
+  a.run(`changeOrg('dinner');`);
+  assert.equal(a.run(`state.prepMode`), `day`);
+  assert.equal(a.run(`state.prepClock`), `10:00`);
+  a.run(`changeOrg('start'); rememberForm(); restoreForm(mem.last);`);
+  assert.equal(a.run(`state.prepMode`), `startDay`);
+  assert.equal(a.run(`state.prepFrom`), start);
+  a.run(`state.dinner=new Date(${end}+12*H); R=compute();`);
+  assert.equal(a.run(`R.none`), true);
+  assert.match(a.run(`timeBlock()`), /entro la fine del giorno/);
+  a.run(`state.prepFrom=${end}-MIN; R=compute();`);
+  assert.match(a.run(`soonHtml()`), /Nessun percorso possibile entro la fine del giorno scelto/);
+});
+
 test('Setup guidato separa quantità, orari, farina e ingredienti e collega il piano alle scelte', () => {
   const a = app();
   setup(a, 'contemporanea', 'state.dinner=new Date(__t+30*H)');
