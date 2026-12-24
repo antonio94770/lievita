@@ -57,7 +57,7 @@ test(`dopo la cottura: consigli coerenti con forno di casa, forni elettrici, rom
   assert.doesNotMatch(homeGommosa, /430 °C|60–90 secondi/);
 
   // Forni elettrici (fornetto e high-temp electric come Effeuno / Ooni Volt / Necchi Genio): mai "fiamma"
-  for (const extra of [`state.oven='fornetto';`, `state.oven='portatile'; state.ovenModel='effeuno-p134h';`, `state.oven='portatile'; state.ovenModel='ooni-volt-2';`, `state.oven='portatile'; state.ovenModel='necchi-genio';`]) {
+  for (const extra of [`state.oven='fornetto';`, `state.oven='elettrico';`, `state.oven='elettrico'; state.ovenModel='effeuno-p134h';`, `state.oven='elettrico'; state.ovenModel='ooni-volt-2';`, `state.oven='elettrico'; state.ovenModel='necchi-genio';`]) {
     setup(a, `classica`, extra);
     const txt = a.run(`diagnose(['bruciata','cruda'], faultCtx()).map(x=>x.t+' '+x.p+' '+(x.ch&&x.ch.txt||'')).join(' ')`);
     assert.doesNotMatch(txt, /fiamma/i, extra);

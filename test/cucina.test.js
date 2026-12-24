@@ -779,3 +779,54 @@ test(`impasto caldo, redo su appiccica con pieghe, bun latte, pref oltre e pagno
   assert.doesNotMatch(g4.res.html, /oppure infornare lo stesso/);
   assert.match(g4.res.html, /metterlo comunque in frigo/);
 });
+
+test(`modalità cucina: pieghe e riposi separati, timer automatici nelle attese e timeline sempre visibile`, () => {
+  const a = app();
+  // sia pizza (contemporanea) sia pane (pagnotta) separano ogni serie di pieghe dal relativo riposo
+  for (const [style, pk] of [[`contemporanea`, `h24`], [`pagnotta`, `h24`]]) {
+    plan(a, style, `state.plan='${pk}';`); open(a);
+    const k = keys(a);
+    const pun = k.indexOf(`puntata`), p1 = k.indexOf(`pieghe1`), r1 = k.indexOf(`riposo1`), p2 = k.indexOf(`pieghe2`), r2 = k.indexOf(`riposo2`), p3 = k.indexOf(`pieghe3`), r3 = k.indexOf(`riposo3`);
+    assert.ok(pun >= 0 && p1 === pun + 1 && r1 === p1 + 1 && p2 === r1 + 1 && r2 === p2 + 1 && p3 === r2 + 1 && r3 === p3 + 1, `${style}: sequenza pieghe/riposi`);
+    // le pieghe sono azioni pure (niente timer di riposo attaccato alla piega), i riposi sono attese pure
+    for (const f of [p1, p2, p3]) {
+      assert.equal(a.run(`cook.steps[${f}].hands`), true, `${style} fold hands`);
+      assert.equal(a.run(`cook.steps[${f}].timer`), undefined, `${style} fold no rest timer`);
+    }
+    for (const r of [pun, r1, r2, r3]) assert.equal(a.run(`cook.steps[${r}].hands`), false, `${style} rest !hands`);
+
+    // 1) su un'attesa (riposo1): hero blu di attesa, timer automatico con fine e countdown, timeline completa inline
+    at(a, startOf(a, r1));
+    const waitHtml = screen(a, r1);
+    assert.match(waitHtml, /class="ck-hero wait"/);
+    assert.match(waitHtml, /id="ck-auto-wait"/);
+    assert.match(waitHtml, /Fine attesa alle/);
+    assert.match(waitHtml, /id="ck-tl-inline"/);
+    assert.match(waitHtml, /Timeline completa/);
+    assert.match(a.element(`#ck-wclock`).textContent, /^\d+:\d\d$/, `${style}: countdown popolato subito`);
+    assert.match(a.element(`#ck-hero-clock`).textContent, /^\d+:\d\d$/, `${style}: hero countdown popolato subito`);
+
+    // 2) su un'azione (pieghe1): hero azione, anteprima del riposo successivo, timeline inline
+    at(a, startOf(a, p1));
+    const actHtml = screen(a, p1);
+    assert.match(actHtml, /class="ck-hero act"/);
+    assert.match(actHtml, /Adesso: azione da fare/);
+    assert.match(actHtml, /id="ck-tl-inline"/);
+
+    // 3) sul riscaldamento forno (!hands && timer): il timer parte subito in automatico
+    const ris = k.indexOf(`riscaldamento`);
+    at(a, startOf(a, ris));
+    screen(a, ris);
+    assert.equal(a.run(`cook.timer && cook.timer.i`), ris, `${style}: timer riscaldamento avviato subito`);
+
+    // 4) su un controllo in anticipo (view === 'later'): mostra hero attesa, countdown automatico e timeline inline
+    const pre = k.indexOf(`preriscaldo`);
+    if (gates(a)[pre] && gates(a)[pre].before) {
+      at(a, startOf(a, pre) - 40 * MIN);
+      const laterHtml = screen(a, pre);
+      assert.match(laterHtml, /class="ck-hero wait"/);
+      assert.match(laterHtml, /id="ck-auto-wait"/);
+      assert.match(laterHtml, /id="ck-tl-inline"/);
+    }
+  }
+});

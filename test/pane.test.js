@@ -498,3 +498,36 @@ test(`pane: "Per ogni pezzo" solo con più pani`, () => {
     }
   }
 });
+
+test(`pane: temperature prudenti nel forno di casa (220 -> 190 °C per pagnotta) e avviso sul colore`, () => {
+  const a = app();
+  for (const oven of [`casa_teglia`, `casa_pietra`, `casa_acciaio`]) {
+    const r = bread(a, `pagnotta`, `state.oven='${oven}'; state.plan='h24';`);
+    assert.equal(r.pl.bk.T1, 220, `${oven} T1`);
+    assert.equal(r.pl.bk.T2, 190, `${oven} T2`);
+    assert.doesNotMatch(r.pl.bk.pre, /al massimo/);
+    assert.match(r.pl.bk.how, /Occhio alle temperature/);
+  }
+  const pot = bread(a, `pagnotta`, `state.oven='pentola'; state.plan='h24';`);
+  assert.equal(pot.pl.bk.T1, 250);
+  assert.equal(pot.pl.bk.T2, 200);
+  const ciab = bread(a, `ciabatta`, `state.oven='casa_teglia'; state.plan='h24';`);
+  assert.equal(ciab.pl.bk.T1, 230); assert.equal(ciab.pl.bk.T2, 200);
+  const integ = bread(a, `integrale`, `state.oven='casa_teglia'; state.plan='h24';`);
+  assert.equal(integ.pl.bk.T1, 210); assert.equal(integ.pl.bk.T2, 180);
+});
+
+test(`autolisi: acqua divisa detta subito nella pesata e circa 95% dell'acqua va con la farina`, () => {
+  const a = app();
+  for (const [style, fl, y, n] of [[`pagnotta`, `media`, `fresco`, 1], [`pagnotta`, `media`, `secco`, 1], [`filoni`, `media`, `secco`, 2], [`siciliano`, `semola`, `secco`, 1], [`contemporanea`, `media`, `fresco`, 4], [`contemporanea`, `media`, `secco`, 4], [`classica`, `media`, `fresco`, 4]]) {
+    const r = bread(a, style, `state.flour='${fl}'; state.yeast='${y}'; state.n=${n}; state.plan='h24'; state.dinner.setHours(20,0,0,0);`);
+    assert.ok(!r.none, `${style} ${y}`);
+    const sp = a.run(`autSplit(R.I)`);
+    assert.equal(sp.aut + sp.keep, r.I.water, `${style} ${y}: somma esatta`);
+    // la parte in autolisi resta alta (almeno il 91% dell'acqua, così idrata bene tutta la farina)
+    assert.ok(sp.aut / r.I.water >= 0.91, `${style} ${y}: aut ${(sp.aut / r.I.water * 100).toFixed(1)}%`);
+    const pes = r.steps.find(s => s.key === `pesata`).body;
+    assert.match(pes, /divisa/, `${style} ${y}: acqua divisa annunciata subito nella pesata`);
+    assert.ok(pes.includes(`${sp.aut} g`), `${style} ${y}: dose autolisi nella pesata`);
+  }
+});

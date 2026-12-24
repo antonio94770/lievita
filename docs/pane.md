@@ -13,13 +13,13 @@ Dal 25 novembre 2026 Lievita prepara anche il pane in casa. È un **percorso cal
 
 | Chiave | Pane | Farina consigliata | Acqua | Altro | Forma | Cottura |
 |---|---|---|---|---|---|---|
-| `pagnotta` | Pagnotta casereccia | 0 media | 68% | sale 2% | cestino | 240 → 220 °C, vapore |
-| `filoni` | Filoncini | 0 media | 65% | sale 2% | filone | 240 → 220 °C, vapore |
-| `ciabatta` | Ciabatta | forte (almeno il mix) | 78% | sale 2,2%, pieghe sempre | non si forma | 240 → 220 °C, vapore |
-| `siciliano` | Pane siciliano (mafalda) | semola rimacinata | 65% | sale 2,2%, zucchero o malto 1%, sesamo | serpentina, non si incide | 230 → 210 °C, vapore |
-| `pugliese` | Pane pugliese (tipo Altamura) | semola rimacinata | 70% | sale 2%, pane da 1,3 kg | piegato “a cavallo”, non si incide | 240 → 220 °C, vapore, 15 min finali a 170 °C con lo sportello socchiuso |
-| `semola` | Pane di semola | semola rimacinata | 72% | sale 2% | cestino | 230 → 210 °C, vapore |
-| `integrale` | Pane integrale in cassetta | integrale | 75% | sale 2% | stampo | 220 → 200 °C, vapore |
+| `pagnotta` | Pagnotta casereccia | 0 media | 68% | sale 2% | cestino | 220 → 190 °C, vapore |
+| `filoni` | Filoncini | 0 media | 65% | sale 2% | filone | 220 → 190 °C, vapore |
+| `ciabatta` | Ciabatta | forte (almeno il mix) | 78% | sale 2,2%, pieghe sempre | non si forma | 230 → 200 °C, vapore |
+| `siciliano` | Pane siciliano (mafalda) | semola rimacinata | 65% | sale 2,2%, zucchero o malto 1%, sesamo | serpentina, non si incide | 220 → 190 °C, vapore |
+| `pugliese` | Pane pugliese (tipo Altamura) | semola rimacinata | 70% | sale 2%, pane da 1,3 kg | piegato “a cavallo”, non si incide | 230 → 200 °C, vapore, 15 min finali a 170 °C con lo sportello socchiuso |
+| `semola` | Pane di semola | semola rimacinata | 72% | sale 2% | cestino | 220 → 190 °C, vapore |
+| `integrale` | Pane integrale in cassetta | integrale | 75% | sale 2% | stampo | 210 → 180 °C, vapore |
 | `cassetta` | Pan bauletto | 0 media | 60% | sale 1,8%, olio 5%, zucchero 4% | stampo | 180 °C, senza vapore |
 
 **Forni limitati.** Uno stile può avere `ovens`, l'elenco dei forni ammessi: siciliano e pugliese escludono la pentola di ghisa, dove la forma non entra. La pagina Cucina mostra solo quelli; se un forno escluso arriva da una ricetta salvata, `breadBakeInfo` usa la teglia e lo dice in un avviso.

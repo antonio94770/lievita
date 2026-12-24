@@ -146,11 +146,17 @@ test(`ho già iniziato: la modalità cucina riparte dal passaggio in corso, senz
   a.run(`openCook({ready:true});`);
   assert.equal(a.run(`cook.ready`), false, `niente lista "Hai tutto?"`);
   const i = a.run(`cook.i`), cur = R.steps[i];
-  // alle 20:30 la prima serie di pieghe (20:15) è passata, la seconda è da fare
-  assert.equal(cur.key, `pieghe2`);
+  // alle 20:30 la prima serie di pieghe (20:15) è passata e si è nel riposo prima della seconda (20:20–20:50)
+  assert.equal(cur.key, `riposo1`);
   for (let m = 0; m < i; m++) { const d = a.run(`cook.done[${m}]`); assert.ok(d <= R.steps[m].end && d <= a.run(`Date.now()`), R.steps[m].key); }
   assert.ok(a.run(`activeCook()`), `la preparazione è in corso e sopravvive al ricaricamento`);
   assert.ok(a.run(`cook.os.every(x=>x===0)`));
+  // alle 20:52 è l'ora della seconda serie di pieghe
+  const a2 = app(), now2 = at(a2, 20.87), t02 = now2 - 20.87 * H;
+  setup(a2, `pagnotta`, `state.oven='pentola'; requestChange({k:'prepMode',v:'started'}); state.prepFrom=${t02 + 19.5 * H};`);
+  const R1b = plan(a2, `h24`, t02 + 40 * H);
+  a2.run(`openCook({ready:true});`);
+  assert.equal(R1b.steps[a2.run(`cook.i`)].key, `pieghe2`);
   // durante la puntata, prima delle pieghe, si è sull'attesa
   const b = app(); const n2 = at(b, 19.9);
   setup(b, `pagnotta`, `state.oven='pentola'; requestChange({k:'prepMode',v:'started'}); state.prepFrom=${n2 - 0.4 * H};`);

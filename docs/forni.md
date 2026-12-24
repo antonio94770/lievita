@@ -41,7 +41,10 @@ Fonti dei forni aggiunti:
 
 Spidocook non fa forni per pizza da casa (piastre e forni professionali): era un errore del primo elenco.
 
-**Elettrici ad alta temperatura.** Effeuno, Ooni Volt e Necchi Pizza Genio arrivano a 450–509 °C: nel calcolo usano il tipo “forno per pizza a gas” (stesso preriscaldo e, senza programmi del produttore, stessi tempi: 60–90 secondi per la napoletana), ma i testi non parlano di fiamma e la lista non chiede la bombola (`hotElectric`). Nella scheda del modello compaiono come “elettrico ad alta temperatura”.
+**Elettrici ad alta temperatura (`elettrico`, dal 24 dicembre 2026).** I forni elettrici da banco ad alta temperatura con cielo e platea regolabili separatamente (Necchi Pizza Genio, Effeuno, Ooni Volt e simili fino a 450–509 °C) hanno ora un tipo dedicato in `OVENS` (`elettrico`, visibile direttamente tra le schede della pagina Forno, senza dover selezionare un modello specifico):
+
+- **Senza modello specifico:** preriscaldo di 30 minuti, tonda con cielo a 450 °C e platea a 400–430 °C (60–90 s fino a 2 minuti), romana con cielo a 330–350 °C e platea a 300–330 °C (3–4 minuti), teglia con cielo a 280–300 °C e platea a 300–320 °C (non sconsigliata come nel forno a gas; avvisa solo se la teglia supera la pietra). Nessun riferimento a fiamma o bombola; diagnosi post-cottura con resistenza superiore/inferiore separate (`sep: true`).
+- **Con modello specifico:** `ooni-volt-2`, `necchi-genio` e gli `effeuno-*` usano `k: 'elettrico'` (`migrateCfg` migra automaticamente le ricette/preparazioni salvate in precedenza con `oven: 'portatile'` + uno di questi modelli). Con `set` (Necchi Pizza Genio) comandano i programmi del produttore.
 
 **Programmi del produttore** (`set`, `[sopra °C, sotto °C, minuti]`): il Necchi Pizza Genio li dà per stile.
 

@@ -268,12 +268,36 @@ test(`segnalazioni: il testo contiene le scelte solo se la spunta è attiva`, ()
   assert.doesNotMatch(a.run(`feedbackText()`), /Le mie scelte/);
 });
 
-test(`forni Necchi ed Effeuno: elettrici ad alta temperatura con i tempi del forno a gas e le impostazioni del produttore`, () => {
+test(`forni Necchi ed Effeuno: tipo dedicato elettrico alta temp. con cielo e platea separati`, () => {
   const a = app();
   for (const id of [`necchi-genio`, `necchi-nk9022`, `effeuno-p134h`, `effeuno-n4`]) assert.ok(a.run(`!!OVEN_MODELS.find(m=>m.id==='${id}')`), id);
+  // tipo generico "elettrico" sulla pagina Forno, senza dover scegliere la marca
+  setup(a, `classica`);
+  assert.match(a.run(`pgOven()`), /data-set="oven" data-val="elettrico"/);
+  assert.match(a.run(`pgOven()`), /platea e cielo separati/);
+  a.run(`requestChange({k:'oven',v:'elettrico'}); R=compute()`);
+  assert.equal(a.run(`state.oven`), `elettrico`);
+  assert.equal(a.run(`state.ovenModel`), null);
+  assert.match(a.run(`R.steps.find(s=>s.key==='preriscaldo').body`), /cielo \(sopra\) a 450 °C e platea \(sotto\) a 400–430 °C/);
+  assert.doesNotMatch(a.run(`R.steps.find(s=>s.key==='preriscaldo').body`), /fiamma/);
+  assert.ok(!a.run(`readyList(R).tools.some(x=>x.id==='gas'||x.id==='legna')`));
+  assert.ok(a.run(`readyList(R).tools.some(x=>x.id==='infrarossi')`));
+  assert.equal(a.run(`faultCtx().electric`), true);
+  assert.equal(a.run(`faultCtx().sep`), true);
+  assert.match(a.run(`ART.oven('elettrico')`), /<svg/);
+  // teglia nel forno elettrico alta temp.: niente invito al forno di casa se la teglia entra
+  setup(a, `teglia`, `state.tn=1; state.tw=30; state.th=30;`);
+  a.run(`requestChange({k:'oven',v:'elettrico'}); R=compute()`);
+  assert.match(a.run(`R.steps.find(s=>s.key==='preriscaldo').body`), /cielo \(sopra\) a 280–300 °C e platea \(sotto\) a 300–320 °C/);
+  assert.ok(!a.run(`R.W.some(w=>/rende meglio nel forno di casa/.test(w.t))`));
+  // migrazione ricette salvate prima del tipo elettrico (portatile + necchi-genio -> elettrico)
+  assert.equal(a.run(`migrateCfg({style:'classica',oven:'portatile',ovenModel:'necchi-genio'}).oven`), `elettrico`);
+  assert.equal(a.run(`migrateCfg({style:'classica',oven:'portatile',ovenModel:'effeuno-p134h'}).oven`), `elettrico`);
+  assert.equal(a.run(`migrateCfg({style:'classica',oven:'portatile',ovenModel:'ooni-koda-12'}).oven`), `portatile`);
+  // modelli specifici
   setup(a, `classica`);
   a.run(`requestChange({k:'ovenModel',v:'necchi-genio'}); R=compute()`);
-  assert.equal(a.run(`state.oven`), `portatile`);
+  assert.equal(a.run(`state.oven`), `elettrico`);
   const pre = a.run(`R.steps.find(s=>s.key==='preriscaldo').body`);
   assert.match(pre, /il tuo Necchi Pizza Genio/);
   assert.match(pre, /superiore a 450 °C e inferiore a 400 °C/);
@@ -287,6 +311,7 @@ test(`forni Necchi ed Effeuno: elettrici ad alta temperatura con i tempi del for
   // Effeuno N4: pietra da 42 cm, il panetto da 250 g sta comodo
   setup(a, `classica`);
   a.run(`requestChange({k:'ovenModel',v:'effeuno-n4'}); R=compute()`);
+  assert.equal(a.run(`state.oven`), `elettrico`);
   assert.ok(!a.run(`R.W.some(w=>/la pizza più grande/.test(w.t))`));
   // Necchi NK9022: 400 °C, è un fornetto
   a.run(`requestChange({k:'ovenModel',v:'necchi-nk9022'})`);
